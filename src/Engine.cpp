@@ -80,7 +80,7 @@ void Engine::DelayLine::push(float value)
     data[head] = value;
     written = std::min(written + 1, data.size());
     if (++head == data.size())
-        head = written = 0;
+        head = 0;
 }
 
 float Engine::Filter::process(float input, float g, float k, int type)
@@ -131,6 +131,7 @@ void Engine::reset()
     exciterLow = echoLow = echoOffset = {};
     active = gateGain = mix = gain = 1.f;
     panPosition = modValue = 0.f;
+    flangeWet = flangeLoop = flangeBase = flangeSweep = 0.f;
     controlCountdown = 0;
 }
 
@@ -147,8 +148,6 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         for (auto& line : delay) line.clear();
         echoLow = echoOffset = {};
     }
-    if (!settings[flangeOn] && newSettings[flangeOn])
-        for (auto& line : flange) line.clear();
     if (!settings[reverbOn] && newSettings[reverbOn])
     {
         room.reset();
@@ -177,6 +176,14 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
                 route.patterns[route.count++] = p;
     }
 
+    const auto samplesPerMs = static_cast<float>(rate * .001);
+    flangeTargetBase = settings[flangeDelay] * samplesPerMs;
+    flangeTargetSweep = settings[flangeDepth] * .18f * samplesPerMs;
+    if (flangeBase == 0.f)
+    {
+        flangeBase = flangeTargetBase;
+        flangeSweep = flangeTargetSweep;
+    }
     targetGain = std::pow(10.f, settings[output] / 20.f);
     echoCoefficient = smoothCoefficient(1.0 / (tau * settings[delayCutoff]), rate);
     damping = interpolate(1.8f, .14f, settings[resonance] * .01f);
@@ -354,6 +361,13 @@ void Engine::process(float& left, float& right)
         }
     }
 
+    const float wetTarget = settings[flangeOn] ? settings[flangeMix] * .01f : 0.f;
+    const float loopTarget = settings[flangeOn] ? settings[flangeFeedback] * .01f : 0.f;
+    flangeWet += coefficient * (wetTarget - flangeWet);
+    flangeLoop += coefficient * (loopTarget - flangeLoop);
+    flangeBase += coefficient * (flangeTargetBase - flangeBase);
+    flangeSweep += coefficient * (flangeTargetSweep - flangeSweep);
+
     float* channels[] {&left, &right};
     for (int c = 0; c < 2; ++c)
     {
@@ -374,14 +388,18 @@ void Engine::process(float& left, float& right)
             x = interpolate(x, wet, settings[filterMix] * .01f);
         }
 
-        if (settings[flangeOn])
+        if (settings[flangeOn] || flangeWet > .0001f)
         {
-            const auto sweep = .5 + .5 * std::sin((flangePhase + .25 * c) * tau);
-            const auto width = settings[flangeDepth] * .18;
-            const auto offset = static_cast<float>((settings[flangeDelay] + sweep * width) * .001 * rate);
-            const auto tap = flange[c].read(offset);
-            flange[c].push(x + tap * settings[flangeFeedback] * .01f);
-            x = interpolate(x, tap, settings[flangeMix] * .01f);
+            const auto sweep = static_cast<float>(.5 + .5 * std::sin((flangePhase + .25 * c) * tau));
+            const auto tap = flange[c].read(flangeBase + sweep * flangeSweep);
+            // Keep the sum of the absolute gains in the feedback line at unity.
+            flange[c].push(x * (1.f - std::abs(flangeLoop)) + tap * flangeLoop);
+            x = interpolate(x, tap, flangeWet);
+        }
+        else
+        {
+            // Keep dry history available when the module is switched back on.
+            flange[c].push(x);
         }
 
         if (settings[delayOn])

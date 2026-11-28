@@ -1,4 +1,4 @@
-# APflex v0.1.3 Technical Documentation
+# APflex v0.1.4 Technical Documentation
 
 Project author **wavelogik**.
 
@@ -34,7 +34,7 @@ flowchart LR
 - **Gate and pan.** The step envelope applies gain to both channels. The panner uses gains of `sqrt(1 - p)` and `sqrt(1 + p)` for `p ∈ [-1, 1]`. Gain is unity at center, and an extreme pan position can add about 3 dB to the remaining channel.
 - **Enhancer.** A one-pole filter separates the upper band for harmonic shaping. Saturation blends the signal with a `tanh` response. Both run at the host sample rate.
 - **Filter.** A topology-preserving state variable filter provides low-pass, band-pass, high-pass, Peak, and Notch outputs. The driven modes shape the input before the state update. Comb uses short feedback delay, and Ring multiplies the input by a sinusoid. Modulation maps to frequency logarithmically. The filter frequency is capped at 45% of the sample rate. The SVF coefficient updates every eight samples.
-- **Delays.** Flanger, comb, and stereo delay use circular buffers and linear interpolation. The stereo delay allocates up to 18 seconds per channel to cover a dotted whole note at 20 BPM. Feedback is limited to 94% and passes through a low-pass filter. Reset invalidates the written span rather than clearing the buffer.
+- **Delays.** Flanger, comb, and stereo delay use circular buffers and linear interpolation. The stereo delay allocates up to 18 seconds per channel to cover a dotted whole note at 20 BPM. Its feedback is limited to 94% and passes through a low-pass filter. Reset invalidates the written span, which remains valid when the write position wraps. The flanger keeps dry input history while disabled and smooths wet level, base delay, sweep depth, and feedback with an 8 ms time constant. Its feedback line scales the input by one minus the absolute feedback coefficient, keeping the loop bounded by the peak of its input.
 - **Reverb.** The logisth Room algorithm uses 16 feedback delay lines, a Householder matrix, input diffusion, early reflections, and damping. Size changes the line lengths and the target decay between 0.3 and 5 seconds.
 - **Master.** Global Mix, Output, and Bypass use 8 ms smoothing. Gate and modulation use 1 ms smoothing. The plug-in reports zero latency and a settings-dependent tail. The output is unbounded by a limiter.
 
@@ -56,7 +56,7 @@ Preserve released parameter IDs across updates. When changing a field's meaning,
 
 ## Validation
 
-`apflex_dsp_test` tests opening and closing of the gate, independent destination routing, time signature, MIDI triggers, ties, echo timing, reset, ten filter modes, tails, bypass, and 128 factory preset ranges. Signal tests exercise 44.1, 48, and 96 kHz.
+`apflex_dsp_test` tests opening and closing of the gate, independent destination routing, time signature, MIDI triggers, ties, echo timing, reset, flanger continuity across buffer wraps and bypass transitions, high feedback peak bounds, ten filter modes, tails, bypass, and 128 factory preset ranges. Signal tests exercise 44.1, 48, and 96 kHz.
 
 On Linux, `apflex_format_test` loads the compiled CLAP and VST3 libraries, creates instances, supplies transport data, processes audio, and checks the actual gate output. It covers VST3 mono and stereo, CLAP stereo, and CLAP automation and state round-tripping. The `--gui` option embeds the CLAP editor in an X11 window. GitHub Actions runs this check under Xvfb. Listening comparisons and compatibility with specific DAWs require separate sessions.
 

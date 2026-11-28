@@ -120,6 +120,44 @@ void testEchoAndReset()
     require(firstLeft == 8000, "Synced eighth-note triplet at 120 BPM");
 }
 
+void testFlangerContinuity()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[flangeDelay] = 15;
+    s.values[flangeDepth] = 0;
+    s.values[flangeFeedback] = 0;
+    s.values[flangeMix] = 100;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {});
+    require(processConstant(e, 5000, .5f) == .5f, "Disabled flanger passes the input");
+
+    s.values[flangeOn] = 1;
+    e.beginBlock(s, {});
+    // A filled delay with zero feedback must reproduce a constant input across every wrap.
+    for (int i = 0; i < 12000; ++i)
+        require(std::abs(processConstant(e, 1, .5f) - .5f) < .001f,
+                "Enabling the flanger and wrapping its buffer must not interrupt a steady signal");
+
+    s.values[flangeFeedback] = 90;
+    e.beginBlock(s, {});
+    for (int i = 0; i < 18000; ++i)
+    {
+        const auto sample = processConstant(e, 1, .5f);
+        require(std::isfinite(sample) && std::abs(sample) <= .501f,
+                "High flanger feedback must not boost a steady signal above its input peak");
+    }
+
+    s.values[flangeFeedback] = -90;
+    e.beginBlock(s, {});
+    const auto previous = processConstant(e, 13000, .5f);
+    s.values[flangeOn] = 0;
+    e.beginBlock(s, {});
+    require(std::abs(processConstant(e, 1, .5f) - previous) < .005f,
+            "Disabling the flanger must fade out the wet signal");
+}
+
 void testModesAndBypass()
 {
     Engine e;
@@ -173,7 +211,8 @@ int main()
 {
     testSequence();
     testEchoAndReset();
+    testFlangerContinuity();
     testModesAndBypass();
     testFactory();
-    std::cout << "Sequencer, MIDI, echoes, filter modes, tails, bypass and all 128 factory presets passed.\n";
+    std::cout << "Sequencer, MIDI, echoes, flanger continuity, filter modes, tails, bypass and all 128 factory presets passed.\n";
 }

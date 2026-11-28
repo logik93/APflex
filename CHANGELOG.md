@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.4
+
+- Preserve delay-line history across buffer wraps to prevent recurring audio interruptions in Flanger, Comb, and Stereo Delay.
+- Fade the flanger in and out, smooth its delay and feedback controls, and normalize its feedback input to control peak gain.
+
 ## v0.1.3
 
 - Fix the output meter build on Windows with MSVC.

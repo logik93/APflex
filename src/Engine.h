@@ -78,6 +78,8 @@ private:
     float mix = 1, gain = 1, targetGain = 1;
     float filterCoefficient = 0, damping = 1, highPassCoefficient = 0, echoCoefficient = 0;
     float targetEcho[2] {};
+    float flangeWet = 0.f, flangeLoop = 0.f, flangeBase = 0.f, flangeSweep = 0.f;
+    float flangeTargetBase = 0.f, flangeTargetSweep = 0.f;
     float coefficient = 0, gateCoefficient = 0;
     int controlCountdown = 0;
 };
