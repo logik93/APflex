@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.7
+
+- Match reference control positions, proportions, and module ordering while retaining the APflex palette.
+- Add a transparent geometric rendition of the supplied wavelogik AP mark with a flex wordmark.
+- Use On, Sync, LFO, and SEQ buttons and rotary synchronized Rate and Length controls.
+- Display parameter values in the shared readout and place file operations in its menu.
+- Keep the selected Filter Mod source when its enable button is switched off.
+- Resize the embedded editor host window to the reported plug-in dimensions.
+
 ## v0.1.6
 
 - Import CamelSpace FXP presets, 64-program FXB banks, and CSP step patterns.

@@ -1,10 +1,10 @@
-# APflex v0.1.6 Technical Documentation
+# APflex v0.1.7 Technical Documentation
 
 Project author **wavelogik**.
 
 ## Architecture
 
-- `src/Parameters.h` defines the IDs and ranges for 55 effect parameters and the structure of eight patterns. Each pattern contributes 36 parameters, for 343 parameters in total. Parameter IDs and ordering are part of session compatibility.
+- `src/Parameters.h` defines the IDs and ranges for 56 effect parameters and the structure of eight patterns. Each pattern contributes 36 parameters, for 344 parameters in total. Parameter IDs and ordering are part of session compatibility.
 - `src/Engine.cpp` implements the C++17 DSP engine independently of JUCE. Each call processes a sample from each channel. For mono VST3 tracks the processor sends the same input to both channels and averages the results.
 - `src/Processor.cpp` connects the engine to JUCE AudioProcessor, AudioProcessorValueTreeState (APVTS), host transport, MIDI, and serialization. Both formats use the same processor. The CLAP wrapper exposes a stereo input and output.
 - `src/Editor.cpp` implements the resizable three-column editor. Ordinary controls use APVTS attachments. The step grid and XY pad send parameter gestures for host automation. The editor reads the meter and playheads at 30 Hz.
@@ -96,3 +96,9 @@ Legacy selector values 10–33 are appended after the original ten filter modes.
 The reverb uses the logisth Hall network with decay and damping interpolated from five measured Size settings. Its onset and decay envelope are calibrated, while individual reflections and the stereo waveform remain independently implemented. Full sonic equivalence across all imported programs has not been established.
 
 Reference banks, proprietary DLLs, and skin graphics remain external input files. Shipped code and regression fixtures contain independently written implementations, synthetic presets, and response calibration values. Converted personal libraries can be exported locally without adding the original assets to the repository.
+
+## Reference control layout
+
+The editor uses an independently drawn cyan/violet skin with reference control positions and relative sizes. A single readout displays hovered parameter values and opens preset/file operations. Combined rhythmic dials write the existing division and feel parameters. LFO and SEQ source buttons retain the existing source parameter IDs. Filter Mod has an appended version-3 enable parameter so disabling modulation preserves its source. Older states default that enable parameter to On and retain the existing Off source semantics.
+
+The format GUI smoke test resizes the editor through CLAP and sizes its parent window from the plug-in's reported dimensions. This exercises the taller layout without clipping the bottom controls.

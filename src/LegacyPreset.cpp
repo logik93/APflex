@@ -182,7 +182,8 @@ Settings convert(const Values& v)
     p[cutoff] = frequency(v[10]);
     p[resonance] = unit(v[11]) * 100.f;
     p[filterMix] = unit(v[8]) * 100.f;
-    p[modSource] = v[12] < .5f ? 0.f : choice(v[13]) != 0 ? 2.f : 1.f;
+    p[filterModOn] = v[12] >= .5f;
+    p[modSource] = choice(v[13]) != 0 ? 2.f : 1.f;
     p[modShape] = static_cast<float>(std::min(6, choice(v[14])));
     p[modDepth] = unit(v[15]) * 100.f;
     p[modSync] = v[17] >= .5f;

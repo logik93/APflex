@@ -76,6 +76,12 @@ void guiTest(const clap_plugin_t* plugin, Display* display, const std::vector<po
     require(gui->create(plugin, CLAP_WINDOW_API_X11, false), "Unable to create the editor");
     uint32_t width = 0, height = 0;
     require(gui->get_size(plugin, &width, &height) && width >= 870 && height >= 559, "Unexpected editor size");
+    auto resizedWidth = width * 3 / 4;
+    auto resizedHeight = height * 3 / 4;
+    require(gui->adjust_size(plugin, &resizedWidth, &resizedHeight)
+            && gui->set_size(plugin, resizedWidth, resizedHeight), "Resize the embedded editor");
+    require(gui->set_size(plugin, width, height), "Restore the embedded editor size");
+    XResizeWindow(display, parent, width, height);
     clap_window_t window {};
     window.api = CLAP_WINDOW_API_X11;
     window.x11 = parent;

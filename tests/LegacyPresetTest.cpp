@@ -76,6 +76,7 @@ int main()
     require(s[length] == 4 && s[lengthFeel] == 1 && s[delayLeftDivision] == 4
             && s[delayRightDivision] == 4 && s[delayFeel] == 1 && s[delayRightFeel] == 2,
             "Preserve triplet lengths and independent echo timing");
+    require(s[filterModOn] == 0 && s[modSource] == 1, "Preserve the source while legacy filter modulation is disabled");
     require(s.patterns[0].levels[0] == .25f && s.patterns[0].ties[0]
             && s.patterns[0].routes[filter] && s.patterns[3].routes[pan], "Restore levels, ties and routes");
 

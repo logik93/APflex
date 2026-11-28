@@ -10,7 +10,7 @@ namespace apflex
 namespace
 {
 using namespace juce;
-constexpr int width = 1160, height = 746;
+constexpr int width = 1140, height = 1000;
 const Colour background(0xff090a14), panel(0xff111224), field(0xff1d2038);
 const Colour line(0xff2c2e4c), text(0xffe6e7f5), muted(0xff9ca3c4);
 const Colour cyan(0xff22ddfa), violet(0xff9a78ff);
@@ -67,9 +67,24 @@ public:
     Font getComboBoxFont(ComboBox&) override { return font(12.f); }
     Font getPopupMenuFont() override { return font(14.f); }
 
+    void drawComboBox(Graphics& g, int width, int height, bool down, int buttonX, int buttonY,
+                      int buttonW, int buttonH, ComboBox& combo) override
+    {
+        if (!static_cast<bool>(combo.getProperties()["noArrow"]))
+        {
+            LookAndFeel_V4::drawComboBox(g, width, height, down, buttonX, buttonY, buttonW, buttonH, combo);
+            return;
+        }
+        g.setColour(field);
+        g.fillRoundedRectangle(0.f, 0.f, static_cast<float>(width), static_cast<float>(height), 4.f);
+        g.setColour(line);
+        g.drawRoundedRectangle(.5f, .5f, static_cast<float>(width) - 1.f, static_cast<float>(height) - 1.f, 4.f, 1.f);
+    }
+
     void positionComboBoxText(ComboBox& box, Label& label) override
     {
-        label.setBounds(1, 1, box.getWidth() - 23, box.getHeight() - 2);
+        const auto margin = static_cast<bool>(box.getProperties()["noArrow"]) ? 2 : 23;
+        label.setBounds(1, 1, box.getWidth() - margin, box.getHeight() - 2);
         label.setBorderSize({0, 4, 0, 2});
         label.setFont(getComboBoxFont(box));
     }
@@ -145,7 +160,7 @@ public:
         auto& state = p.controls();
         const auto& spec = specs[id];
         const auto parameterId = String(spec.id);
-        if (spec.choices == "Off|On")
+        if (spec.choices == "Off|On" || id == panSync || id == modSync || id == delaySync)
         {
             button.setButtonText(title);
             button.setClickingTogglesState(true);
@@ -158,8 +173,21 @@ public:
             combo.setJustificationType(Justification::centredLeft);
             comboAttachment = std::make_unique<Attachment::ComboBoxAttachment>(state, parameterId, combo);
             bind(combo, menu);
+            if (id == panSource || id == modSource)
+            {
+                combo.setVisible(false);
+                for (int i = 0; i < 2; ++i)
+                {
+                    auto& source = sourceButtons[i];
+                    source.setButtonText(i == 0 ? "LFO" : "SEQ");
+                    source.onClick = [this, i] { combo.setSelectedId(i + (controlId == modSource ? 2 : 1)); };
+                    bind(source, menu);
+                }
+            }
             if (id == filterType || id == panShape || id == modShape)
             {
+                combo.getProperties().set("noArrow", true);
+                combo.setJustificationType(Justification::centred);
                 const auto step = [this](int direction)
                 {
                     const auto count = combo.getNumItems();
@@ -178,7 +206,7 @@ public:
         else
         {
             slider.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
-            slider.setTextBoxStyle(Slider::TextBoxBelow, false, 61, 17);
+            slider.setTextBoxStyle(Slider::NoTextBox, true, 0, 0);
             slider.setColour(Slider::textBoxOutlineColourId, line);
             slider.setColour(Slider::textBoxBackgroundColourId, panel);
             slider.setRotaryParameters(3.8f, 8.77f, true);
@@ -194,7 +222,7 @@ public:
     void paint(Graphics& g) override
     {
         if (!buttonAttachment && title.isNotEmpty())
-            caption(g, title, getLocalBounds().removeFromTop(15), 11.f, muted,
+            caption(g, title, sliderAttachment ? getLocalBounds().removeFromBottom(15) : getLocalBounds().removeFromTop(15), 11.f, muted,
                     sliderAttachment ? Justification::centred : Justification::centredLeft, true);
     }
 
@@ -202,7 +230,12 @@ public:
     {
         auto bounds = getLocalBounds();
         if (buttonAttachment) button.setBounds(bounds);
-        if (comboAttachment)
+        if (controlId == panSource || controlId == modSource)
+        {
+            for (int i = 0; i < 2; ++i)
+                sourceButtons[i].setBounds(0, i * 40, getWidth(), 32);
+        }
+        else if (comboAttachment)
         {
             auto row = title.isEmpty() ? bounds : bounds.withTrimmedTop(15);
             if (next.isVisible())
@@ -214,7 +247,13 @@ public:
             }
             combo.setBounds(row);
         }
-        if (sliderAttachment) slider.setBounds(bounds.withTrimmedTop(15));
+        if (sliderAttachment) slider.setBounds(bounds.withTrimmedBottom(15));
+    }
+
+    void refreshSource()
+    {
+        for (int i = 0; i < 2; ++i)
+            sourceButtons[i].setToggleState(combo.getSelectedId() == i + (controlId == modSource ? 2 : 1), dontSendNotification);
     }
 
     void setCircular(bool enabled)
@@ -239,10 +278,67 @@ private:
     Param controlId;
     ContextWidget<ComboBox> combo;
     TextButton previous, next;
+    std::array<ContextWidget<TextButton>, 2> sourceButtons;
     ContextWidget<Slider> slider;
     std::unique_ptr<Attachment::ButtonAttachment> buttonAttachment;
     std::unique_ptr<Attachment::ComboBoxAttachment> comboAttachment;
     std::unique_ptr<Attachment::SliderAttachment> sliderAttachment;
+};
+
+class RhythmDial final : public Component
+{
+public:
+    RhythmDial(Processor& p, Param division, Param feel, String name)
+        : processor(p), divisionParameter(division), feelParameter(feel), title(std::move(name))
+    {
+        dial.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+        dial.setTextBoxStyle(Slider::NoTextBox, true, 0, 0);
+        const auto minimumDivision = division == length ? 2.f : 1.f;
+        dial.setRange(0, (specs[division].maximum - minimumDivision + 1) * 3 - 1, 1);
+        dial.setRotaryParameters(3.8f, 8.77f, true);
+        dial.textFromValueFunction = [this](double position)
+        {
+            const auto index = static_cast<int>(position);
+            const auto note = static_cast<int>(specs[divisionParameter].maximum) - index / 3;
+            const auto label = processor.parameter(divisionParameter).getText(
+                processor.parameter(divisionParameter).convertTo0to1(static_cast<float>(note)), 16);
+            return label + (index % 3 == 0 ? "*" : index % 3 == 2 ? "T" : "");
+        };
+        dial.onValueChange = [this]
+        {
+            constexpr std::array<float, 3> feels {2, 0, 1};
+            const auto index = roundToInt(dial.getValue());
+            processor.set(divisionParameter, specs[divisionParameter].maximum - static_cast<float>(index / 3));
+            processor.set(feelParameter, feels[index % 3] + (feelParameter == delayRightFeel ? 1.f : 0.f));
+        };
+        dial.setTooltip("Dotted (*), straight, and triplet (T) timing");
+        addAndMakeVisible(dial);
+        refresh();
+    }
+
+    String readout() { return title + "  " + dial.getTextFromValue(dial.getValue()); }
+
+    void refresh()
+    {
+        const auto division = roundToInt(processor.get(divisionParameter));
+        auto feel = roundToInt(processor.get(feelParameter));
+        if (feelParameter == delayRightFeel)
+            feel = feel == 0 ? roundToInt(processor.get(delayFeel)) : feel - 1;
+        constexpr std::array<int, 3> positions {1, 2, 0};
+        dial.setValue((specs[divisionParameter].maximum - static_cast<float>(division)) * 3.f + positions[feel], dontSendNotification);
+    }
+
+    void paint(Graphics& g) override
+    {
+        caption(g, title, getLocalBounds().removeFromBottom(15), 11.f, muted, Justification::centred, true);
+    }
+    void resized() override { dial.setBounds(getLocalBounds().withTrimmedBottom(15)); }
+
+private:
+    Processor& processor;
+    Param divisionParameter, feelParameter;
+    String title;
+    Slider dial;
 };
 
 class StepGrid final : public Component, public TooltipClient
@@ -295,15 +391,10 @@ public:
                 }
 
             const auto level = current.velocity ? current.levels[step] : (current.levels[step] > 0.f ? 1.f : 0.f);
-            if (level > 0.f)
+            for (float y = top + 1.f; y < bottom; y += 4.f)
             {
-                auto bar = column.reduced(4.f, 0.f);
-                bar.removeFromTop((1.f - level) * bar.getHeight());
-                g.setGradientFill(ColourGradient(violet.brighter(.14f), bar.getTopLeft(),
-                                                  Colour(0xff5246a0), bar.getBottomRight(), false));
-                g.fillRoundedRectangle(bar, 3.f);
-                g.setColour(cyan.withAlpha(.65f));
-                g.fillRect(bar.getX() + 2.f, bar.getY() + 1.f, bar.getWidth() - 4.f, 1.f);
+                g.setColour(y >= bottom - level * (bottom - top) ? violet : line.withAlpha(.45f));
+                g.fillRect(column.getX() + 2.f, y, column.getWidth() - 4.f, 1.5f);
             }
 
             caption(g, String(step + 1).paddedLeft('0', 2), Rectangle<float>(x, 0.f, blockWidth, 16.f).toNearestInt(),
@@ -447,8 +538,8 @@ public:
     void paint(Graphics& g) override
     {
         box(g, getLocalBounds(), background, 7.f);
-        static constexpr int top = 12, bottom = 155;
-        const auto toY = [](float db) { return bottom - (bottom - top) * jlimit(0.f, 1.f, (db + 60.f) / 63.f); };
+        const int top = 12, bottom = getHeight() - 25;
+        const auto toY = [&](float db) { return bottom - (bottom - top) * jlimit(0.f, 1.f, (db + 60.f) / 63.f); };
         for (int db : {0, -12, -24, -36, -48, -60})
         {
             const auto y = roundToInt(toY(static_cast<float>(db)));
@@ -467,7 +558,7 @@ public:
                 g.setColour(static_cast<float>(y) >= toY(level) ? colour : field);
                 g.fillRoundedRectangle(x, static_cast<float>(y), 18.f, 3.f, 1.f);
             }
-            caption(g, ch == 0 ? "L" : "R", {roundToInt(x), 158, 18, 16}, 11.f, muted, Justification::centred);
+            caption(g, ch == 0 ? "L" : "R", {roundToInt(x), bottom + 3, 18, 16}, 11.f, muted, Justification::centred);
         }
     }
 private:
@@ -479,59 +570,66 @@ class Editor::Surface final : public juce::Component, private juce::Timer
 {
 public:
     explicit Surface(Processor& p)
-        : processor(p), tips(this, 520), grid(p, selection), xy(p), meter(p)
+        : processor(p), tips(this, 520), grid(p, selection), xy(p), meter(p),
+          panClock(p, panDivision, panFeel, "Rate"), modClock(p, modDivision, modFeel, "Rate"),
+          leftClock(p, delayLeftDivision, delayFeel, "L Rate"), rightClock(p, delayRightDivision, delayRightFeel, "R Rate"),
+          patternClock(p, length, lengthFeel, "Length")
     {
         setLookAndFeel(&theme);
         setSize(width, height);
         addAndMakeVisible(grid);
         addAndMakeVisible(xy);
         addAndMakeVisible(meter);
-        grid.setBounds(320, 555, 520, 146);
-        xy.setBounds(320, 137, 395, 176);
-        meter.setBounds(726, 137, 114, 176);
+        grid.setBounds(352, 824, 512, 146);
+        xy.setBounds(398, 180, 218, 216);
+        meter.setBounds(630, 180, 116, 296);
+        for (auto* dial : {&panClock, &modClock, &leftClock, &rightClock, &patternClock})
+            addAndMakeVisible(*dial);
+        panClock.setBounds(214, 268, 92, 106);
+        modClock.setBounds(214, 680, 92, 106);
+        leftClock.setBounds(934, 492, 56, 82);
+        rightClock.setBounds(934, 590, 56, 82);
+        patternClock.setBounds(366, 710, 92, 106);
 
-        initButton(previous, "<", {304, 26, 29, 35}, [this] { stepPreset(-1); });
-        initButton(next, ">", {627, 26, 29, 35}, [this] { stepPreset(1); });
-        initButton(preset, processor.presetName(), {339, 26, 282, 35}, [this] { presetMenu(); });
-        initButton(shuffle, "Randomize", {671, 26, 107, 35}, [this] { processor.randomize(selection); });
-        initButton(files, "Files", {785, 26, 71, 35}, [this] { fileMenu(); });
+        initButton(previous, "<", {726, 124, 22, 24}, [this] { stepPreset(-1); });
+        initButton(next, ">", {726, 150, 22, 24}, [this] { stepPreset(1); });
+        initButton(preset, processor.presetName(), {398, 124, 322, 50}, [this] { presetMenu(); });
+        initButton(shuffle, "Randomize", {520, 44, 100, 42}, [this] { processor.randomize(selection); });
+
 
         for (int i = 0; i < patternCount; ++i)
         {
-            initButton(patterns[i], juce::String(i + 1), {320 + i * 29, 477, 26, 29},
+            initButton(patterns[i], juce::String(i + 1), {352 + i * 38, 644, 34, 40},
                        [this, i] { selection = i; refresh(); });
             patterns[i].setTooltip("Edit pattern " + juce::String(i + 1));
         }
         for (int d = 0; d < destinationCount; ++d)
         {
             const auto name = std::array<const char*, destinationCount> {"Gate", "Pan", "Filter"}[d];
-            initButton(routes[d], name, {565 + d * 60, 477, 54, 29}, [this, d]
+            initButton(routes[d], name, {(d == gate ? 642 : d == pan ? 572 : 502) - 30, 696, 60, 36}, [this, d]
             {
                 processor.setRoute(selection, static_cast<Destination>(d), !processor.readPattern(selection).routes[d]);
                 refresh();
             });
             routes[d].setColour(juce::TextButton::textColourOnId, routeColors[d]);
         }
-        initButton(velocity, "Variable", {758, 477, 82, 29}, [this]
+        initButton(velocity, "VOL", {542, 764, 60, 36}, [this]
         {
             processor.setVelocity(selection, !processor.readPattern(selection).velocity);
             refresh();
         });
-        initButton(copy, "Copy", {320, 515, 54, 28}, [this] { clipboard = processor.readPattern(selection); refresh(); });
-        initButton(paste, "Paste", {380, 515, 54, 28}, [this]
+        initButton(copy, "Copy", {672, 648, 52, 36}, [this] { clipboard = processor.readPattern(selection); refresh(); });
+        initButton(paste, "Paste", {730, 648, 52, 36}, [this]
         {
             if (clipboard) processor.writePattern(selection, *clipboard);
             refresh();
         });
-        initButton(patternMenuButton, "Steps", {440, 515, 68, 28}, [this] { patternMenu(); });
+        initButton(patternMenuButton, "Steps", {268, 824, 74, 146}, [this] { patternMenu(); });
 
-        control(length, "Bars", {320, 422, 68, 41});
-        control(lengthFeel, "Timing", {395, 422, 89, 41});
-        control(attack, "Attack", {491, 394, 59, 69});
-        control(sustain, "Sustain", {554, 394, 61, 69});
-        control(decay, "Decay", {619, 394, 59, 69});
-        control(swing, "Swing", {683, 394, 59, 69});
-        control(midiTrigger, "MIDI Trigger", {749, 434, 91, 29});
+        control(attack, "Attack", {434, 510, 92, 106});
+        control(sustain, "Sustain", {526, 510, 92, 106});
+        control(decay, "Decay", {618, 510, 92, 106});
+        control(swing, "Shuffle", {688, 710, 92, 106});
 
         for (int axis = 0; axis < 2; ++axis)
         {
@@ -552,7 +650,18 @@ public:
             };
             list.setName(axis == 0 ? "X axis target" : "Y axis target");
             addAndMakeVisible(list);
-            list.setBounds(338 + axis * 207, 325, 169, 28);
+            list.getProperties().set("noArrow", true);
+            list.setBounds(424, 400 + axis * 38, 166, 32);
+            initButton(axisPrevious[axis], "<", {398, 400 + axis * 38, 24, 32}, [this, axis]
+            {
+                auto& target = axisSelectors[axis];
+                target.setSelectedItemIndex((target.getSelectedItemIndex() + target.getNumItems() - 1) % target.getNumItems());
+            });
+            initButton(axisNext[axis], ">", {592, 400 + axis * 38, 24, 32}, [this, axis]
+            {
+                auto& target = axisSelectors[axis];
+                target.setSelectedItemIndex((target.getSelectedItemIndex() + 1) % target.getNumItems());
+            });
         }
         xy.context = [this](juce::Component& anchor, Param x, Param y)
         {
@@ -578,40 +687,47 @@ public:
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xff221946), 1130.f, 0.f, background, 730.f, 430.f, true));
         g.fillRect(getLocalBounds());
         g.setColour(line);
-        g.drawHorizontalLine(74, 24, 1136);
-
-
-        g.setGradientFill(juce::ColourGradient(cyan, 24.f, 22.f, violet, 61.f, 59.f, false));
-        g.fillRoundedRectangle(24, 22, 37, 37, 8);
-        caption(g, "AP", {24, 22, 37, 37}, 21.f, background, juce::Justification::centred, true);
-        caption(g, "APflex", {70, 19, 128, 28}, 25.f, text, juce::Justification::centredLeft, true);
-        caption(g, "RHYTHMIC MULTI-FX", {71, 49, 123, 12}, 10.f, muted, juce::Justification::centredLeft, true);
-
-
-        box(g, {304, 82, 552, 286});
-        box(g, {304, 378, 552, 332});
-        caption(g, "Performance XY", {320, 91, 285, 24}, 18.f, text, juce::Justification::centredLeft, true);
-        caption(g, "Output peak", {726, 113, 114, 17}, 11.f, muted, juce::Justification::centred, true);
-        caption(g, "Step sequencer", {320, 386, 166, 24}, 18.f, text, juce::Justification::centredLeft, true);
-        caption(g, "X", {320, 325, 16, 28}, 12.f, cyan, juce::Justification::centredLeft, true);
-        caption(g, "Y", {527, 325, 16, 28}, 12.f, violet, juce::Justification::centredLeft, true);
-
+        g.drawHorizontalLine(104, 24, 1116);
+        juce::Path logo;
+        logo.startNewSubPath(102, 101);
+        for (auto point : std::array<juce::Point<float>, 13> {{{760, 101}, {760, 260}, {994, 260},
+            {994, 682}, {758, 682}, {758, 995}, {662, 995}, {662, 205}, {206, 205},
+            {206, 1047}, {447, 1047}, {447, 1153}, {102, 1153}}})
+            logo.lineTo(point);
+        logo.closeSubPath();
+        logo.startNewSubPath(261, 260);
+        for (auto point : std::array<juce::Point<float>, 13> {{{606, 260}, {606, 1047}, {1049, 1047},
+            {1049, 205}, {810, 205}, {810, 101}, {1152, 101}, {1152, 1153}, {499, 1153},
+            {499, 683}, {367, 683}, {367, 995}, {261, 995}}})
+            logo.lineTo(point);
+        logo.closeSubPath();
+        logo.addRectangle(371, 371, 128, 207);
+        logo.addRectangle(758, 371, 127, 207);
+        logo.setUsingNonZeroWinding(false);
+        logo.applyTransform(logo.getTransformToScaleToFit(32, 20, 72, 72, true));
+        g.setColour(text);
+        g.fillPath(logo);
+        caption(g, "flex", {116, 21, 152, 72}, 64.f, text, Justification::centredLeft);
+        box(g, {382, 114, 376, 370});
+        caption(g, "Step Sequencer", {352, 486, 430, 24}, 17.f, text, Justification::centred, true);
         for (std::size_t i = 0; i < cards.size(); ++i)
         {
             const auto r = card(static_cast<int>(i));
             box(g, r);
-            caption(g, cards[i], r.withTrimmedLeft(13).removeFromTop(36), 15.f, text,
-                    juce::Justification::centredLeft, true);
-            g.setColour(line);
-            g.drawHorizontalLine(r.getY() + 36, static_cast<float>(r.getX() + 12), static_cast<float>(r.getRight() - 12));
+            const auto heading = i >= 6 ? r.withTrimmedTop(34).removeFromTop(26)
+                                        : r.withTrimmedLeft(48).withTrimmedRight(38).removeFromTop(30);
+            caption(g, cards[i], heading, 15.f, text,
+                    juce::Justification::centred, true);
         }
+        caption(g, "Shape", {260, 254, 58, 15}, 11.f, muted, Justification::centredRight, true);
+        caption(g, "Shape", {260, 666, 58, 15}, 11.f, muted, Justification::centredRight, true);
         g.setColour(line);
-        g.drawHorizontalLine(720, 24, 1136);
+        g.drawHorizontalLine(982, 24, 1116);
         const auto target = processor.learningTarget();
         const auto status = target >= 0 ? "Move a MIDI CC to map " + juce::String(specs[static_cast<std::size_t>(target)].name)
                                        : footer;
-        caption(g, status, {24, 724, 1000, 17}, 11.f, target >= 0 ? cyan : muted);
-        caption(g, "v" APFLEX_RELEASE_VERSION, {1075, 724, 61, 17}, 11.f, muted, juce::Justification::centredRight);
+        caption(g, status, {24, 983, 1000, 17}, 11.f, target >= 0 ? cyan : muted);
+        caption(g, "v" APFLEX_RELEASE_VERSION, {1055, 983, 61, 17}, 11.f, muted, juce::Justification::centredRight);
     }
 
     bool keyPressed(const juce::KeyPress& key) override
@@ -629,85 +745,70 @@ private:
                                                       "Flanger", "Stereo Delay", "Reverb", "Master"};
     static juce::Rectangle<int> card(int i)
     {
-        constexpr std::array<int, 4> rows {3, 0, 1, 2};
-        if (i < 4)
-            return {24, 82 + rows[static_cast<std::size_t>(i)] * 158, 272, 154};
-        if (i == 4)
-            return {864, 82, 272, 196};
-        if (i == 5)
-            return {864, 288, 272, 222};
-        return {i == 6 ? 864 : 1004, 520, 132, 190};
+        const std::array<juce::Rectangle<int>, 8> bounds {{
+            {32, 826, 228, 150}, {32, 164, 296, 218}, {32, 386, 296, 190}, {32, 580, 296, 230},
+            {800, 164, 304, 278}, {800, 446, 304, 248}, {900, 700, 100, 276}, {1004, 700, 100, 276}
+        }};
+        return bounds[static_cast<std::size_t>(i)];
     }
 
     void modules()
     {
-        const auto b = [this](int module, Param p, const char* label)
+        const auto at = [this](Param p, const char* label, int x, int y, int w, int h)
+        { control(p, label, {x, y, w, h}); };
+        at(colorOn, "On", 48, 832, 44, 24);
+        at(excite, "Xcita", 42, 862, 96, 110);
+        at(saturation, "Softsat", 142, 862, 96, 110);
+        at(gateOn, "Trance Gate", 800, 710, 88, 48);
+        at(panOn, "On", 48, 176, 44, 24);
+        at(panSync, "Sync", 264, 176, 54, 24);
+        at(panShape, "", 48, 218, 270, 32);
+        at(panSource, "", 44, 270, 60, 72);
+        at(panDepth, "Depth", 114, 268, 92, 106);
+        at(panRate, "Rate", 214, 268, 92, 106);
+        at(filterOn, "On", 48, 392, 44, 24);
+        at(filterType, "", 48, 430, 270, 32);
+        at(cutoff, "Cutoff", 42, 466, 92, 106);
+        at(resonance, "Resonance", 142, 466, 92, 106);
+        at(filterMix, "Mix", 242, 466, 82, 106);
+        initButton(modEnabled, "On", {48, 590, 44, 24}, [this]
         {
-            auto r = card(module);
-            control(p, label, {r.getRight() - 56, r.getY() + 8, 44, 22});
-        };
-        const auto c = [this](int module, Param p, const char* label, int x, int y, int w, int h)
+            const auto source = processor.get(modSource);
+            const bool enabled = processor.get(filterModOn) > 0.f && source > 0.f;
+            processor.set(filterModOn, enabled ? 0.f : 1.f);
+            if (!enabled && source == 0.f) processor.set(modSource, 1.f);
+            refresh();
+        });
+        modEnabled.context = [this] { midiMenu(modEnabled, filterModOn); };
+        at(modSync, "Sync", 264, 590, 54, 24);
+        at(modShape, "", 48, 630, 270, 32);
+        at(modSource, "", 44, 682, 60, 72);
+        at(modDepth, "Depth", 114, 680, 92, 106);
+        at(modRate, "Rate", 214, 680, 92, 106);
+        at(flangeOn, "On", 820, 176, 44, 24);
+        at(flangeDelay, "Delay", 814, 216, 92, 106);
+        at(flangeRate, "Rate", 914, 216, 92, 106);
+        at(flangeDepth, "Depth", 814, 326, 92, 106);
+        at(flangeFeedback, "Feedback", 914, 326, 92, 106);
+        at(flangeMix, "Mix", 1010, 272, 92, 106);
+        at(delayOn, "On", 812, 452, 44, 24);
+        at(delayFeedback, "Feedback", 812, 476, 92, 106);
+        at(delayCutoff, "Cutoff", 812, 580, 92, 106);
+        at(delayLeft, "L Rate", 934, 492, 56, 82);
+        at(delayRight, "R Rate", 934, 590, 56, 82);
+        at(delayMix, "Mix", 1010, 526, 92, 106);
+        at(delaySync, "Sync", 1016, 650, 70, 28);
+        at(reverbOn, "On", 924, 710, 52, 24);
+        at(reverbSize, "Size", 902, 760, 96, 106);
+        at(reverbMix, "Mix", 902, 866, 96, 106);
+        initButton(masterEnabled, "On", {1028, 710, 52, 24}, [this]
         {
-            auto r = card(module);
-            control(p, label, {r.getX() + x, r.getY() + y, w, h});
-        };
-
-        b(0, colorOn, "On");
-        control(gateOn, "Trance Gate", {731, 515, 109, 28});
-        c(0, excite, "Exciter", 42, 51, 75, 89);
-        c(0, saturation, "Saturation", 150, 51, 75, 89);
-
-        b(1, panOn, "On");
-        c(1, panSource, "Source", 13, 43, 63, 40);
-        c(1, panShape, "Shape", 82, 43, 104, 40);
-        c(1, panSync, "Clock", 192, 43, 66, 40);
-        c(1, panDepth, "Depth", 13, 85, 66, 64);
-        c(1, panRate, "Rate", 92, 85, 75, 64);
-        c(1, panDivision, "Division", 92, 92, 76, 43);
-        c(1, panFeel, "Timing", 175, 92, 83, 43);
-
-        b(2, filterOn, "On");
-        c(2, filterType, "Mode", 13, 42, 245, 40);
-        c(2, cutoff, "Cutoff", 14, 85, 69, 64);
-        c(2, resonance, "Resonance", 99, 85, 73, 64);
-        c(2, filterMix, "Mix", 187, 85, 68, 64);
-
-        c(3, modSource, "Source", 13, 43, 63, 40);
-        c(3, modShape, "Shape", 82, 43, 104, 40);
-        c(3, modSync, "Clock", 192, 43, 66, 40);
-        c(3, modDepth, "Depth", 13, 85, 66, 64);
-        c(3, modRate, "Rate", 92, 85, 75, 64);
-        c(3, modDivision, "Division", 92, 92, 76, 43);
-        c(3, modFeel, "Timing", 175, 92, 83, 43);
-
-        b(4, flangeOn, "On");
-        c(4, flangeDelay, "Delay", 13, 46, 70, 54);
-        c(4, flangeRate, "Rate", 100, 46, 70, 54);
-        c(4, flangeDepth, "Depth", 13, 120, 70, 65);
-        c(4, flangeFeedback, "Feedback", 100, 120, 70, 65);
-        c(4, flangeMix, "Mix", 187, 84, 70, 70);
-
-        b(5, delayOn, "On");
-        c(5, delaySync, "Clock", 13, 43, 56, 40);
-        c(5, delayLeft, "Left", 86, 41, 55, 51);
-        c(5, delayRight, "Right", 158, 41, 55, 51);
-        c(5, delayLeftDivision, "Left", 74, 43, 51, 40);
-        c(5, delayRightDivision, "Right", 130, 43, 51, 40);
-        const auto delayCard = card(5);
-        initButton(delayTiming, "Timing", {delayCard.getX() + 186, delayCard.getY() + 58, 73, 25},
-                   [this] { delayTimingMenu(); });
-        delayTiming.setTooltip("Set the left and right echo timing independently");
-        c(5, delayFeedback, "Feedback", 13, 105, 76, 79);
-        c(5, delayCutoff, "Damping", 97, 105, 76, 79);
-        c(5, delayMix, "Mix", 181, 105, 76, 79);
-
-        b(6, reverbOn, "On");
-        c(6, reverbSize, "Size", 30, 41, 72, 69);
-        c(6, reverbMix, "Mix", 30, 114, 72, 69);
-
-        b(7, bypass, "Bypass");
-        c(7, masterMix, "Global Mix", 30, 114, 72, 69);
-        c(7, output, "Output", 30, 41, 72, 69);
+            processor.set(bypass, processor.get(bypass) == 0.f ? 1.f : 0.f);
+            refresh();
+        });
+        masterEnabled.context = [this] { midiMenu(masterEnabled, bypass); };
+        at(output, "Vol", 1006, 760, 96, 106);
+        at(masterMix, "Mix", 1006, 866, 96, 106);
     }
 
     void control(Param id, const char* label, juce::Rectangle<int> bounds)
@@ -743,28 +844,6 @@ private:
             {
                 if (safe && result > 0) handler(result);
             });
-    }
-
-    void delayTimingMenu()
-    {
-        juce::PopupMenu menu;
-        const auto addTiming = [this, &menu](Param param, const char* label, int first)
-        {
-            menu.addSectionHeader(label);
-            const auto choices = juce::StringArray::fromTokens(juce::String(specs[param].choices.data()), "|", "");
-            for (int i = 0; i < choices.size(); ++i)
-                menu.addItem(first + i, choices[i], true, processor.get(param) == static_cast<float>(i));
-        };
-        addTiming(delayFeel, "Left echo", 1);
-        menu.addSeparator();
-        addTiming(delayRightFeel, "Right echo", 4);
-        show(menu, delayTiming, [this](int result)
-        {
-            if (result < 4)
-                processor.set(delayFeel, static_cast<float>(result - 1));
-            else
-                processor.set(delayRightFeel, static_cast<float>(result - 4));
-        });
     }
 
     void addMidiItems(juce::PopupMenu& menu, Param p, juce::String prefix, int first)
@@ -815,6 +894,8 @@ private:
     {
         juce::PopupMenu menu;
         menu.addItem(1, "Initialize");
+        menu.addItem(2, "Files...");
+        menu.addItem(3, "MIDI pattern trigger", true, processor.get(midiTrigger) != 0.f);
         for (int family = 0; family < static_cast<int>(categories.size()); ++family)
         {
             juce::PopupMenu group;
@@ -828,6 +909,8 @@ private:
         show(menu, preset, [this](int result)
         {
             if (result == 1) processor.clearPreset();
+            else if (result == 2) { fileMenu(); return; }
+            else if (result == 3) processor.set(midiTrigger, processor.get(midiTrigger) == 0.f ? 1.f : 0.f);
             else processor.selectFactory(result - 10);
             refresh();
         });
@@ -867,7 +950,7 @@ private:
         menu.addSeparator();
         menu.addItem(7, "Import CamelSpace bank into A...");
         menu.addItem(8, "Import CamelSpace bank into B...");
-        show(menu, files, [this](int r)
+        show(menu, preset, [this](int r)
         {
             if (r == 1) chooseFile(false, "Load APflex or CamelSpace preset", ".apflexpreset;*.fxp",
                                    [this](const auto& f) { return processor.loadPreset(f); });
@@ -935,7 +1018,14 @@ private:
             routes[d].setToggleState(p.routes[d], juce::dontSendNotification);
         velocity.setToggleState(p.velocity, juce::dontSendNotification);
         paste.setEnabled(clipboard.has_value());
-        preset.setButtonText(processor.presetName());
+        auto readout = processor.presetName();
+        for (std::size_t i = 0; i < controls.size(); ++i)
+            if (controls[i] && controls[i]->isMouseOverOrDragging(true))
+                readout = juce::String(specs[i].name) + "  " + processor.parameter(static_cast<Param>(i)).getCurrentValueAsText();
+        for (auto* dial : {&panClock, &modClock, &leftClock, &rightClock, &patternClock})
+            if (dial->isVisible() && dial->isMouseOverOrDragging(true))
+                readout = dial->readout();
+        preset.setButtonText(readout);
         for (int axis = 0; axis < 2; ++axis)
             axisSelectors[axis].setSelectedId(static_cast<int>(processor.axis(axis)) + 1, juce::dontSendNotification);
 
@@ -946,25 +1036,27 @@ private:
                 if (view) view->setCircular(circular);
             useCircularKnobs = circular;
         }
-        auto clock = [this](Param sync, Param hz, Param division, Param feel)
+        const auto clock = [this](Param sync, Param rate, RhythmDial& dial)
         {
             const bool locked = processor.get(sync) != 0.f;
-            controls[hz]->setVisible(!locked);
-            controls[division]->setVisible(locked);
-            controls[feel]->setVisible(locked);
+            controls[rate]->setVisible(!locked);
+            dial.setVisible(locked);
+            dial.refresh();
         };
-        clock(panSync, panRate, panDivision, panFeel);
-        clock(modSync, modRate, modDivision, modFeel);
-        const bool syncDelay = processor.get(delaySync) != 0.f;
-        controls[delayLeft]->setVisible(!syncDelay);
-        controls[delayRight]->setVisible(!syncDelay);
-        controls[delayLeftDivision]->setVisible(syncDelay);
-        controls[delayRightDivision]->setVisible(syncDelay);
-        delayTiming.setVisible(syncDelay);
+        clock(panSync, panRate, panClock);
+        clock(modSync, modRate, modClock);
+        clock(delaySync, delayLeft, leftClock);
+        clock(delaySync, delayRight, rightClock);
+        patternClock.refresh();
+        controls[panSource]->refreshSource();
+        controls[modSource]->refreshSource();
+        const auto source = processor.get(modSource);
+        modEnabled.setToggleState(source > 0.f && processor.get(filterModOn) > 0.f, dontSendNotification);
+        masterEnabled.setToggleState(processor.get(bypass) == 0.f, dontSendNotification);
         grid.repaint();
         xy.repaint();
         meter.repaint();
-        repaint(24, 724, 1000, 17);
+        repaint(24, 983, 1000, 17);
     }
 
     void timerCallback() override { refresh(); }
@@ -975,12 +1067,15 @@ private:
     int selection = 0;
     StepGrid grid;
     XYPad xy;
+    RhythmDial panClock, modClock, leftClock, rightClock, patternClock;
+    ContextWidget<TextButton> modEnabled, masterEnabled;
     Meter meter;
     std::array<juce::TextButton, patternCount> patterns;
     std::array<juce::TextButton, destinationCount> routes;
     std::array<juce::ComboBox, 2> axisSelectors;
-    juce::TextButton previous, next, preset, shuffle, files, velocity, copy, paste, patternMenuButton;
-    juce::TextButton delayTiming;
+    std::array<juce::TextButton, 2> axisPrevious, axisNext;
+    juce::TextButton previous, next, preset, shuffle, velocity, copy, paste, patternMenuButton;
+
     std::array<std::unique_ptr<ControlView>, paramCount> controls;
     std::optional<Pattern> clipboard;
     std::unique_ptr<juce::FileChooser> chooser;
@@ -992,7 +1087,7 @@ Editor::Editor(Processor& p) : juce::AudioProcessorEditor(p), surface(std::make_
 {
     addAndMakeVisible(*surface);
     setResizable(true, true);
-    setResizeLimits(870, 559, 1740, 1119);
+    setResizeLimits(798, 700, 1710, 1500);
     getConstrainer()->setFixedAspectRatio(static_cast<double>(width) / height);
     setSize(width, height);
 }

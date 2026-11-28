@@ -410,7 +410,7 @@ void Engine::process(float& left, float& right)
     const auto panAmount = settings[panOn] * settings[panDepth] * .01f;
     const auto panTarget = panAmount
         * (settings[panSource] ? 1.f - 2.f * panStep : waveform(panLfo, static_cast<int>(settings[panShape])));
-    const auto modTarget = settings[modDepth] * .01f * (settings[modSource] == 2.f ? 2.f * filterStep - 1.f
+    const auto modTarget = settings[filterModOn] * settings[modDepth] * .01f * (settings[modSource] == 2.f ? 2.f * filterStep - 1.f
         : settings[modSource] == 1.f ? waveform(modLfo, static_cast<int>(settings[modShape])) : 0.f);
     gateGain += gateCoefficient * ((settings[gateOn] ? gateStep : 1.f) - gateGain);
     panBlend += coefficient * (panAmount - panBlend);

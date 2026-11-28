@@ -1,4 +1,4 @@
-# APflex v0.1.6 User Guide
+# APflex v0.1.7 User Guide
 
 APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
@@ -83,10 +83,12 @@ To save a custom bank slot, select a preset slot, edit the sound, and choose **F
 
 **Randomize** changes settings in active modules and generates new levels and ties for the selected pattern when step modulation is active. Save any sound you want to keep before randomizing.
 
-CamelSpace FXP files open through **Files → Load preset**. Use **Files → Import CamelSpace bank into A** or **B** for a 64-program FXB bank. The import replaces the selected bank. Export the current bank first to retain its custom slots. Select imported programs with the preset menu or previous/next buttons, and export converted banks as .apflexbank.
+CamelSpace FXP files open through **preset readout → Files → Load preset**. Use the **preset readout → Files → Import CamelSpace bank into A** or **B** for a 64-program FXB bank. The import replaces the selected bank. Export the current bank first to retain its custom slots. Select imported programs with the preset menu or previous/next buttons, and export converted banks as .apflexbank.
 
 Use **Steps → Load pattern** for CamelSpace CSP files. The import preserves the selected pattern's destination assignments. Converted programs retain their original names and all eight step patterns. Imported names are saved with presets and DAW project state.
 
 The additional numbered filter modes preserve the selector values found in legacy banks. These modes use calibrated responses and original DSP implementations. Their behavior, the driven filters, and the reverb still differ from CamelSpace in some settings. The imported bank settings provide the basis for further comparisons.
 
 The editor uses an original dark, cyan, and violet design. The panner and filter modules occupy the left column, XY and the sequencer occupy the center, and flanger, delay, reverb, and master occupy the right. Reverb and Master are next to each other below the delay. Filter mode and LFO shape selectors include previous/next buttons.
+
+The header uses the supplied wavelogik AP mark with a flex wordmark on a transparent background. The editor follows the reference control positions and proportions in a 1140 × 1000 layout. On and Sync are buttons. LFO and SEQ are separate source buttons. Rate and Length remain rotary controls when synchronized, with triplet and dotted divisions included in their travel. Parameter values appear in the shared readout when a control is under the pointer. Open the readout menu for presets and file operations. The Filter Mod On button retains the selected source while the module is off.

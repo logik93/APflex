@@ -162,6 +162,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
         layout.add(std::move(group));
     }
     addEffectParameter(specs[delayRightFeel], 2);
+    addEffectParameter(specs[filterModOn], 3);
     return layout;
 }
 
