@@ -1,4 +1,4 @@
-# APflex v0.1.4 User Guide
+# APflex v0.1.5 User Guide
 
 APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
@@ -29,8 +29,8 @@ The eight tabs select a pattern for editing. Each pattern has 16 steps. With **V
 **Gate**, **Pan**, and **Filter** assign the selected pattern to a destination. Assigning a destination enables its module and selects **Steps** for Auto Pan or Filter Mod where applicable. Each destination loops through its routed patterns in ascending order. The colored marks at the top of each column show the current step for each destination. The gate can alternate between patterns 1 and 2 while the filter loops pattern 3.
 
 - **Bars** sets the duration of a complete pattern in host bars. **Timing** selects straight, triplet, or dotted timing.
-- **Attack**, **Sustain**, and **Decay** set envelope times as percentages of the current step. The envelope ends at the step boundary unless a tie holds the level through to the next step. The next attack then moves from the previous level to the new one.
-- **Swing** advances the second step of each pair while keeping the pair's total duration fixed.
+- **Attack**, **Sustain**, and **Decay** set envelope times as percentages of the current step. Decay has a minimum fade of 5% of the step. A tie glides directly to the next level from the end of Sustain through the next Attack.
+- **Swing** delays the second step of each pair while keeping the pair's total duration fixed.
 - **Copy** and **Paste** transfer levels, ties, step mode, and assignments. **Steps** also contains fill, rotate, tie, and pattern file commands.
 
 For the sequence to start at the right musical position, the DAW must supply its beat position. If that position is unavailable, the sequencer uses an internal clock at the host's tempo or 120 BPM when the host supplies no tempo.
@@ -43,12 +43,12 @@ The XY pad and output meter are above the sequencer. Auto Pan, Multimode Filter,
 | --- | --- |
 | Trance Gate | Changes the signal level with the sequencer. The on/off switch is beside the step editing tools. |
 | Enhancer | Exciter adds upper harmonics. Saturation softly shapes signal peaks. |
-| Auto Pan | Depth sets the range of stereo motion. Choose an LFO with one of seven shapes or use Steps. With Steps, a full step pans toward the left and a zero step pans toward the right. |
-| Multimode Filter | Select low-pass, band-pass, high-pass, their driven variants, Peak, Notch, Comb, or Ring. Cutoff sets the frequency, Resonance sets the emphasis or feedback, and Mix blends the output. |
+| Auto Pan | Depth sets the range of motion and blends the input toward mono. At full depth the panner moves the combined signal between the channels. Choose an LFO with one of seven shapes or use Steps. With Steps, a full step pans toward the left and a zero step pans toward the right. |
+| Multimode Filter | Select low-pass, band-pass, high-pass, their driven variants, Peak, Notch, Comb, or Ring. Cutoff sets the frequency, Resonance sets the emphasis or feedback, and Mix blends the output. Comb uses a short feedback delay that replaces the input at full Mix. |
 | Filter Mod | Modulates Cutoff using an LFO or Steps. Depth sets the modulation range. Start around the middle of the cutoff control for a wide bidirectional sweep. |
-| Flanger | Uses a short, changing delay. Delay, Rate, and Depth shape the sweep. Positive or negative Feedback changes the resonances. |
-| Stereo Delay | Sets independent echo times for left and right. Feedback adds repeats, Damping darkens them, and Mix sets the blend. |
-| Reverb | Size changes the dimensions and decay of the room. Mix sets how much reverb you hear. |
+| Flanger | Uses a short, changing delay. Delay, Rate, and Depth shape the sweep. Positive or negative Feedback changes the resonances. The wet signal is stereo from a summed input. With Mix at 100%, half of the original stereo signal remains. |
+| Stereo Delay | Sets independent echo times for left and right. Feedback adds repeats, Damping darkens them, and Mix adds the echoes while retaining the original level. With Sync selected, open Timing to set each side to Straight, Triplet, or Dotted. Choose Follow Left on the right to share the left timing feel. |
+| Reverb | Size changes the dimensions and decay of the room. Mix sets how much reverb you hear. With Mix at 100%, half of the original signal remains. |
 | Master | Global Mix blends the input and processed signal. Output changes their combined level. Bypass crossfades to the original input. The two meters next to XY show output peaks. |
 
 For Auto Pan, Filter Mod, and Stereo Delay, choose **Clock = Sync** for note divisions with straight, triplet, or dotted timing. **Free** uses Hz for LFO rates and milliseconds for delay times. Double-click a knob to restore its default. Use the knob's context menu to switch between linear and circular dragging.

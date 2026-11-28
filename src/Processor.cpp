@@ -74,9 +74,9 @@ void Processor::Control::write(float natural) const
 juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
-    for (const auto& spec : specs)
+    const auto addEffectParameter = [&layout](const Spec& spec, int version)
     {
-        const juce::ParameterID id {spec.id, 1};
+        const juce::ParameterID id {spec.id, version};
         if (spec.choices == "Off|On")
             layout.add(std::make_unique<juce::AudioParameterBool>(id, spec.name, spec.initial != 0.f));
         else if (!spec.choices.empty())
@@ -104,7 +104,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
                 .withValueFromStringFunction([](const juce::String& text) { return text.getFloatValue(); });
             layout.add(std::make_unique<juce::AudioParameterFloat>(id, spec.name, range, spec.initial, attributes));
         }
-    }
+    };
+    for (std::size_t i = 0; i < delayRightFeel; ++i)
+        addEffectParameter(specs[i], 1);
 
     const auto initial = defaults();
     for (int p = 0; p < patternCount; ++p)
@@ -128,6 +130,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
             juce::ParameterID {patternID(p, "velocity"), 1}, "Variable Levels", true));
         layout.add(std::move(group));
     }
+    addEffectParameter(specs[delayRightFeel], 2);
     return layout;
 }
 

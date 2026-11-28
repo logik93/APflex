@@ -72,10 +72,103 @@ void testSequence()
     s.patterns[0].ties[0] = true;
     s.values[sustain] = 20.f;
     s.values[attack] = 20.f;
-    e.beginBlock(s, {120, 4, .2, true, true});
-    require(processConstant(e, 850) > .99f, "Tie holds first step beyond sustain");
+    e.beginBlock(s, {120, 4, .15, true, true});
+    const auto descent = processConstant(e, 400);
+    require(descent > .78f && descent < .88f, "Tie begins to glide after the first step's sustain");
     e.beginBlock(s, {120, 4, .25, true, true});
-    require(processConstant(e, 100) > .8f, "A tied step starts from the previous level");
+    const auto boundary = processConstant(e, 700);
+    require(boundary > .458f && boundary < .475f, "The tie continues across the boundary into the next attack");
+    require(std::abs(processConstant(e, 1500) - .4f) < .002f, "The tied step holds its level after its attack");
+
+    s.patterns[1].routes[gate] = true;
+    s.patterns[1].levels.front() = .2f;
+    s.patterns[1].levels.back() = .6f;
+    s.patterns[1].ties.back() = true;
+    e.beginBlock(s, {120, 4, 4, true, true});
+    const auto wrapped = processConstant(e, 600);
+    require(wrapped > .24f && wrapped < .27f, "A chained pattern's first step uses its own last-step tie");
+}
+
+void testSwingAndRelease()
+{
+    auto s = defaults();
+    s.values[attack] = 0;
+    s.values[sustain] = 25;
+    s.values[decay] = 0;
+    s.values[swing] = 25;
+    s.patterns[0].levels.fill(1.f);
+    Engine e;
+    e.prepare(rate);
+    const auto firstBeat = [&](float beat)
+    {
+        e.beginBlock(s, {120, 4, beat, true, true});
+        float l = 1.f, r = 1.f;
+        e.process(l, r);
+        return e.getPlayheads().steps[gate];
+    };
+    require(firstBeat(.29f) == 0, "Swing lengthens the first step of a pair");
+    require(firstBeat(.33f) == 1, "Swing delays the second step without shifting the next pair");
+    require(firstBeat(.50f) == 2, "Swing preserves the duration of the step pair");
+
+    // At 120 BPM the first swung step is 7500 samples, with 1875 held and 375 released.
+    e.reset();
+    e.beginBlock(s, {120, 4, 0, true, true});
+    require(processConstant(e, 1980) > .7f, "Zero Decay still provides a short fade at the end of sustain");
+    require(processConstant(e, 1200) < .001f, "The minimum release ends before the next step");
+}
+
+void testPanLaws()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[panOn] = 1;
+    s.values[panDepth] = 100;
+    s.values[panRate] = 8;
+    s.values[panSync] = 0;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {});
+    float peak = 0.f;
+    for (int n = 0; n < 15000; ++n)
+    {
+        float l = .25f, r = .25f;
+        e.process(l, r);
+        require(std::abs(l + r - .5f) < .00001f, "Auto Pan preserves the sum of equal stereo inputs");
+        peak = std::max(peak, l);
+    }
+    require(peak > .499f && peak <= .5f, "Full-depth panning doubles the gain at the extreme");
+
+    s.values[panDepth] = 50;
+    e.reset();
+    e.beginBlock(s, {});
+    float minLeft = 1.f, maxLeft = 0.f, minRight = 1.f, maxRight = 0.f;
+    for (int n = 0; n < 18000; ++n)
+    {
+        float l = 1.f, r = 0.f;
+        e.process(l, r);
+        if (n < 6000)
+            continue;
+        minLeft = std::min(minLeft, l);
+        maxLeft = std::max(maxLeft, l);
+        minRight = std::min(minRight, r);
+        maxRight = std::max(maxRight, r);
+    }
+    require(std::abs(minLeft - .375f) < .001f && std::abs(maxLeft - 1.125f) < .001f
+                && std::abs(minRight - .125f) < .001f && std::abs(maxRight - .375f) < .001f,
+            "At half depth, a left-only input retains 75% on the left and mixes 25% into the right before panning");
+
+    s.values[panDepth] = 100;
+    s.values[panShape] = 4;
+    e.reset();
+    e.beginBlock(s, {});
+    float last = .25f, jump = 0.f;
+    for (int n = 0; n < 15000; ++n)
+    {
+        const float l = processConstant(e, 1, .25f);
+        jump = std::max(jump, std::abs(l - last));
+        last = l;
+    }
+    require(jump > .00103f && jump < .00105f, "Square panning slews across its full range in 10 ms");
 }
 
 void testEchoAndReset()
@@ -97,8 +190,10 @@ void testEchoAndReset()
     {
         float l = n == 0 ? 1.f : 0.f, r = l;
         e.process(l, r);
-        if (firstLeft < 0 && std::abs(l) > .0001f) firstLeft = n;
-        if (firstRight < 0 && std::abs(r) > .0001f) firstRight = n;
+        if (n == 0)
+            require(l == 1.f && r == 1.f, "Maximum delay mix retains the dry signal at full gain");
+        if (n > 0 && firstLeft < 0 && std::abs(l) > .0001f) firstLeft = n;
+        if (n > 0 && firstRight < 0 && std::abs(r) > .0001f) firstRight = n;
     }
     require(firstLeft == 4800 && firstRight == 9600, "Independent stereo echoes at 100 and 200 ms");
     e.reset();
@@ -106,18 +201,80 @@ void testEchoAndReset()
     require(processConstant(e, 10000, 0.f) == 0.f, "Reset invalidates stored echoes");
 
     s.values[delaySync] = 1;
-    s.values[delayLeftDivision] = 3;
+    s.values[delayLeftDivision] = s.values[delayRightDivision] = 3;
     s.values[delayFeel] = 1;
-    e.reset();
-    e.beginBlock(s, {120, 4, 0, true, true});
-    firstLeft = -1;
-    for (int n = 0; n < 9000; ++n)
+    const auto firstEcho = [&](float rightTiming)
     {
-        float l = n == 0 ? 1.f : 0.f, r = l;
+        s.values[delayRightFeel] = rightTiming;
+        e.reset();
+        e.beginBlock(s, {120, 4, 0, true, true});
+        std::array<int, 2> first {-1, -1};
+        for (int n = 0; n < 20000; ++n)
+        {
+            float l = n == 0 ? 1.f : 0.f, r = l;
+            e.process(l, r);
+            if (n > 0 && first[0] < 0 && std::abs(l) > .0001f) first[0] = n;
+            if (n > 0 && first[1] < 0 && std::abs(r) > .0001f) first[1] = n;
+        }
+        return first;
+    };
+    require(firstEcho(0) == std::array<int, 2>{8000, 8000}, "Existing delay timing applies to both channels by default");
+    require(firstEcho(3) == std::array<int, 2>{8000, 18000}, "Left triplet and right dotted echo run independently");
+}
+
+void testEchoDamping()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[delayOn] = 1;
+    s.values[delaySync] = 0;
+    s.values[delayLeft] = s.values[delayRight] = 100;
+    s.values[delayFeedback] = 0;
+    s.values[delayCutoff] = 1278;
+    s.values[delayMix] = 100;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {});
+    float peak = 0.f, minimum = 0.f;
+    for (int n = 0; n < 5400; ++n)
+    {
+        float l = n == 0 ? 1.f : 0.f, r = 0.f;
         e.process(l, r);
-        if (firstLeft < 0 && std::abs(l) > .0001f) firstLeft = n;
+        require(r == 0.f, "A left-only echo must not leak to the right");
+        if (n >= 4800)
+        {
+            peak = std::max(peak, l);
+            minimum = std::min(minimum, l);
+        }
     }
-    require(firstLeft == 8000, "Synced eighth-note triplet at 120 BPM");
+    require(std::abs(peak - .0359f) < .001f && std::abs(minimum + .0223f) < .001f,
+            "Echo damping rounds the onset and removes the DC component of the repeat");
+}
+
+void testCombResponse()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[filterOn] = 1;
+    s.values[filterType] = 8;
+    s.values[cutoff] = 623;
+    s.values[resonance] = 76.5f;
+    s.values[filterMix] = 100;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {});
+    for (int n = 0; n <= 154; ++n)
+    {
+        float l = n == 0 ? .5f : 0.f, r = 0.f;
+        e.process(l, r);
+        require(r == 0.f, "Comb keeps its feedback paths independent");
+        if (n < 77)
+            require(l == 0.f, "A fully wet comb has no undelayed output");
+        if (n == 77)
+            require(std::abs(l - .5f) < .0001f, "The first comb tap is one cutoff period later at unity gain");
+        if (n == 154)
+            require(std::abs(l - .37834f) < .0001f, "Comb resonance controls repeat gain");
+    }
 }
 
 void testFlangerContinuity()
@@ -156,6 +313,74 @@ void testFlangerContinuity()
     e.beginBlock(s, {});
     require(std::abs(processConstant(e, 1, .5f) - previous) < .005f,
             "Disabling the flanger must fade out the wet signal");
+}
+
+void testFlangerSpread()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[flangeOn] = 1;
+    s.values[flangeDelay] = 5;
+    s.values[flangeRate] = .02f;
+    s.values[flangeMix] = 100;
+    s.values[flangeFeedback] = 0;
+    Engine e;
+    e.prepare(rate);
+    for (const auto depth : {0.f, 100.f})
+    {
+        s.values[flangeDepth] = depth;
+        e.reset();
+        e.beginBlock(s, {});
+        processConstant(e, 6000, 0.f);
+        int firstLeft = -1, firstRight = -1;
+        for (int n = 0; n < 320; ++n)
+        {
+            float l = n == 0 ? 1.f : 0.f, r = 0.f;
+            e.process(l, r);
+            if (n == 0)
+                require(std::abs(l - .5f) < .001f && r == 0.f, "Maximum flanger mix retains half the dry signal");
+            if (n > 0 && firstLeft < 0 && l > .0001f) firstLeft = n;
+            if (firstRight < 0 && r > .0001f) firstRight = n;
+            if (depth == 0.f && n == 240)
+                require(std::abs(l - .25f) < .001f && std::abs(r - .25f) < .001f,
+                        "A left-only impulse feeds both wet flanger taps at quarter gain");
+        }
+        if (depth == 0.f)
+            require(firstLeft == 240 && firstRight == 240, "Both flat flanger taps match the nominal delay");
+        else
+            require(firstLeft >= 264 && firstLeft <= 265 && firstRight >= 287 && firstRight <= 288,
+                    "A full-depth flanger sweeps over one millisecond with offset stereo phases");
+    }
+}
+
+void testReverbResponse()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[reverbOn] = 1;
+    s.values[reverbSize] = 50;
+    s.values[reverbMix] = 100;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {});
+
+    int firstRight = -1, lastWet = -1;
+    float wetPeak = 0.f;
+    for (int n = 0; n < 45000; ++n)
+    {
+        float l = n == 0 ? .5f : 0.f, r = 0.f;
+        e.process(l, r);
+        if (n == 0)
+            require(l == .25f && r == 0.f, "Maximum reverb mix retains half the dry signal");
+        if (std::abs(r) > .00005f && firstRight < 0)
+            firstRight = n;
+        if (n > 0 && (std::abs(l) > .00005f || std::abs(r) > .00005f))
+            lastWet = n;
+        wetPeak = std::max(wetPeak, std::abs(r));
+    }
+    require(firstRight >= 1152 && firstRight <= 1296, "Mid-size reverb starts around 25 ms");
+    require(wetPeak > .0015f && wetPeak < .004f, "Mid-size reverb has a diffuse wet return");
+    require(lastWet > 19000 && lastWet < 30000, "Mid-size reverb decays below the test threshold in about half a second");
 }
 
 void testModesAndBypass()
@@ -210,9 +435,15 @@ void testFactory()
 int main()
 {
     testSequence();
+    testSwingAndRelease();
+    testPanLaws();
     testEchoAndReset();
+    testEchoDamping();
+    testCombResponse();
     testFlangerContinuity();
+    testFlangerSpread();
+    testReverbResponse();
     testModesAndBypass();
     testFactory();
-    std::cout << "Sequencer, MIDI, echoes, flanger continuity, filter modes, tails, bypass and all 128 factory presets passed.\n";
+    std::cout << "Sequencer, MIDI, panning, echoes, flanger, filter modes, tails, bypass and all 128 factory presets passed.\n";
 }

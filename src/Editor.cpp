@@ -659,7 +659,10 @@ private:
         c(5, delayRight, "Right", 158, 41, 55, 51);
         c(5, delayLeftDivision, "Left", 74, 43, 51, 40);
         c(5, delayRightDivision, "Right", 130, 43, 51, 40);
-        c(5, delayFeel, "Timing", 186, 43, 73, 40);
+        const auto delayCard = card(5);
+        initButton(delayTiming, "Timing", {delayCard.getX() + 186, delayCard.getY() + 58, 73, 25},
+                   [this] { delayTimingMenu(); });
+        delayTiming.setTooltip("Set the left and right echo timing independently");
         c(5, delayFeedback, "Feedback", 13, 85, 76, 64);
         c(5, delayCutoff, "Damping", 97, 85, 76, 64);
         c(5, delayMix, "Mix", 181, 85, 76, 64);
@@ -706,6 +709,28 @@ private:
             {
                 if (safe && result > 0) handler(result);
             });
+    }
+
+    void delayTimingMenu()
+    {
+        juce::PopupMenu menu;
+        const auto addTiming = [this, &menu](Param param, const char* label, int first)
+        {
+            menu.addSectionHeader(label);
+            const auto choices = juce::StringArray::fromTokens(juce::String(specs[param].choices.data()), "|", "");
+            for (int i = 0; i < choices.size(); ++i)
+                menu.addItem(first + i, choices[i], true, processor.get(param) == static_cast<float>(i));
+        };
+        addTiming(delayFeel, "Left echo", 1);
+        menu.addSeparator();
+        addTiming(delayRightFeel, "Right echo", 4);
+        show(menu, delayTiming, [this](int result)
+        {
+            if (result < 4)
+                processor.set(delayFeel, static_cast<float>(result - 1));
+            else
+                processor.set(delayRightFeel, static_cast<float>(result - 4));
+        });
     }
 
     void addMidiItems(juce::PopupMenu& menu, Param p, juce::String prefix, int first)
@@ -889,9 +914,12 @@ private:
         };
         clock(panSync, panRate, panDivision, panFeel);
         clock(modSync, modRate, modDivision, modFeel);
-        clock(delaySync, delayLeft, delayLeftDivision, delayFeel);
-        controls[delayRight]->setVisible(!controls[delayLeftDivision]->isVisible());
-        controls[delayRightDivision]->setVisible(controls[delayLeftDivision]->isVisible());
+        const bool syncDelay = processor.get(delaySync) != 0.f;
+        controls[delayLeft]->setVisible(!syncDelay);
+        controls[delayRight]->setVisible(!syncDelay);
+        controls[delayLeftDivision]->setVisible(syncDelay);
+        controls[delayRightDivision]->setVisible(syncDelay);
+        delayTiming.setVisible(syncDelay);
         grid.repaint();
         xy.repaint();
         meter.repaint();
@@ -911,6 +939,7 @@ private:
     std::array<juce::TextButton, destinationCount> routes;
     std::array<juce::ComboBox, 2> axisSelectors;
     juce::TextButton previous, next, preset, shuffle, files, velocity, copy, paste, patternMenuButton;
+    juce::TextButton delayTiming;
     std::array<std::unique_ptr<ControlView>, paramCount> controls;
     std::optional<Pattern> clipboard;
     std::unique_ptr<juce::FileChooser> chooser;

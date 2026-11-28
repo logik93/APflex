@@ -110,9 +110,13 @@ void Engine::prepare(double sampleRate)
     for (auto& line : flange) line.prepare(static_cast<std::size_t>(rate * .04));
     for (auto& line : delay) line.prepare(static_cast<std::size_t>(rate * 18.0));
     for (auto& line : comb) line.prepare(static_cast<std::size_t>(rate * .055));
-    room.prepare(rate, 1);
+    room.prepare(rate, 0); // Use the Hall network for a diffuse onset.
     coefficient = smoothCoefficient(.008, rate);
     gateCoefficient = smoothCoefficient(.001, rate);
+    combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
+    echoHighPass = static_cast<float>(std::tan(tau * .5 * 300.0 / rate));
+    panSlew = static_cast<float>(2.0 / (.010 * rate));
+    combFadeSamples = std::max(1, static_cast<int>(std::round(.010 * rate)));
     highPassCoefficient = smoothCoefficient(1.0 / (tau * 2400.0), rate);
     reset();
 }
@@ -127,10 +131,12 @@ void Engine::reset()
     beat = panPhase = modPhase = flangePhase = ringPhase = 0.0;
     wasPositioned = false;
     routes = {};
-    filters = {};
-    exciterLow = echoLow = echoOffset = {};
+    filters = echoLowFilters = echoHighFilters = {};
+    exciterLow = combDC = echoOffset = {};
     active = gateGain = mix = gain = 1.f;
-    panPosition = modValue = 0.f;
+    panPosition = panBlend = modValue = 0.f;
+    combOffset = previousCombOffset = targetCombOffset = 0.f;
+    combFadeRemaining = 0;
     flangeWet = flangeLoop = flangeBase = flangeSweep = 0.f;
     controlCountdown = 0;
 }
@@ -141,12 +147,16 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     if (!settings[filterOn] || settings[filterType] != newSettings[filterType])
     {
         filters = {};
+        combDC = {};
+        combOffset = 0.f;
+        combFadeRemaining = 0;
         for (auto& line : comb) line.clear();
     }
     if (!settings[delayOn] && newSettings[delayOn])
     {
         for (auto& line : delay) line.clear();
-        echoLow = echoOffset = {};
+        echoLowFilters = echoHighFilters = {};
+        echoOffset = {};
     }
     if (!settings[reverbOn] && newSettings[reverbOn])
     {
@@ -178,20 +188,25 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
 
     const auto samplesPerMs = static_cast<float>(rate * .001);
     flangeTargetBase = settings[flangeDelay] * samplesPerMs;
-    flangeTargetSweep = settings[flangeDepth] * .18f * samplesPerMs;
+    flangeTargetSweep = settings[flangeDepth] * .01f * samplesPerMs;
     if (flangeBase == 0.f)
     {
         flangeBase = flangeTargetBase;
         flangeSweep = flangeTargetSweep;
     }
     targetGain = std::pow(10.f, settings[output] / 20.f);
-    echoCoefficient = smoothCoefficient(1.0 / (tau * settings[delayCutoff]), rate);
+    const auto echoCutoff = std::min(static_cast<double>(settings[delayCutoff]), rate * .44);
+    echoLowPass = static_cast<float>(std::tan(tau * .5 * echoCutoff / rate));
+    echoDamping = .984f + 1.2975f * echoLowPass;
     damping = interpolate(1.8f, .14f, settings[resonance] * .01f);
+    const auto leftFeel = static_cast<int>(settings[delayFeel]);
+    const auto rightFeel = static_cast<int>(settings[delayRightFeel]);
     for (int ch = 0; ch < 2; ++ch)
     {
+        const auto feel = ch == 0 || rightFeel == 0 ? leftFeel : rightFeel - 1;
         const auto seconds = settings[delaySync]
             ? noteBeats(static_cast<int>(settings[ch == 0 ? delayLeftDivision : delayRightDivision]),
-                        static_cast<int>(settings[delayFeel])) * 60.0 / bpm
+                        feel) * 60.0 / bpm
             : settings[ch == 0 ? delayLeft : delayRight] * .001;
         targetEcho[ch] = static_cast<float>(seconds * rate);
         if (echoOffset[ch] == 0.f)
@@ -203,8 +218,9 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         configuredRoomSize = settings[reverbSize];
         const float size = configuredRoomSize * .01f;
         logisth::ReverbControls controls;
-        controls.reverbDecay = interpolate(.3f, 5.f, size);
-        room.configure(controls, size, .45f);
+        controls.reverbDecay = interpolate(.2f, 2.65f, size * size * size);
+        // Size changes the decay. The measured onset remains fixed across the range.
+        room.configure(controls, .53846f, .45f);
     }
     controlCountdown = 0;
 }
@@ -245,7 +261,7 @@ float Engine::sequence(Destination destination, double position)
     const auto cursor = static_cast<float>(wrap(position) * stepCount);
     const auto pair = std::min(7, static_cast<int>(cursor) / 2);
     const auto local = cursor - 2.f * static_cast<float>(pair);
-    const auto split = 1.f - .009f * settings[swing];
+    const auto split = 1.f + std::min(.9f, .01f * settings[swing]);
     const bool second = local >= split;
     const auto fraction = second ? (local - split) / (2.f - split) : local / split;
     const int step = pair * 2 + (second ? 1 : 0);
@@ -253,23 +269,31 @@ float Engine::sequence(Destination destination, double position)
 
     const auto& pattern = settings.patterns[visiblePattern];
     const auto previous = (step + stepCount - 1) % stepCount;
-    const bool continues = pattern.ties[previous] && (step != 0 || route.count <= 1 || route.triggered >= 0);
-    const bool extends = pattern.ties[step] && (step != stepCount - 1 || route.count <= 1 || route.triggered >= 0);
+    const bool continues = pattern.ties[previous];
+    const bool extends = pattern.ties[step];
     const float a = settings[attack] * .01f;
     const float h = settings[sustain] * .01f;
-    const float d = settings[decay] * .01f;
+    const float d = std::max(.05f, settings[decay] * .01f);
+    const float release = std::min(1.f, a + h);
+    const float tieLead = 1.f - release;
     const auto level = [&pattern](int at)
     {
         const auto value = pattern.levels[at];
         return pattern.velocity ? value : (value > 0.f ? 1.f : 0.f);
     };
 
-    if (a > 0.f && fraction < a)
-        return interpolate(continues ? level(previous) : 0.f, level(step), fraction / a);
-    if (extends || fraction < (continues ? h : a + h))
+    if (fraction < a)
+    {
+        if (continues)
+            return interpolate(level(previous), level(step), (tieLead + fraction) / (tieLead + a));
+        return level(step) * fraction / a;
+    }
+    if (fraction <= release)
         return level(step);
-    const auto elapsed = fraction - (continues ? h : a + h);
-    return d > 0.f ? level(step) * std::max(0.f, 1.f - elapsed / d) : 0.f;
+    const auto elapsed = fraction - release;
+    if (extends)
+        return interpolate(level(step), level((step + 1) % stepCount), elapsed / (tieLead + a));
+    return level(step) * std::max(0.f, 1.f - elapsed / d);
 }
 
 double Engine::lfoPhase(double& phase, Param sync, Param division, Param feel, Param speed)
@@ -293,9 +317,10 @@ void Engine::updateControl()
 void Engine::processReverb(float& left, float& right)
 {
     const auto wet = room.tick(left, right);
-    const auto blend = settings[reverbMix] * .01f;
-    left = interpolate(left, wet[0], blend);
-    right = interpolate(right, wet[1], blend);
+    const auto blend = settings[reverbMix] * .005f;
+    constexpr float wetGain = 4.3f;
+    left = interpolate(left, wetGain * wet[0], blend);
+    right = interpolate(right, wetGain * wet[1], blend);
 }
 
 void Engine::process(float& left, float& right)
@@ -308,16 +333,22 @@ void Engine::process(float& left, float& right)
     const auto gateStep = sequence(gate, position(gate));
     const auto panStep = sequence(pan, position(pan));
     const auto filterStep = sequence(filter, position(filter));
+    const auto type = static_cast<int>(settings[filterType]);
 
     const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, panRate);
     const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, modRate);
-    const auto panTarget = settings[panOn] * settings[panDepth] * .01f
+    const auto panAmount = settings[panOn] * settings[panDepth] * .01f;
+    const auto panTarget = panAmount
         * (settings[panSource] ? 1.f - 2.f * panStep : waveform(panLfo, static_cast<int>(settings[panShape])));
     const auto modTarget = settings[modDepth] * .01f * (settings[modSource] == 2.f ? 2.f * filterStep - 1.f
         : settings[modSource] == 1.f ? waveform(modLfo, static_cast<int>(settings[modShape])) : 0.f);
     gateGain += gateCoefficient * ((settings[gateOn] ? gateStep : 1.f) - gateGain);
-    panPosition += gateCoefficient * (panTarget - panPosition);
-    modValue += gateCoefficient * (modTarget - modValue);
+    panBlend += coefficient * (panAmount - panBlend);
+    panPosition += std::clamp(panTarget - panPosition, -panSlew, panSlew);
+    if (settings[filterOn] && type == 8 && combOffset == 0.f)
+        modValue = modTarget;
+    else
+        modValue += gateCoefficient * (modTarget - modValue);
     left *= gateGain;
     right *= gateGain;
 
@@ -337,28 +368,39 @@ void Engine::process(float& left, float& right)
         }
     }
 
-    left *= std::sqrt(1.f - panPosition);
-    right *= std::sqrt(1.f + panPosition);
+    const auto panCenter = .5f * (left + right);
+    left = interpolate(left, panCenter, panBlend) * (1.f - panPosition);
+    right = interpolate(right, panCenter, panBlend) * (1.f + panPosition);
 
     if (controlCountdown-- <= 0)
     {
-        if (settings[filterOn])
+        if (settings[filterOn] && type == 8)
+        {
+            // Calibrate the sweep around Cutoff, then continue at a fixed slope at either end.
+            const auto center = std::clamp(modValue, -.16f, .16f);
+            const auto octaves = modValue * (2.71f - center * (1.5f - 3.8f * center));
+            const auto hz = std::clamp<double>(settings[cutoff] * std::exp2(octaves), 20.0, rate * .45);
+            targetCombOffset = static_cast<float>(std::round(rate / hz));
+            if (combOffset == 0.f)
+                combOffset = targetCombOffset;
+        }
+        else if (settings[filterOn] && type < 8)
             updateControl();
-        controlCountdown = 7;
+        controlCountdown = type == 8 ? 15 : 7;
     }
 
-    const auto type = static_cast<int>(settings[filterType]);
-    float combOffset = 1.f, ring = 0.f;
-    if (settings[filterOn] && type >= 8)
+    float ring = 0.f;
+    if (settings[filterOn] && type == 8 && combFadeRemaining == 0 && combOffset != targetCombOffset)
+    {
+        previousCombOffset = combOffset;
+        combOffset = targetCombOffset;
+        combFadeRemaining = combFadeSamples;
+    }
+    if (settings[filterOn] && type == 9)
     {
         const auto hz = std::clamp(settings[cutoff] * std::exp2(4.98 * modValue), 20.0, rate * .45);
-        if (type == 8)
-            combOffset = static_cast<float>(rate / hz);
-        else
-        {
-            ringPhase = wrap(ringPhase + hz / rate);
-            ring = static_cast<float>(std::sin(tau * ringPhase));
-        }
+        ringPhase = wrap(ringPhase + hz / rate);
+        ring = static_cast<float>(std::sin(tau * ringPhase));
     }
 
     const float wetTarget = settings[flangeOn] ? settings[flangeMix] * .01f : 0.f;
@@ -377,9 +419,15 @@ void Engine::process(float& left, float& right)
             float wet;
             if (type == 8)
             {
-                const auto tap = comb[c].read(combOffset);
-                comb[c].push(x + tap * settings[resonance] * .009f);
-                wet = (x + tap) * .5f;
+                auto tap = comb[c].read(combOffset);
+                if (combFadeRemaining > 0)
+                {
+                    const auto amount = static_cast<float>(combFadeRemaining) / static_cast<float>(combFadeSamples);
+                    tap = interpolate(tap, comb[c].read(previousCombOffset), amount);
+                }
+                comb[c].push(x + tap * std::min(.94f, settings[resonance] * .0099f));
+                wet = tap - combDC[c];
+                combDC[c] += combDCCoefficient * wet;
             }
             else if (type == 9)
                 wet = x * ring;
@@ -387,28 +435,36 @@ void Engine::process(float& left, float& right)
                 wet = filters[c].process(x, filterCoefficient, damping, type);
             x = interpolate(x, wet, settings[filterMix] * .01f);
         }
+    }
+    if (combFadeRemaining > 0)
+        --combFadeRemaining;
 
+    const auto flangeInput = .5f * (left + right);
+    for (int c = 0; c < 2; ++c)
+    {
+        auto& x = *channels[c];
         if (settings[flangeOn] || flangeWet > .0001f)
         {
             const auto sweep = static_cast<float>(.5 + .5 * std::sin((flangePhase + .25 * c) * tau));
             const auto tap = flange[c].read(flangeBase + sweep * flangeSweep);
             // Keep the sum of the absolute gains in the feedback line at unity.
-            flange[c].push(x * (1.f - std::abs(flangeLoop)) + tap * flangeLoop);
-            x = interpolate(x, tap, flangeWet);
+            flange[c].push(flangeInput * (1.f - std::abs(flangeLoop)) + tap * flangeLoop);
+            x = interpolate(x, tap, .5f * flangeWet);
         }
         else
         {
             // Keep dry history available when the module is switched back on.
-            flange[c].push(x);
+            flange[c].push(flangeInput);
         }
 
         if (settings[delayOn])
         {
             echoOffset[c] += coefficient * (targetEcho[c] - echoOffset[c]);
             const auto tap = delay[c].read(echoOffset[c]);
-            echoLow[c] += echoCoefficient * (tap - echoLow[c]);
-            delay[c].push(x + echoLow[c] * settings[delayFeedback] * .01f);
-            x = interpolate(x, echoLow[c], settings[delayMix] * .01f);
+            const auto lowPassed = echoLowFilters[c].process(tap, echoLowPass, echoDamping, 0);
+            const auto wet = echoHighFilters[c].process(lowPassed, echoHighPass, 1.0875f, 2);
+            delay[c].push(x + wet * settings[delayFeedback] * .008f);
+            x += wet * settings[delayMix] * .005f;
         }
     }
 

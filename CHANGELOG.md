@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.5
+
+- Delay the second step of each swing pair, glide directly between tied levels, and retain a short envelope fade at minimum Decay.
+- Calibrate Auto Pan gain, stereo width, and square-wave transitions against black-box reference renders.
+- Calibrate the Comb filter's delayed wet path, resonance, and modulation range.
+- Match Flanger's mono feed, stereo tap spread, and Mix response while retaining its feedback gain bound.
+- Preserve dry gain in Stereo Delay, calibrate the repeat damping, and add separate left and right timing feels.
+- Match Reverb's dry gain at full Mix and tune the diffuse onset and decay against the reference impulse response.
+
 ## v0.1.4
 
 - Preserve delay-line history across buffer wraps to prevent recurring audio interruptions in Flanger, Comb, and Stereo Delay.

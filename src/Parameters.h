@@ -19,6 +19,7 @@ enum Param : std::size_t
     delayOn, delaySync, delayLeft, delayRight, delayLeftDivision, delayRightDivision,
     delayFeel, delayFeedback, delayCutoff, delayMix,
     reverbOn, reverbSize, reverbMix,
+    delayRightFeel,
     paramCount
 };
 
@@ -86,6 +87,7 @@ inline constexpr std::array<Spec, paramCount> specs {{
     {"reverbOn", "Reverb", 0, 1, 0, "", false, "Off|On"},
     {"reverbSize", "Reverb Size", 0, 100, 60, "%"},
     {"reverbMix", "Reverb Mix", 0, 100, 22, "%"},
+    {"delayRightFeel", "Delay Right Timing", 0, 3, 0, "", false, "Follow Left|Straight|Triplet|Dotted"},
 }};
 
 inline constexpr int patternCount = 8;
