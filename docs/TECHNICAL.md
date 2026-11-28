@@ -1,70 +1,70 @@
-# APflex v0.1 — dokumentacja techniczna
+# APflex v0.1.1 Technical Documentation
 
-Autor projektu: **wavelogik**.
+Project author **wavelogik**.
 
-## Architektura
+## Architecture
 
-- `src/Parameters.h` definiuje identyfikatory i zakresy 53 parametrów modułów oraz strukturę ośmiu wzorów. Parametry wzorów są grupowane po 36 wartości, co daje łącznie 341 parametrów. Kolejność i identyfikatory są częścią zgodności z sesjami.
-- `src/Engine.cpp` to silnik C++17 działający bez JUCE. Przetwarza dwie próbki na wywołanie. Instancja mono w VST3 przetwarza sygnał w dwóch torach i miesza wyniki z wagami po 0,5.
-- `src/Processor.cpp` łączy DSP z JUCE AudioProcessor, APVTS, transportem hosta, MIDI i formatami stanu. Wrappery CMake budują VST3 i CLAP z tego samego procesora. CLAP v0.1 zgłasza hostowi układ stereo.
-- `src/Editor.cpp` zawiera skalowalny interfejs JUCE. Pokrętła, listy i przełączniki mają powiązania APVTS. Wykres kroków i XY używają gestów automatyzacji z początku i końca ruchu kursora. Odczyty miernika i playheadów odświeżają się z częstotliwością 30 Hz.
-- `src/Presets.h` tworzy 128 ustawień na podstawie ośmiu rodzin, 16 wariantów oraz powtarzalnego ziarna dla wariantów kroków. Wzorce fabryczne i nazwy zostały przygotowane dla APflex.
-- `src/vendor/LogisthReverb.h` zawiera pogłos FDN z logisth, MIT, z odizolowanym nagłówkiem. APflex używa algorytmu Room. Pochodzenie kodu i licencje są w katalogu [licenses](../licenses/THIRD-PARTY.md).
+- `src/Parameters.h` defines the IDs and ranges for 53 effect parameters and the structure of eight patterns. Each pattern contributes 36 parameters, for 341 parameters in total. Parameter IDs and ordering are part of session compatibility.
+- `src/Engine.cpp` implements the C++17 DSP engine independently of JUCE. Each call processes a sample from each channel. For mono VST3 tracks the processor sends the same input to both channels and averages the results.
+- `src/Processor.cpp` connects the engine to JUCE AudioProcessor, AudioProcessorValueTreeState (APVTS), host transport, MIDI, and serialization. Both formats use the same processor. The CLAP wrapper exposes a stereo input and output.
+- `src/Editor.cpp` implements the resizable three-column editor. Ordinary controls use APVTS attachments. The step grid and XY pad send parameter gestures for host automation. The editor reads the meter and playheads at 30 Hz.
+- `src/Presets.h` defines 128 original factory sounds across eight families, each with 16 variations. Seeded step variations are deterministic across builds.
+- `src/vendor/LogisthReverb.h` contains the MIT-licensed logisth feedback delay network. APflex uses its Room algorithm. [Upstream sources and notices](../licenses/THIRD-PARTY.md)
 
-## Tor sygnału
+## Signal path
 
 ```mermaid
 flowchart LR
-    IN[Wejście mono lub stereo] --> G[Bramka]
+    IN[Mono or stereo input] --> G[Gate]
     G --> E[Enhancer]
     E --> P[Auto Pan]
     P --> F[Multimode Filter]
     F --> FL[Flanger]
-    FL --> D[Delay stereo]
-    D --> R[Pogłos]
-    R --> M[Global Mix i Output]
+    FL --> D[Stereo Delay]
+    D --> R[Reverb]
+    R --> M[Global Mix and Output]
     IN --> M
-    M --> O[Wyjście]
-    S[Sekwencer] -.-> G
+    M --> O[Output]
+    S[Sequencer] -.-> G
     S -.-> P
     S -.-> FM[Filter Mod]
     FM -.-> F
 ```
 
-- **Bramka i panorama.** Obwiednia mnoży oba tory. Panorama używa wzmocnień `sqrt(1 - p)` i `sqrt(1 + p)` dla `p ∈ [-1, 1]`, z jednostkowym wzmocnieniem w środku i wygładzaniem zmian. Przy skrajnej panoramie jeden kanał może osiągnąć około +3 dB.
-- **Enhancer.** Jednobiegunowy filtr wydziela wyższą część pasma dla miękkiego wzbogacenia harmonicznych. Saturation miesza wejście z odpowiedzią `tanh`. Tor działa z częstotliwością próbkowania hosta.
-- **Filtr.** Topology-preserving state variable filter zapewnia LP, BP, HP, Peak i Notch. Tryby driven dodają kształtowanie wejścia. Comb korzysta z krótkiego opóźnienia z ograniczonym sprzężeniem, Ring z mnożenia sinusoidą. Modulacja przelicza sterowanie na logarytmiczną zmianę częstotliwości. Częstotliwość aktywnego filtra jest ograniczona do 45% częstotliwości próbkowania, a współczynnik SVF jest aktualizowany co osiem próbek.
-- **Opóźnienia.** Flanger, comb i stereo delay mają bufory kołowe z interpolacją liniową. Stereo delay ma dwie linie do 18 s na kanał, wynikające z maksymalnego podziału z kropką i 20 BPM. Filtr dolnoprzepustowy jest w torze sprzężenia. Maksimum feedbacku wynosi 94%. Reset unieważnia historię przez licznik zapisanych próbek.
-- **Pogłos.** Room z logisth używa 16 linii FDN, macierzy Householdera, dyfuzji wejściowej, odbić wczesnych i tłumienia. Size mapuje się na długości linii i zanik 0,3–5 s.
-- **Master.** Wygładzanie Global Mix, Output i Bypass ma stałą czasową 8 ms. Bramka i modulacja mają wygładzanie 1 ms. Wtyczka raportuje zerową latencję i ogon zależny od ustawień. Sterowanie nie obejmuje limitera wyjściowego.
+- **Gate and pan.** The step envelope applies gain to both channels. The panner uses gains of `sqrt(1 - p)` and `sqrt(1 + p)` for `p ∈ [-1, 1]`. Gain is unity at center, and an extreme pan position can add about 3 dB to the remaining channel.
+- **Enhancer.** A one-pole filter separates the upper band for harmonic shaping. Saturation blends the signal with a `tanh` response. Both run at the host sample rate.
+- **Filter.** A topology-preserving state variable filter provides low-pass, band-pass, high-pass, Peak, and Notch outputs. The driven modes shape the input before the state update. Comb uses short feedback delay, and Ring multiplies the input by a sinusoid. Modulation maps to frequency logarithmically. The filter frequency is capped at 45% of the sample rate. The SVF coefficient updates every eight samples.
+- **Delays.** Flanger, comb, and stereo delay use circular buffers and linear interpolation. The stereo delay allocates up to 18 seconds per channel to cover a dotted whole note at 20 BPM. Feedback is limited to 94% and passes through a low-pass filter. Reset invalidates the written span rather than clearing the buffer.
+- **Reverb.** The logisth Room algorithm uses 16 feedback delay lines, a Householder matrix, input diffusion, early reflections, and damping. Size changes the line lengths and the target decay between 0.3 and 5 seconds.
+- **Master.** Global Mix, Output, and Bypass use 8 ms smoothing. Gate and modulation use 1 ms smoothing. The plug-in reports zero latency and a settings-dependent tail. The output is unbounded by a limiter.
 
-## Czas i zdarzenia
+## Timing and events
 
-Pozycja PPQ, BPM, metrum i flaga odtwarzania pochodzą z AudioPlayHead. Gdy DAW odtwarza muzykę i podaje PPQ, początek bloku jest kotwiczony do pozycji hosta, a pozycja rośnie o `BPM / (60 × sampleRate)` na próbkę. BPM pracy DSP mieści się w zakresie 20–400. Brak wskazania tempa przełącza na 120 BPM. Bez pozycji lub przy zatrzymanym transporcie silnik kontynuuje własny zegar. Wzór w taktach używa aktualnego metrum, np. 6/8 ma trzy jednostki ćwierćnuty. Podziały LFO i delayu są określone w wartościach nutowych względem ćwierćnuty.
+The processor reads quarter-note position (PPQ), tempo, time signature, and playing status from `AudioPlayHead`. During playback with valid PPQ, each block starts at the host's reported position. Each sample advances the internal position by `BPM / (60 × sampleRate)`. The engine clamps tempo to 20–400 BPM and uses 120 BPM when the host gives none. With no position, or while the host is stopped, the engine advances an internal clock. Pattern length is measured in host bars. A 6/8 bar spans three quarter notes. LFO and delay divisions are note values relative to a quarter note.
 
-Dla każdego celu powstaje posortowana lista wzorów. Bezwzględny numer cyklu indeksuje listę modulo jej długość. Swing przesuwa granicę wewnątrz każdej pary kroków. Atak liczy od zera lub od poziomu poprzedniego związanego kroku. Powiązanie ostatniego kroku przechodzi przez granicę zapętlenia pojedynczego wzoru.
+Each destination has its own ordered list of patterns. The absolute pattern-cycle index selects a pattern modulo the list length. Swing moves the boundary within each two-step pair. Attack starts at zero or from the level of the preceding tied step. A tie on the last step wraps around when a single pattern is looping.
 
-Nutę MIDI procesor przekazuje do DSP na jej próbce w bloku. Wyzwalanie zmienia lokalny wzór i fazę jednego celu bez nadpisywania zapisanych przypisań. Przeskok PPQ większy niż ćwierć jednostki ćwierćnutowej albo ponowne zakotwiczenie do transportu anuluje ręczny wybór. Mapowania CC zapisują najnowszą wartość do atomowego bufora, a zegar 60 Hz na wątku komunikatów powiadamia hosta o zmianie parametru. Takie sterowanie CC ma rozdzielczość kontrolera 7-bit i opóźnienie zależne od harmonogramu wątku komunikatów. Parametry hosta są próbkowane na początku bloku DSP. Zapis kroków i parametrów w API hosta może być widoczny w kilku kolejnych blokach podczas masowych operacji GUI.
+MIDI notes reach the sequencer at their sample offset within the block. Triggering a pattern sets a temporary pattern selection and phase for one destination. A seek larger than 0.25 quarter notes, or re-anchoring to a playing transport, clears the temporary selection. MIDI CC values are staged in atomic slots and forwarded to the host on a 60 Hz message-thread timer. This gives seven-bit CC resolution and latency determined by message-thread scheduling. The engine snapshots host parameters at the start of each block. As a result, large edits from the GUI may take more than one block to apply completely.
 
-## Wątek audio i stan
+## Audio thread and state
 
-Bufory opóźnień powstają w `prepareToPlay`. Typowa ścieżka audio nie tworzy obiektów MIDI, nie otwiera plików i nie aktualizuje GUI. Processor odczytuje wcześniej związane atomowe wartości APVTS. Playheady oraz szczyty wyjściowe są publikowane atomowo. Dla dużych buforów większość pamięci zajmuje stereo delay. Przy 48 kHz to ok. 6,6 MiB w dwóch liniach przed doliczeniem pogłosu i narzutu hosta.
+The processor allocates delay buffers during `prepareToPlay`. The normal audio path reads cached atomic APVTS values, uses MIDI metadata without constructing owning MIDI messages, and publishes playhead and peak values atomically. File I/O and editor changes run off the audio thread. At 48 kHz, the two stereo delay buffers use approximately 6.6 MiB combined, before reverb storage and host overhead.
 
-`APflexState` w schemacie 1 serializuje nazwane wartości parametrów, numer slotu, osie XY, tryb pokręteł i mapowania CC. Host otrzymuje kontener XML JUCE. Pliki użytkownika używają czytelnego XML i oddzielnych elementów głównych dla presetu, wzoru oraz banku. Wczytanie stanu dopasowuje znane identyfikatory, odrzuca nieobsługiwany schemat i ogranicza parametry do zarejestrowanych zakresów. Bank przechowuje indeks zestawu oraz zmienione sloty. Stan projektu DAW zawiera aktualne ustawienie instancji. Zapisane sloty użytkownika są przenoszone plikiem banku.
+Schema 1 uses the `APflexState` root for named parameter values, preset slot number, XY assignments, knob drag mode, and CC mappings. The host receives JUCE's binary XML container. User files use plain XML with distinct roots for presets, banks, and patterns. Restore matches known IDs, rejects unsupported schema versions, and constrains values to registered ranges. A bank contains a bank index and changed slots. The DAW project stores the instance's current settings. Export a separate bank file to retain its user slots across instances.
 
-Dodając parametr w kolejnych wydaniach, zachowaj identyfikatory już wydane w VST3 i CLAP. Jeśli zmienisz interpretację pola, uwzględnij migrację starego stanu, sprawdź zapis i odczyt w obydwu formatach oraz zaktualizuj numer schematu tam, gdzie jest to potrzebne.
+Preserve released parameter IDs across updates. When changing a field's meaning, migrate older state where appropriate and verify save and restore in both formats before changing the schema.
 
-## Walidacja
+## Validation
 
-`apflex_dsp_test` sprawdza stan otwarty i zamknięty bramki, fazę i niezależność tras, metrum, MIDI, wiązanie, dokładne chwile odbić, reset, dziesięć trybów filtra, ogon efektów, bypass oraz zakresy 128 presetów. Render działa przy 44,1, 48 i 96 kHz.
+`apflex_dsp_test` tests opening and closing of the gate, independent destination routing, time signature, MIDI triggers, ties, echo timing, reset, ten filter modes, tails, bypass, and 128 factory preset ranges. Signal tests exercise 44.1, 48, and 96 kHz.
 
-Na Linuksie `apflex_format_test` ładuje rzeczywiste biblioteki VST3 i CLAP, tworzy instancje, podaje tempo, renderuje stereo i sprawdza otwarcie oraz zamknięcie bramki. Test CLAP sprawdza również automatyzację bypassu i odtwarzanie zapisu stanu. Flaga `--gui` dołącza rzeczywisty edytor CLAP do okna X11. GitHub Actions uruchamia ten test pod Xvfb. Test syntetyczny sprawdza interfejs formatów i podstawowe zachowanie. Porównania odsłuchowe i zgodność z konkretnymi DAW wymagają osobnych sesji testowych.
+On Linux, `apflex_format_test` loads the compiled CLAP and VST3 libraries, creates instances, supplies transport data, processes audio, and checks the actual gate output. It covers VST3 mono and stereo, CLAP stereo, and CLAP automation and state round-tripping. The `--gui` option embeds the CLAP editor in an X11 window. GitHub Actions runs this check under Xvfb. Listening comparisons and compatibility with specific DAWs require separate sessions.
 
-## Wydawanie każdej zmiany
+## Build and release workflow
 
-1. Podnieś `project(APflex VERSION …)` w CMake, zaktualizuj numer w dokumentacji i dopisz wpis do `CHANGELOG.md`.
-2. Zbuduj oba formaty i uruchom CTest przed zapisaniem commita. Push do `master` uruchamia macierz kompilacji i testów.
-3. Oznacz commit tagiem wersji. Pierwszy tag to `v0.1` dla wersji CMake `0.1.0`. Następne poprawki używają pełnego numeru, np. `v0.1.1`. Wypchnij commit i tag.
-4. Workflow po pomyślnym ukończeniu wszystkich zadań dla tagu tworzy GitHub Release z trzema archiwami i plikiem SHA-256. Archiwum każdej platformy zawiera VST3, CLAP, obie instrukcje i informacje o licencjach.
+1. Increment `project(APflex VERSION …)` in CMake and update the documentation and `CHANGELOG.md`.
+2. Build both formats and run CTest before committing. A push to `master` runs the three-platform build matrix.
+3. Tag and push the release commit. The initial Git tag is `v0.1` for CMake version `0.1.0`. Patch releases use the full version, for example `v0.1.1`.
+4. After all tag jobs pass, the workflow publishes a GitHub Release with three archives and a SHA-256 checksum file. Each archive includes VST3, CLAP, the guides, and license notices.
 
-Workflow produkuje paczki dla Windows x64, Linux x86-64 i macOS Universal. Nie obejmuje certyfikatów podpisywania, notaryzacji ani instalatorów. Wydanie binarne odpowiada kodowi z tagu i przypiętym źródłom zależności.
+The release targets are Windows x64, Linux x86-64, and universal macOS. The workflow produces archives without installer, signing-certificate, or notarization steps. Each binary package corresponds to its tag and pinned dependency revisions.

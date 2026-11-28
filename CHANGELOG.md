@@ -1,10 +1,15 @@
-# Historia zmian
+# Changelog
+
+## v0.1.1
+
+- Translated the user guide, technical documentation, build instructions, changelog, and third-party notices to English.
+- Rebuilt the VST3 and CLAP packages with the updated documentation and version metadata.
 
 ## v0.1
 
-- Pierwsza wersja APflex, rytmicznego efektu audio w formatach VST3 i CLAP.
-- 8 wzorów po 16 kroków z obwiednią, wiązaniem kroków, swingiem i niezależnym przypisaniem do bramki, panoramy i filtra.
-- 10 trybów filtra, dwa LFO, enhancer, flanger, delay stereo i pogłos z otwartoźródłowego logisth.
-- Trzykolumnowy układ z padem XY, miernikiem i sekwencerem w środku, nauka CC, wyzwalanie wzorów nutami MIDI, automatyzacja i stan projektu DAW.
-- 128 autorskich presetów, zapis ustawień, banków i wzorów oraz losowanie ustawień aktywnych modułów.
-- Kompilacje GitHub Actions dla Windows x64, Linux x86-64 i macOS Universal. Paczki są publikowane po pomyślnej kompilacji tagu.
+- Initial APflex rhythmic multi-effect in VST3 and CLAP.
+- Eight 16-step patterns with step envelopes, ties, swing, and independent routing to the gate, panner, and filter.
+- Ten filter modes, two LFOs, an enhancer, a flanger, stereo delay, and reverb from the open-source logisth project.
+- A three-column editor with the XY pad, output meter, and sequencer in the center. Includes MIDI CC learn, note-triggered patterns, host automation, and project state.
+- 128 original factory presets, file operations for presets, banks, and patterns, and randomization for active modules.
+- GitHub Actions builds for Windows x64, Linux x86-64, and macOS Universal. Successful tagged builds publish release packages.

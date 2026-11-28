@@ -1,84 +1,86 @@
-# APflex v0.1 — instrukcja użytkownika
+# APflex v0.1.1 User Guide
 
-APflex nakłada rytm i ruch na przychodzący sygnał audio. Umieść go jako efekt insertowy na ścieżce syntezatora, gitary, pętli perkusyjnej albo na szynie. Instancja stereo daje pełny efekt panoramy i niezależne odbicia delayu.
+APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
-## Instalacja
+## Install
 
-Pobierz paczkę dla swojego systemu z [GitHub Releases](https://github.com/logik93/APflex/releases). Rozpakuj archiwum i skopiuj cały pakiet `APflex.vst3` albo plik lub pakiet `APflex.clap` do katalogu skanowanego przez DAW. W razie potrzeby odśwież listę wtyczek w ustawieniach DAW.
+Download the archive for your operating system from [GitHub Releases](https://github.com/logik93/APflex/releases). Extract it and copy the entire `APflex.vst3` bundle or the `APflex.clap` file or bundle to a directory your DAW scans. Refresh the DAW's plug-in list if needed.
 
-| System | VST3 | CLAP |
+| System | VST3 location | CLAP location |
 | --- | --- | --- |
 | Windows x64 | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
 | Linux x86-64 | `~/.vst3` | `~/.clap` |
-| macOS Universal, Apple Silicon i Intel | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
+| macOS Universal (Apple Silicon and Intel) | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
 
-Sprawdź w DAW obsługę wybranego formatu i jego ścieżki skanowania. CLAP v0.1 zgłasza hostowi porty stereo. VST3 obsługuje także mono. Paczki są dystrybuowane jako archiwa, a dostępność skanowania na macOS zależy również od ustawień podpisu i zasad Gatekeepera na danym komputerze.
+VST3 supports mono and stereo tracks. CLAP exposes stereo ports in this version. Confirm that your DAW supports the selected format and scans its installation directory. macOS can restrict loading based on its Gatekeeper and signing settings.
 
-## Pierwszy rytm
+## Make a rhythm
 
-1. Wstaw efekt na ścieżkę stereo i uruchom odtwarzanie w DAW. Preset **Init / Pulse** włącza bramkę na wzorze 1.
-2. Wybierz **Steps → Every 4 steps**, by otwierać bramkę co ćwierćnutę przy metrum 4/4 i ustawieniu **Bars = 1**.
-3. Przeciągnij po kolumnach wykresu, aby zmienić poziomy. Prawy przycisk zeruje krok. Przycisk pod kolumną wiąże ten krok z następnym.
-4. Skróć **Sustain**, aby uzyskać bardziej perkusyjny efekt. Zwiększ **Decay**, aby złagodzić zamknięcie bramki. **Global Mix** zmiesza oryginalny dźwięk z efektem.
-5. Wybierz strzałki obok nazwy presetu albo otwórz menu z kategoriami, aby przesłuchać 128 ustawień fabrycznych.
+1. Insert APflex on a stereo track and start playback. **Init / Pulse** enables the gate on pattern 1.
+2. Select **Steps → Every 4 steps**. With a 4/4 project and **Bars = 1**, the gate opens on each quarter note.
+3. Drag over the columns to change step levels. Right-click a column to clear it. Click the button under a column to tie the step to the next one.
+4. Shorten **Sustain** for a tighter pulse or increase **Decay** for a softer close. Turn down **Global Mix** to bring some of the input back into the blend.
+5. Browse the 128 factory presets with the arrow buttons or the category menu under the current preset name.
 
-## Sekwencer
+## Step sequencer
 
-Osiem zakładek wybiera wzór do edycji. Każdy wzór ma 16 kroków. Gdy **Variable** jest włączone, wysokość kolumny określa poziom od 0 do 100%. Po wyłączeniu tej opcji każdy krok przyjmuje stan wyłączony lub pełny.
+The eight tabs select a pattern for editing. Each pattern has 16 steps. With **Variable** enabled, each column can have any level from 0% to 100%. With **Variable** disabled, steps are either off or full.
 
-**Gate**, **Pan** i **Filter** przypisują edytowany wzór do odpowiedniego celu. Przypisanie włącza moduł, a w Pan oraz Filter Mod wybiera źródło **Steps**. Dla każdego celu APflex odtwarza jego przypisane wzory w rosnącej kolejności, a potem wraca do pierwszego. Wskaźniki w górnej części kolumny pokazują bieżący krok dla każdego celu. Przykład: bramka może odtwarzać wzory 1 i 2, a filtr w tym samym czasie zapętlać wzór 3.
+**Gate**, **Pan**, and **Filter** assign the selected pattern to a destination. Assigning a destination enables its module and selects **Steps** for Auto Pan or Filter Mod where applicable. Each destination loops through its routed patterns in ascending order. The colored marks at the top of each column show the current step for each destination. The gate can alternate between patterns 1 and 2 while the filter loops pattern 3.
 
-- **Bars** to czas trwania całego wzoru wyrażony w taktach hosta. **Timing** wybiera podział prosty, triolowy lub z kropką.
-- **Attack**, **Sustain**, **Decay** opisują fazy przebiegu w procentach bieżącego kroku. Fazy wykraczające poza koniec kroku są skracane. Wiązanie utrzymuje wartość do granicy kolejnego kroku, a jego atak prowadzi od poprzedniej wartości do następnej.
-- **Swing** przyspiesza początek drugiego kroku każdej pary, zachowując czas całej pary.
-- **Copy / Paste** przenosi poziomy, wiązania, tryb poziomu i przypisanie celów. Menu **Steps** zawiera szybkie wypełnianie, rotację, wiązanie i pliki wzorów.
+- **Bars** sets the duration of a complete pattern in host bars. **Timing** selects straight, triplet, or dotted timing.
+- **Attack**, **Sustain**, and **Decay** set envelope times as percentages of the current step. The envelope ends at the step boundary unless a tie holds the level through to the next step. The next attack then moves from the previous level to the new one.
+- **Swing** advances the second step of each pair while keeping the pair's total duration fixed.
+- **Copy** and **Paste** transfer levels, ties, step mode, and assignments. **Steps** also contains fill, rotate, tie, and pattern file commands.
 
-Do prawidłowego startu razem z projektem potrzebna jest pozycja muzyczna z DAW. Gdy pozycji brakuje, sekwencer działa na wewnętrznym zegarze, przy 120 BPM, jeśli host nie podaje też tempa.
+For the sequence to start at the right musical position, the DAW must supply its beat position. If that position is unavailable, the sequencer uses an internal clock at the host's tempo or 120 BPM when the host supplies no tempo.
 
-## Moduły
+## Effect modules
 
-Pad XY i miernik są w środku nad sekwencerem. Po lewej są Auto Pan, filtr, modulacja filtra i enhancer. Po prawej znajdziesz flanger, delay, pogłos i master.
+The XY pad and output meter are above the sequencer. Auto Pan, Multimode Filter, Filter Mod, and Enhancer are on the left. Flanger, Stereo Delay, Reverb, and Master are on the right.
 
-| Moduł | Działanie |
+| Module | Controls and behavior |
 | --- | --- |
-| Trance Gate | Zmienia głośność na podstawie sekwencji. Przełącznik znajduje się w środkowym panelu. |
-| Enhancer | On włącza Exciter wzbogacający wyższe składowe oraz Saturation zaokrąglającą szczyty sygnału. |
-| Auto Pan | Depth ustala zakres ruchu. Źródłem jest LFO z siedmioma kształtami albo Steps. Pełny krok oznacza ruch w lewo, a zerowy ruch w prawo. |
-| Multimode Filter | Tryby LP, BP, HP i ich nasycone warianty, Peak, Notch, Comb i Ring. Cutoff steruje częstotliwością, Resonance intensywnością, Mix udziałem przetworzonego sygnału. |
-| Filter Mod | Moduluje Cutoff z LFO lub z sekwencji. Depth określa zakres modulacji. Aby usłyszeć pełniejszy ruch, zacznij od Cutoff w środkowej części skali. |
-| Flanger | Krótkie opóźnienie o zmiennym czasie. Delay, Rate i Depth kształtują przemiatanie, a dodatni lub ujemny Feedback zmienia rezonans. |
-| Stereo Delay | Osobne czasy dla lewego i prawego kanału. Feedback zwiększa liczbę odbić, Damping przyciemnia powtórzenia, Mix reguluje ich udział. |
-| Reverb | Size zmienia rozmiar przestrzeni i czas zaniku. Mix reguluje głośność pogłosu względem sygnału wejściowego. |
-| Master | Global Mix ustala proporcję wejścia do całego przetworzonego sygnału, Output poziom wyjścia, a Bypass płynnie przełącza na wejście. Dwa paski u góry pokazują poziomy szczytowe wyjść. |
+| Trance Gate | Changes the signal level with the sequencer. The on/off switch is beside the step editing tools. |
+| Enhancer | Exciter adds upper harmonics. Saturation softly shapes signal peaks. |
+| Auto Pan | Depth sets the range of stereo motion. Choose an LFO with one of seven shapes or use Steps. With Steps, a full step pans toward the left and a zero step pans toward the right. |
+| Multimode Filter | Select low-pass, band-pass, high-pass, their driven variants, Peak, Notch, Comb, or Ring. Cutoff sets the frequency, Resonance sets the emphasis or feedback, and Mix blends the output. |
+| Filter Mod | Modulates Cutoff using an LFO or Steps. Depth sets the modulation range. Start around the middle of the cutoff control for a wide bidirectional sweep. |
+| Flanger | Uses a short, changing delay. Delay, Rate, and Depth shape the sweep. Positive or negative Feedback changes the resonances. |
+| Stereo Delay | Sets independent echo times for left and right. Feedback adds repeats, Damping darkens them, and Mix sets the blend. |
+| Reverb | Size changes the dimensions and decay of the room. Mix sets how much reverb you hear. |
+| Master | Global Mix blends the input and processed signal. Output changes their combined level. Bypass crossfades to the original input. The two meters next to XY show output peaks. |
 
-W Auto Pan, Filter Mod i Stereo Delay **Clock = Sync** pozwala wybrać podział nutowy i wariant rytmiczny. **Free** przełącza częstotliwość LFO na Hz albo czas delayu na milisekundy. Podwójne kliknięcie pokrętła przywraca wartość początkową. Z jego menu kontekstowego możesz wybrać liniowy lub obrotowy sposób przeciągania.
+For Auto Pan, Filter Mod, and Stereo Delay, choose **Clock = Sync** for note divisions with straight, triplet, or dotted timing. **Free** uses Hz for LFO rates and milliseconds for delay times. Double-click a knob to restore its default. Use the knob's context menu to switch between linear and circular dragging.
 
-## Pad XY i MIDI
+## XY pad and MIDI
 
-W menu **X** i **Y** wybierz po jednym parametrze ciągłym. Przeciąganie punktu zmienia oba parametry i można je zapisać jako automatyzację DAW. Prawy przycisk na padzie otwiera naukę MIDI oddzielnie dla osi. Możesz też kliknąć prawym przyciskiem bezpośrednio na pokrętle, przełączniku albo liście parametru. Wybierz **MIDI Learn** i porusz kontrolerem CC wysyłanym do wtyczki. Z tego samego menu możesz usunąć przypisanie. **Cancel Learn** kończy nasłuchiwanie.
+Assign a continuous parameter to each axis with the **X** and **Y** menus. Drag the point to change both parameters. A DAW can record the movement as automation for the assigned parameters.
 
-Włącz **MIDI Trigger**, aby przełączać wzór nutami. Posługuj się numerami MIDI, ponieważ oznaczenia oktaw różnią się między DAW.
+To learn a MIDI CC, right-click the control or the XY pad, choose **MIDI Learn** for the control or axis, and move a MIDI controller routed to the plug-in. Use **Remove MIDI mapping** to remove an assignment or **Cancel Learn** to stop waiting for a CC.
 
-| Cel | Nuty MIDI dla wzorów 1–8 |
+Enable **MIDI Trigger** to switch patterns with notes. Use MIDI note numbers because DAWs can label octaves differently.
+
+| Destination | MIDI note numbers for patterns 1 to 8 |
 | --- | --- |
 | Gate | 48–55 |
 | Filter | 60–67 |
 | Pan | 72–79 |
 
-Wyzwolenie odtwarza wybrany wzór od początku dla jednego celu. Przeskok transportu lub wyłączenie **MIDI Trigger** przywraca zwykłą kolejność. Żeby usłyszeć zmianę, włącz docelowy moduł i wybierz **Steps** w Auto Pan lub Filter Mod.
+A note restarts the chosen pattern for that destination. A transport seek or switching off **MIDI Trigger** restores the normal pattern order. Enable the destination effect and select **Steps** for Auto Pan or Filter Mod to hear the change.
 
-## Zapisywanie ustawień
+## Save settings
 
-Projekt DAW zapamiętuje bieżący preset, wszystkie osiem wzorów, kontrolery CC oraz przypisania osi XY. Do przenoszenia ustawień między DAW użyj menu **Files**.
+Your DAW project stores the current sound, all eight patterns, CC mappings, and the XY assignments. Use **Files** to transfer settings between hosts.
 
-| Rozszerzenie | Zawartość |
+| Extension | Contents |
 | --- | --- |
-| `.apflexpreset` | Wszystkie parametry, wzory i mapowania jednej instancji |
-| `.apflexbank` | Ustawienia użytkownika zapisane w 64 slotach banku A lub B, z fabrycznymi wartościami dla pozostałych slotów |
-| `.apflexpattern` | Jeden wzór wraz z poziomami, wiązaniami i przypisaniem. Opcja w menu **Steps** |
+| `.apflexpreset` | Parameters, patterns, and mappings for one instance |
+| `.apflexbank` | User overrides for up to 64 slots in bank A or B. Remaining slots use factory settings. |
+| `.apflexpattern` | The levels, ties, step mode, and assignments for one pattern, available from the **Steps** menu |
 
-Aby nadpisać ustawienie w banku, wybierz slot, ustaw brzmienie, kliknij **Files → Store current in selected slot**, a następnie **Save bank A** lub **Save bank B**. Banki A i B zawierają pierwsze i drugie 64 ustawienia odpowiednio. Wyeksportuj bank, aby zachować jego sloty poza bieżącą sesją.
+To save a custom bank slot, select a preset slot, edit the sound, and choose **Files → Store current in selected slot**. Then export it with **Save bank A** or **Save bank B**. Bank A covers the first 64 slots. Bank B covers the remaining 64. Export the bank to keep its custom slots outside the current instance.
 
-**Randomize** zmienia ustawienia włączonych efektów i edytowanego wzoru z zakresów dobranych do bezpieczniejszego odsłuchu. Przed losowaniem zapisz aktualne ustawienie, jeśli chcesz do niego wrócić.
+**Randomize** changes settings in active modules and generates new levels and ties for the selected pattern when step modulation is active. Save any sound you want to keep before randomizing.
 
-v0.1 używa własnego formatu plików APflex. Import FXP, FXB i CSP oraz automatyczne przenoszenie ustawień ze starszych sesji CamelSpace nie są dostępne.
+APflex uses its own file formats. Legacy FXP, FXB, CSP, and CamelSpace session migration are unavailable in this version.

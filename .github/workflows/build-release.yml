@@ -57,7 +57,11 @@ jobs:
         run: |
           version="v$(sed -nE 's/^project\(APflex VERSION ([0-9.]+) .*/\1/p' CMakeLists.txt)"
           if [[ "$APFLEX_REF_TYPE" = tag ]]; then version="$APFLEX_REF"; fi
-          python3 scripts/package.py --platform "$APFLEX_PLATFORM" --version "$version"
+          case "$RUNNER_OS" in
+            Windows) python_cmd=python ;;
+            *) python_cmd=python3 ;;
+          esac
+          "$python_cmd" scripts/package.py --platform "$APFLEX_PLATFORM" --version "$version"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ matrix.platform }}
