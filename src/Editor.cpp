@@ -419,7 +419,7 @@ public:
     void paint(Graphics& g) override
     {
         box(g, getLocalBounds(), background, 7.f);
-        constexpr int top = 12, bottom = 155;
+        static constexpr int top = 12, bottom = 155;
         const auto toY = [](float db) { return bottom - (bottom - top) * jlimit(0.f, 1.f, (db + 60.f) / 63.f); };
         for (int db : {0, -12, -24, -36, -48, -60})
         {

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.3
+
+- Fix the output meter build on Windows with MSVC.
+
 ## v0.1.2
 
 - Expose compiler errors in GitHub Actions annotations to make cross-platform build failures easier to diagnose.
