@@ -40,7 +40,17 @@ jobs:
         shell: bash
         run: cmake -S . -B build ${{ matrix.configure }}
       - name: Build
-        run: cmake --build build --config Release --parallel 3
+        shell: bash
+        run: |
+          if ! cmake --build build --config Release --parallel 3 2>&1 | tee apflex-build.log; then
+            grep -Ei '(^|[ :])(fatal error|error|CMake Error|LINK : fatal error|undefined reference)([ :]|$)' apflex-build.log \
+              | head -n 6 | while IFS= read -r diagnostic; do
+                diagnostic=${diagnostic//$'\r'/}
+                diagnostic=${diagnostic//%/%25}
+                printf '::error title=APflex build::%s\n' "$diagnostic"
+              done || true
+            exit 1
+          fi
       - name: Run tests
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Embed the Linux editor in a host window

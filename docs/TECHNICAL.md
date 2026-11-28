@@ -1,4 +1,4 @@
-# APflex v0.1.1 Technical Documentation
+# APflex v0.1.2 Technical Documentation
 
 Project author **wavelogik**.
 

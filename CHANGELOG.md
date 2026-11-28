@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.2
+
+- Expose compiler errors in GitHub Actions annotations to make cross-platform build failures easier to diagnose.
+
 ## v0.1.1
 
 - Translated the user guide, technical documentation, build instructions, changelog, and third-party notices to English.
