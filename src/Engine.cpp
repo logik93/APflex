@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "Engine.h"
+#include "FilterCalibration.h"
 
 #include <algorithm>
 #include <cmath>
@@ -85,9 +86,6 @@ void Engine::DelayLine::push(float value)
 
 float Engine::Filter::process(float input, float g, float k, int type)
 {
-    if (type >= 3 && type <= 5)
-        input = std::tanh(2.4f * input) / 1.5f;
-
     const auto v1 = (s1 + g * (input - s2)) / (1.f + g * (g + k));
     const auto v2 = s2 + g * v1;
     s1 = 2.f * v1 - s1;
@@ -96,10 +94,8 @@ float Engine::Filter::process(float input, float g, float k, int type)
 
     switch (type)
     {
-        case 1: case 4: return v1;
-        case 2: case 5: return high;
-        case 6: return input + v1 * (2.f - k);
-        case 7: return v2 + high;
+        case 1: return v1;
+        case 2: return high;
         default: return v2;
     }
 }
@@ -108,7 +104,7 @@ void Engine::prepare(double sampleRate)
 {
     rate = sampleRate;
     for (auto& line : flange) line.prepare(static_cast<std::size_t>(rate * .04));
-    for (auto& line : delay) line.prepare(static_cast<std::size_t>(rate * 18.0));
+    for (auto& line : delay) line.prepare(static_cast<std::size_t>(rate * 36.0));
     for (auto& line : comb) line.prepare(static_cast<std::size_t>(rate * .055));
     room.prepare(rate, 0); // Use the Hall network for a diffuse onset.
     coefficient = smoothCoefficient(.008, rate);
@@ -131,7 +127,7 @@ void Engine::reset()
     beat = panPhase = modPhase = flangePhase = ringPhase = 0.0;
     wasPositioned = false;
     routes = {};
-    filters = echoLowFilters = echoHighFilters = {};
+    filters = secondaryFilters = echoLowFilters = echoHighFilters = {};
     exciterLow = combDC = echoOffset = {};
     active = gateGain = mix = gain = 1.f;
     panPosition = panBlend = modValue = 0.f;
@@ -146,7 +142,7 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     // Clear history when a module is re-enabled so muted tails cannot reappear.
     if (!settings[filterOn] || settings[filterType] != newSettings[filterType])
     {
-        filters = {};
+        filters = secondaryFilters = {};
         combDC = {};
         combOffset = 0.f;
         combFadeRemaining = 0;
@@ -198,7 +194,12 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     const auto echoCutoff = std::min(static_cast<double>(settings[delayCutoff]), rate * .44);
     echoLowPass = static_cast<float>(std::tan(tau * .5 * echoCutoff / rate));
     echoDamping = .984f + 1.2975f * echoLowPass;
-    damping = interpolate(1.8f, .14f, settings[resonance] * .01f);
+    const auto q = settings[resonance] * .01f;
+    damping = 1.f / (1.f + 6.f * q);
+    peakDamping = 1.f / (1.679f + q * (1.397f + 1.765f * q));
+    peakBoost = .246f + q * (1.32f + .575f * q);
+    bandDamping = .708f + 9.85f * std::pow(q, 1.7f);
+    notchDamping = .00694f + 7.36f * std::pow(q, 1.57f);
     const auto leftFeel = static_cast<int>(settings[delayFeel]);
     const auto rightFeel = static_cast<int>(settings[delayRightFeel]);
     for (int ch = 0; ch < 2; ++ch)
@@ -218,9 +219,14 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         configuredRoomSize = settings[reverbSize];
         const float size = configuredRoomSize * .01f;
         logisth::ReverbControls controls;
-        controls.reverbDecay = interpolate(.2f, 2.65f, size * size * size);
+        constexpr std::array<float, 5> decays {.2f, .51f, .53f, 1.31f, 6.09f};
+        constexpr std::array<float, 5> damping {.7f, .474f, .374f, .502f, .68f};
+        const auto position = size * 4.f;
+        const auto lower = std::min(3, static_cast<int>(position));
+        const auto fraction = position - static_cast<float>(lower);
+        controls.reverbDecay = interpolate(decays[lower], decays[lower + 1], fraction);
         // Size changes the decay. The measured onset remains fixed across the range.
-        room.configure(controls, .53846f, .45f);
+        room.configure(controls, .53846f, interpolate(damping[lower], damping[lower + 1], fraction));
     }
     controlCountdown = 0;
 }
@@ -314,6 +320,69 @@ void Engine::updateControl()
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
 }
 
+float Engine::processFilter(float input, int channel, int type)
+{
+    auto& first = filters[channel];
+    auto& second = secondaryFilters[channel];
+    const auto g = filterCoefficient;
+    if (type >= 15 && type <= 32)
+    {
+        const auto& points = extendedFilterCalibration[type - 15];
+        const auto resonanceAmount = std::clamp(settings[resonance] * .01f, 0.f, .85f);
+        const int lower = resonanceAmount < .5f ? 0 : 1;
+        const auto fraction = (resonanceAmount - (lower == 0 ? 0.f : .5f)) / (lower == 0 ? .5f : .35f);
+        const auto value = [&](int index)
+        {
+            return interpolate(points[lower][index], points[lower + 1][index], fraction);
+        };
+        const auto section = [&](Filter& state, int index)
+        {
+            const auto corner = std::min(std::atan(g) * value(index), static_cast<float>(tau * .225));
+            const auto coefficient = std::tan(corner);
+            const auto damping = std::max(.01f, value(index + 1));
+            const auto v1 = (state.s1 + coefficient * (input - state.s2))
+                / (1.f + coefficient * (coefficient + damping));
+            const auto v2 = state.s2 + coefficient * v1;
+            state.s1 = 2.f * v1 - state.s1;
+            state.s2 = 2.f * v2 - state.s2;
+            return value(index + 2) * v2 + value(index + 3) * v1;
+        };
+        return value(0) * input + section(first, 1) + section(second, 5);
+    }
+    if (type >= 12 && type <= 14)
+    {
+        const auto frequency = std::atan(g) * static_cast<float>(rate / (tau * .5));
+        const auto gain = type == 14 ? 1.465f : type == 12 ? 2.48f + .000445f * frequency
+                                                                      : 4.45f + .00132f * frequency;
+        return std::clamp(gain * input, -2.f, 2.f);
+    }
+    if (type == 33)
+        return 0.f;
+    switch (type)
+    {
+        case 0: return first.process(input, g, damping, 0);
+        case 1:
+        {
+            const auto band = first.process(input, g, peakDamping, 1);
+            const auto correction = second.process(band, g, bandDamping, 1);
+            return bandDamping * (band + (.5f / peakDamping - bandDamping) * correction);
+        }
+        case 2: return first.process(input, g, damping, 2);
+        case 3: return second.process(first.process(input, g, .7654f * damping, 0), g, 1.8476f * damping, 0);
+        case 4:
+        {
+            const auto band = first.process(input, g, .67f * peakDamping, 1);
+            const auto k = std::min(24.f, 2.48f + 5.f * (bandDamping - .708f));
+            const auto correction = second.process(band, g, k, 1);
+            return 1.75f * std::tanh(k * (band + (1.f - k) * correction) / 1.75f);
+        }
+        case 5: return first.process(input, g, damping / 3.f, 2);
+        case 6: return input + peakBoost * first.process(input, g, peakDamping, 1);
+        case 7: return input - notchDamping * first.process(input, g, notchDamping, 1);
+        default: return input;
+    }
+}
+
 void Engine::processReverb(float& left, float& right)
 {
     const auto wet = room.tick(left, right);
@@ -333,7 +402,8 @@ void Engine::process(float& left, float& right)
     const auto gateStep = sequence(gate, position(gate));
     const auto panStep = sequence(pan, position(pan));
     const auto filterStep = sequence(filter, position(filter));
-    const auto type = static_cast<int>(settings[filterType]);
+    const auto selectedType = static_cast<int>(settings[filterType]);
+    const auto type = selectedType == 10 ? 8 : selectedType == 11 ? 9 : selectedType;
 
     const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, panRate);
     const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, modRate);
@@ -384,7 +454,7 @@ void Engine::process(float& left, float& right)
             if (combOffset == 0.f)
                 combOffset = targetCombOffset;
         }
-        else if (settings[filterOn] && type < 8)
+        else if (settings[filterOn] && type != 9)
             updateControl();
         controlCountdown = type == 8 ? 15 : 7;
     }
@@ -432,7 +502,7 @@ void Engine::process(float& left, float& right)
             else if (type == 9)
                 wet = x * ring;
             else
-                wet = filters[c].process(x, filterCoefficient, damping, type);
+                wet = std::clamp(processFilter(x, c, type), -2.f, 2.f);
             x = interpolate(x, wet, settings[filterMix] * .01f);
         }
     }

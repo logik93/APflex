@@ -60,6 +60,7 @@ private:
     float sequence(Destination, double position);
     double lfoPhase(double& freePhase, Param sync, Param division, Param feel, Param rate);
     void updateControl();
+    float processFilter(float input, int channel, int type);
     void processReverb(float& left, float& right);
 
     double rate = 48000.0, beat = 0.0, beatIncrement = 0.0;
@@ -72,11 +73,12 @@ private:
     std::array<DelayLine, 2> flange, delay, comb;
     logisth::CharacterReverb room;
     float configuredRoomSize = -1.f;
-    std::array<Filter, 2> filters, echoLowFilters, echoHighFilters;
+    std::array<Filter, 2> filters, secondaryFilters, echoLowFilters, echoHighFilters;
     std::array<float, 2> exciterLow {}, combDC {}, echoOffset {};
     float gateGain = 1, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
-    float filterCoefficient = 0, damping = 1, highPassCoefficient = 0;
+    float filterCoefficient = 0, damping = 1, peakDamping = 1, bandDamping = 1;
+    float peakBoost = 0, notchDamping = 1, highPassCoefficient = 0;
     float combDCCoefficient = 0, echoLowPass = 0, echoHighPass = 0, echoDamping = 1;
     float combOffset = 0, previousCombOffset = 0, targetCombOffset = 0;
     int combFadeSamples = 1, combFadeRemaining = 0;

@@ -158,6 +158,22 @@ public:
             combo.setJustificationType(Justification::centredLeft);
             comboAttachment = std::make_unique<Attachment::ComboBoxAttachment>(state, parameterId, combo);
             bind(combo, menu);
+            if (id == filterType || id == panShape || id == modShape)
+            {
+                const auto step = [this](int direction)
+                {
+                    const auto count = combo.getNumItems();
+                    combo.setSelectedItemIndex((combo.getSelectedItemIndex() + count + direction) % count);
+                };
+                previous.setButtonText("<");
+                next.setButtonText(">");
+                previous.setTooltip("Previous " + title.toLowerCase());
+                next.setTooltip("Next " + title.toLowerCase());
+                previous.onClick = [step] { step(-1); };
+                next.onClick = [step] { step(1); };
+                addAndMakeVisible(previous);
+                addAndMakeVisible(next);
+            }
         }
         else
         {
@@ -186,7 +202,18 @@ public:
     {
         auto bounds = getLocalBounds();
         if (buttonAttachment) button.setBounds(bounds);
-        if (comboAttachment) combo.setBounds(title.isEmpty() ? bounds : bounds.withTrimmedTop(15));
+        if (comboAttachment)
+        {
+            auto row = title.isEmpty() ? bounds : bounds.withTrimmedTop(15);
+            if (next.isVisible())
+            {
+                next.setBounds(row.removeFromRight(17));
+                row.removeFromRight(2);
+                previous.setBounds(row.removeFromLeft(17));
+                row.removeFromLeft(2);
+            }
+            combo.setBounds(row);
+        }
         if (sliderAttachment) slider.setBounds(bounds.withTrimmedTop(15));
     }
 
@@ -211,6 +238,7 @@ private:
     String title;
     Param controlId;
     ContextWidget<ComboBox> combo;
+    TextButton previous, next;
     ContextWidget<Slider> slider;
     std::unique_ptr<Attachment::ButtonAttachment> buttonAttachment;
     std::unique_ptr<Attachment::ComboBoxAttachment> comboAttachment;
@@ -601,8 +629,14 @@ private:
                                                       "Flanger", "Stereo Delay", "Reverb", "Master"};
     static juce::Rectangle<int> card(int i)
     {
-        constexpr std::array<int, 8> rows {3, 0, 1, 2, 0, 1, 2, 3};
-        return {i < 4 ? 24 : 864, 82 + rows[static_cast<std::size_t>(i)] * 158, 272, 154};
+        constexpr std::array<int, 4> rows {3, 0, 1, 2};
+        if (i < 4)
+            return {24, 82 + rows[static_cast<std::size_t>(i)] * 158, 272, 154};
+        if (i == 4)
+            return {864, 82, 272, 196};
+        if (i == 5)
+            return {864, 288, 272, 222};
+        return {i == 6 ? 864 : 1004, 520, 132, 190};
     }
 
     void modules()
@@ -610,7 +644,7 @@ private:
         const auto b = [this](int module, Param p, const char* label)
         {
             auto r = card(module);
-            control(p, label, {r.getRight() - 62, r.getY() + 7, 50, 23});
+            control(p, label, {r.getRight() - 56, r.getY() + 8, 44, 22});
         };
         const auto c = [this](int module, Param p, const char* label, int x, int y, int w, int h)
         {
@@ -624,8 +658,8 @@ private:
         c(0, saturation, "Saturation", 150, 51, 75, 89);
 
         b(1, panOn, "On");
-        c(1, panSource, "Source", 13, 43, 73, 40);
-        c(1, panShape, "Shape", 93, 43, 92, 40);
+        c(1, panSource, "Source", 13, 43, 63, 40);
+        c(1, panShape, "Shape", 82, 43, 104, 40);
         c(1, panSync, "Clock", 192, 43, 66, 40);
         c(1, panDepth, "Depth", 13, 85, 66, 64);
         c(1, panRate, "Rate", 92, 85, 75, 64);
@@ -638,8 +672,8 @@ private:
         c(2, resonance, "Resonance", 99, 85, 73, 64);
         c(2, filterMix, "Mix", 187, 85, 68, 64);
 
-        c(3, modSource, "Source", 13, 43, 73, 40);
-        c(3, modShape, "Shape", 93, 43, 92, 40);
+        c(3, modSource, "Source", 13, 43, 63, 40);
+        c(3, modShape, "Shape", 82, 43, 104, 40);
         c(3, modSync, "Clock", 192, 43, 66, 40);
         c(3, modDepth, "Depth", 13, 85, 66, 64);
         c(3, modRate, "Rate", 92, 85, 75, 64);
@@ -649,9 +683,9 @@ private:
         b(4, flangeOn, "On");
         c(4, flangeDelay, "Delay", 13, 46, 70, 54);
         c(4, flangeRate, "Rate", 100, 46, 70, 54);
-        c(4, flangeDepth, "Depth", 187, 46, 70, 54);
-        c(4, flangeFeedback, "Feedback", 49, 99, 72, 51);
-        c(4, flangeMix, "Mix", 151, 99, 72, 51);
+        c(4, flangeDepth, "Depth", 13, 120, 70, 65);
+        c(4, flangeFeedback, "Feedback", 100, 120, 70, 65);
+        c(4, flangeMix, "Mix", 187, 84, 70, 70);
 
         b(5, delayOn, "On");
         c(5, delaySync, "Clock", 13, 43, 56, 40);
@@ -663,17 +697,17 @@ private:
         initButton(delayTiming, "Timing", {delayCard.getX() + 186, delayCard.getY() + 58, 73, 25},
                    [this] { delayTimingMenu(); });
         delayTiming.setTooltip("Set the left and right echo timing independently");
-        c(5, delayFeedback, "Feedback", 13, 85, 76, 64);
-        c(5, delayCutoff, "Damping", 97, 85, 76, 64);
-        c(5, delayMix, "Mix", 181, 85, 76, 64);
+        c(5, delayFeedback, "Feedback", 13, 105, 76, 79);
+        c(5, delayCutoff, "Damping", 97, 105, 76, 79);
+        c(5, delayMix, "Mix", 181, 105, 76, 79);
 
         b(6, reverbOn, "On");
-        c(6, reverbSize, "Size", 42, 51, 75, 89);
-        c(6, reverbMix, "Mix", 150, 51, 75, 89);
+        c(6, reverbSize, "Size", 30, 41, 72, 69);
+        c(6, reverbMix, "Mix", 30, 114, 72, 69);
 
         b(7, bypass, "Bypass");
-        c(7, masterMix, "Global Mix", 42, 51, 75, 89);
-        c(7, output, "Output", 150, 51, 75, 89);
+        c(7, masterMix, "Global Mix", 30, 114, 72, 69);
+        c(7, output, "Output", 30, 41, 72, 69);
     }
 
     void control(Param id, const char* label, juce::Rectangle<int> bounds)
@@ -787,7 +821,7 @@ private:
             for (int v = 0; v < static_cast<int>(variations.size()); ++v)
             {
                 const auto slot = family * 16 + v;
-                group.addItem(10 + slot, variations[v], true, processor.currentSlot() == slot);
+                group.addItem(10 + slot, processor.slotName(slot), true, processor.currentSlot() == slot);
             }
             menu.addSubMenu(categories[family], group);
         }
@@ -830,14 +864,20 @@ private:
         menu.addItem(4, "Load bank...");
         menu.addItem(5, "Save bank A...");
         menu.addItem(6, "Save bank B...");
+        menu.addSeparator();
+        menu.addItem(7, "Import CamelSpace bank into A...");
+        menu.addItem(8, "Import CamelSpace bank into B...");
         show(menu, files, [this](int r)
         {
-            if (r == 1) chooseFile(false, "Load APflex preset", ".apflexpreset", [this](const auto& f) { return processor.loadPreset(f); });
+            if (r == 1) chooseFile(false, "Load APflex or CamelSpace preset", ".apflexpreset;*.fxp",
+                                   [this](const auto& f) { return processor.loadPreset(f); });
             if (r == 2) chooseFile(true, "Save APflex preset", ".apflexpreset", [this](const auto& f) { return processor.savePreset(f); });
             if (r == 3) { processor.storeSlot(processor.currentSlot()); footer = "Stored in the current bank"; }
             if (r == 4) chooseFile(false, "Load APflex bank", ".apflexbank", [this](const auto& f) { return processor.loadBank(f); });
             if (r == 5 || r == 6)
                 chooseFile(true, "Save APflex bank", ".apflexbank", [this, r](const auto& f) { return processor.saveBank(f, r - 5); });
+            if (r == 7 || r == 8)
+                chooseFile(false, "Import CamelSpace bank", ".fxb", [this, r](const auto& f) { return processor.importBank(f, r - 7); });
             refresh();
         });
     }
@@ -861,7 +901,8 @@ private:
             const auto index = selection;
             if (r >= 9)
             {
-                chooseFile(r == 10, r == 10 ? "Save APflex pattern" : "Load APflex pattern", ".apflexpattern",
+                chooseFile(r == 10, r == 10 ? "Save APflex pattern" : "Load APflex or CamelSpace pattern",
+                           r == 10 ? ".apflexpattern" : ".apflexpattern;*.csp",
                            [this, r, index](const auto& f)
                            { return r == 10 ? processor.savePattern(f, index) : processor.loadPattern(f, index); });
                 return;

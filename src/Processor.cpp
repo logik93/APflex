@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "Processor.h"
 #include "Editor.h"
+#include "LegacyPreset.h"
 
 #include <algorithm>
 #include <cmath>
@@ -51,6 +52,36 @@ bool writeFile(const juce::File& file, const juce::ValueTree& tree)
 int boundedInt(juce::var value, int low, int high)
 {
     return juce::jlimit(low, high, static_cast<int>(value));
+}
+
+juce::ValueTree importedState(const legacy::Program& program, int slot)
+{
+    juce::ValueTree tree(stateID);
+    tree.setProperty(stateVersion, schemaVersion, nullptr);
+    tree.setProperty("slot", slot, nullptr);
+    tree.setProperty("name", program.name, nullptr);
+    const auto add = [&tree](const juce::String& id, float value)
+    {
+        juce::ValueTree child("PARAM");
+        child.setProperty("id", id, nullptr);
+        child.setProperty("value", value, nullptr);
+        tree.appendChild(child, nullptr);
+    };
+    for (std::size_t i = 0; i < paramCount; ++i)
+        add(specs[i].id, program.settings.values[i]);
+    for (int p = 0; p < patternCount; ++p)
+    {
+        const auto& pattern = program.settings.patterns[p];
+        for (int s = 0; s < stepCount; ++s)
+        {
+            add(itemID(p, "level", s), pattern.levels[s]);
+            add(itemID(p, "tie", s), pattern.ties[s] ? 1.f : 0.f);
+        }
+        for (int d = 0; d < destinationCount; ++d)
+            add(patternID(p, routeIDs[d]), pattern.routes[d] ? 1.f : 0.f);
+        add(patternID(p, "velocity"), pattern.velocity ? 1.f : 0.f);
+    }
+    return tree;
 }
 }
 
@@ -256,12 +287,12 @@ double Processor::getTailLengthSeconds() const
 {
     if (get(delayOn) != 0.f)
     {
-        const auto feedback = get(delayFeedback) * .01;
+        const auto feedback = get(delayFeedback) * .008;
         const auto repeats = feedback > 0.0 ? std::ceil(std::log(.001) / std::log(feedback)) : 1.0;
-        const auto delaySeconds = get(delaySync) ? 18.0 : .001 * std::max(get(delayLeft), get(delayRight));
-        return delaySeconds * repeats + (get(reverbOn) != 0.f ? 5.0 : 0.0);
+        const auto delaySeconds = get(delaySync) ? 36.0 : .001 * std::max(get(delayLeft), get(delayRight));
+        return delaySeconds * repeats + (get(reverbOn) != 0.f ? 20.0 : 0.0);
     }
-    return get(reverbOn) != 0.f ? 5.0 : (get(flangeOn) != 0.f || get(filterOn) != 0.f ? 1.0 : 0.0);
+    return get(reverbOn) != 0.f ? 20.0 : (get(flangeOn) != 0.f || get(filterOn) != 0.f ? 1.0 : 0.0);
 }
 
 juce::AudioProcessorParameter* Processor::getBypassParameter() const { return parameters[bypass].control; }
@@ -338,8 +369,19 @@ juce::String Processor::factoryName(int index)
 juce::String Processor::presetName() const
 {
     const auto slot = currentSlot();
+    const juce::ScopedLock lock(presetNameLock);
+    if (importedName.isNotEmpty())
+        return importedName;
+    return slot >= 0 ? slotName(slot) : "Init / Pulse";
+}
+
+juce::String Processor::slotName(int slot) const
+{
     if (slot >= 0 && userSlots[slot].isValid())
-        return "User / " + juce::String(slot + 1);
+    {
+        const auto name = userSlots[slot].getProperty("name", "").toString();
+        return name.isNotEmpty() ? name : "User / " + juce::String(slot + 1);
+    }
     return slot >= 0 ? factoryName(slot) : "Init / Pulse";
 }
 
@@ -348,7 +390,11 @@ void Processor::selectFactory(int index)
     if (userSlots[index].isValid())
         restore(userSlots[index]);
     else
+    {
         applySettings(factoryPreset(index));
+        const juce::ScopedLock lock(presetNameLock);
+        importedName.clear();
+    }
     presetSlot.store(index);
     updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
 }
@@ -356,6 +402,10 @@ void Processor::selectFactory(int index)
 void Processor::clearPreset()
 {
     applySettings(defaults());
+    {
+        const juce::ScopedLock lock(presetNameLock);
+        importedName.clear();
+    }
     presetSlot.store(-1);
     updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
 }
@@ -470,6 +520,13 @@ juce::ValueTree Processor::snapshot()
     auto tree = state.copyState();
     tree.setProperty(stateVersion, schemaVersion, nullptr);
     tree.setProperty("slot", currentSlot(), nullptr);
+    {
+        const juce::ScopedLock lock(presetNameLock);
+        if (importedName.isNotEmpty())
+            tree.setProperty("name", importedName, nullptr);
+        else
+            tree.removeProperty("name", nullptr);
+    }
     tree.setProperty("circularKnobs", circularKnobs(), nullptr);
     for (int i = 0; i < 2; ++i)
         tree.setProperty(axisID(i), static_cast<int>(axis(i)), nullptr);
@@ -511,6 +568,10 @@ bool Processor::restore(const juce::ValueTree& tree)
     cancelLearn();
     circular.store(static_cast<bool>(tree.getProperty("circularKnobs", false)));
     presetSlot.store(boundedInt(tree.getProperty("slot", -1), -1, factoryCount - 1));
+    {
+        const juce::ScopedLock lock(presetNameLock);
+        importedName = tree.getProperty("name", "").toString().substring(0, 255);
+    }
     return true;
 }
 
@@ -568,9 +629,40 @@ bool Processor::loadBank(const juce::File& file)
 }
 
 bool Processor::savePreset(const juce::File& file) { return writeFile(file, snapshot()); }
+bool Processor::importBank(const juce::File& file, int bank)
+{
+    if (bank < 0 || bank > 1)
+        return false;
+    const auto programs = legacy::readBank(file);
+    if (programs.size() != 64)
+        return false;
+    for (int i = 0; i < 64; ++i)
+    {
+        const auto slot = bank * 64 + i;
+        auto program = programs[static_cast<std::size_t>(i)];
+        if (program.name.isEmpty())
+            program.name = "Program " + juce::String(i + 1);
+        userSlots[slot] = importedState(program, slot);
+    }
+    selectFactory(bank * 64);
+    return true;
+}
+
 bool Processor::loadPreset(const juce::File& file)
 {
-    const auto loaded = restore(readFile(file));
+    juce::ValueTree tree;
+    if (file.hasFileExtension("fxp"))
+    {
+        if (auto program = legacy::readPreset(file))
+        {
+            if (program->name.isEmpty())
+                program->name = file.getFileNameWithoutExtension();
+            tree = importedState(*program, -1);
+        }
+    }
+    else
+        tree = readFile(file);
+    const auto loaded = restore(tree);
     if (loaded)
         updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
     return loaded;
@@ -596,6 +688,14 @@ bool Processor::savePattern(const juce::File& file, int index) const
 
 bool Processor::loadPattern(const juce::File& file, int index)
 {
+    if (file.hasFileExtension("csp"))
+    {
+        auto pattern = legacy::readPattern(file);
+        if (!pattern) return false;
+        pattern->routes = readPattern(index).routes;
+        writePattern(index, *pattern);
+        return true;
+    }
     const auto tree = readFile(file);
     if (!tree.hasType("APflexPattern") || static_cast<int>(tree.getProperty(stateVersion)) != schemaVersion
         || tree.getNumChildren() != stepCount)

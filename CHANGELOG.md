@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.6
+
+- Import CamelSpace FXP presets, 64-program FXB banks, and CSP step patterns.
+- Retain imported program names in native presets, banks, and host state.
+- Preserve all 34 filter selector values found in the supplied banks and add calibrated extended responses.
+- Calibrate primary filters, gain mapping, rhythmic selectors, and reverb decay range from reference renders.
+- Expand synchronized timing and free echo ranges for legacy programs.
+- Place Reverb and Master side by side and add previous/next controls to filter and LFO selectors.
+- Add synthetic regression coverage for legacy file parsing and all filter selector values.
+
 ## v0.1.5
 
 - Delay the second step of each swing pair, glide directly between tied levels, and retain a short envelope fade at minimum Decay.

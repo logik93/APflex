@@ -51,11 +51,13 @@ public:
     void randomize(int selectedPattern);
     static juce::String factoryName(int index);
     juce::String presetName() const;
+    juce::String slotName(int index) const;
     int currentSlot() const { return presetSlot.load(); }
 
     void storeSlot(int index);
     bool saveBank(const juce::File&, int bank);
     bool loadBank(const juce::File&);
+    bool importBank(const juce::File&, int bank);
     bool savePreset(const juce::File&);
     bool loadPreset(const juce::File&);
     bool savePattern(const juce::File&, int index) const;
@@ -111,6 +113,8 @@ private:
     std::array<std::atomic<float>, 2> peaks {};
     std::array<std::atomic<int>, destinationCount> currentPattern {}, currentStep {};
     std::array<juce::ValueTree, factoryCount> userSlots;
+    mutable juce::CriticalSection presetNameLock;
+    juce::String importedName;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Processor)
 };

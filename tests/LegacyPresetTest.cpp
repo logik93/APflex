@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "LegacyPreset.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+
+namespace
+{
+using namespace apflex;
+
+void require(bool condition, const char* message)
+{
+    if (condition) return;
+    std::cerr << message << '\n';
+    std::exit(1);
+}
+
+void text(juce::MemoryOutputStream& out, std::string_view value)
+{
+    out.write(value.data(), value.size());
+}
+
+void writeProgram(juce::MemoryOutputStream& out)
+{
+    out.writeFloat(1.f);
+    out.writeString("Triplet");
+    out.writeInt(344);
+    std::array<float, 344> values {};
+    values[1] = 1;
+    values[2] = .01f;
+    values[9] = .08f;
+    values[10] = .27f;
+    values[27] = values[32] = values[37] = values[38] = values[47] = 1;
+    values[30] = .525f;
+    values[31] = .55f;
+    values[39] = .50385f;
+    values[46] = .615f;
+    values[52] = .25f;
+    values[68] = values[315] = values[326] = 1;
+    for (auto v : values)
+        out.writeFloat(v);
+}
+
+void writeFile(const juce::File& file, bool bank)
+{
+    juce::MemoryOutputStream chunk;
+    for (int i = 0; i < (bank ? 64 : 1); ++i)
+        writeProgram(chunk);
+
+    juce::MemoryOutputStream out;
+    text(out, "CcnK");
+    out.writeIntBigEndian(0);
+    text(out, bank ? "FBCh" : "FPCh");
+    out.writeIntBigEndian(1);
+    text(out, "CaS1");
+    out.writeIntBigEndian(1);
+    out.writeIntBigEndian(bank ? 64 : 344);
+    out.writeRepeatedByte(0, bank ? 128 : 28);
+    out.writeIntBigEndian(bank ? static_cast<int>(chunk.getDataSize()) : 0);
+    out.write(chunk.getData(), chunk.getDataSize());
+    require(file.replaceWithData(out.getData(), out.getDataSize()), "Write a temporary legacy file");
+}
+}
+
+int main()
+{
+    const juce::TemporaryFile fxp(".fxp");
+    writeFile(fxp.getFile(), false);
+    const auto preset = legacy::readPreset(fxp.getFile());
+    require(preset.has_value(), "Import an FXP with an omitted payload length");
+    const auto& s = preset->settings;
+    require(preset->name == "Triplet" && s[filterType] == 8 && std::abs(s[output] + 10.06f) < .02f,
+            "Convert the legacy filter, preset name and gain");
+    require(s[length] == 4 && s[lengthFeel] == 1 && s[delayLeftDivision] == 4
+            && s[delayRightDivision] == 4 && s[delayFeel] == 1 && s[delayRightFeel] == 2,
+            "Preserve triplet lengths and independent echo timing");
+    require(s.patterns[0].levels[0] == .25f && s.patterns[0].ties[0]
+            && s.patterns[0].routes[filter] && s.patterns[3].routes[pan], "Restore levels, ties and routes");
+
+    const juce::TemporaryFile fxb(".fxb");
+    writeFile(fxb.getFile(), true);
+    require(legacy::readBank(fxb.getFile()).size() == 64, "Import all 64 bank slots");
+    require(!legacy::readPreset(fxb.getFile()).has_value(), "Reject the wrong container type");
+
+    const juce::TemporaryFile csp(".csp");
+    juce::MemoryOutputStream steps;
+    steps.writeInt(1);
+    steps.writeInt(16);
+    for (int i = 0; i < 32; ++i) steps.writeFloat(i == 0 ? .25f : i == 16 ? 1.f : 0.f);
+    require(csp.getFile().replaceWithData(steps.getData(), steps.getDataSize()), "Write a temporary pattern");
+    const auto pattern = legacy::readPattern(csp.getFile());
+    require(pattern && pattern->levels[0] == .25f && pattern->ties[0], "Import a CSP pattern");
+    require(csp.getFile().replaceWithData(steps.getData(), steps.getDataSize() - 1)
+            && !legacy::readPattern(csp.getFile()), "Reject a truncated CSP");
+    return 0;
+}

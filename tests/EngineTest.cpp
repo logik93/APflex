@@ -389,7 +389,7 @@ void testModesAndBypass()
     for (double sampleRate : {44100.0, 48000.0, 96000.0})
     {
         e.prepare(sampleRate);
-        for (int type = 0; type < 10; ++type)
+        for (int type = 0; type < 34; ++type)
         {
             auto s = defaults();
             s.values[gateOn] = 0;
@@ -410,7 +410,7 @@ void testModesAndBypass()
                         "Active filter, delay, flanger and reverb must remain finite and bounded");
                 if (n > 2000) tailEnergy += std::abs(l) + std::abs(r);
             }
-            require(tailEnergy > .001f, "Time-based effects produce an audible tail");
+            require(type == 33 || tailEnergy > .001f, "Time-based effects produce an audible tail for active filter outputs");
             s.values[bypass] = 1;
             e.beginBlock(s, {});
             require(std::abs(processConstant(e, 12000, .37f) - .37f) < 1.e-5f, "Bypass yields the original input");
