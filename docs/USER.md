@@ -37,9 +37,12 @@ Do prawidłowego startu razem z projektem potrzebna jest pozycja muzyczna z DAW.
 
 ## Moduły
 
+Pad XY i miernik są w środku nad sekwencerem. Po lewej są Auto Pan, filtr, modulacja filtra i enhancer. Po prawej znajdziesz flanger, delay, pogłos i master.
+
 | Moduł | Działanie |
 | --- | --- |
-| Gate & Enhancer | Gate zmienia głośność na podstawie sekwencji. Color włącza Exciter wzbogacający wyższe składowe oraz Saturation zaokrąglającą szczyty sygnału. |
+| Trance Gate | Zmienia głośność na podstawie sekwencji. Przełącznik znajduje się w środkowym panelu. |
+| Enhancer | On włącza Exciter wzbogacający wyższe składowe oraz Saturation zaokrąglającą szczyty sygnału. |
 | Auto Pan | Depth ustala zakres ruchu. Źródłem jest LFO z siedmioma kształtami albo Steps. Pełny krok oznacza ruch w lewo, a zerowy ruch w prawo. |
 | Multimode Filter | Tryby LP, BP, HP i ich nasycone warianty, Peak, Notch, Comb i Ring. Cutoff steruje częstotliwością, Resonance intensywnością, Mix udziałem przetworzonego sygnału. |
 | Filter Mod | Moduluje Cutoff z LFO lub z sekwencji. Depth określa zakres modulacji. Aby usłyszeć pełniejszy ruch, zacznij od Cutoff w środkowej części skali. |

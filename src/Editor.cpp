@@ -67,6 +67,13 @@ public:
     Font getComboBoxFont(ComboBox&) override { return font(12.f); }
     Font getPopupMenuFont() override { return font(14.f); }
 
+    void positionComboBoxText(ComboBox& box, Label& label) override
+    {
+        label.setBounds(1, 1, box.getWidth() - 23, box.getHeight() - 2);
+        label.setBorderSize({0, 4, 0, 2});
+        label.setFont(getComboBoxFont(box));
+    }
+
     void drawButtonBackground(Graphics& g, Button& b, const Colour&, bool over, bool down) override
     {
         const auto state = b.getToggleState();
@@ -256,7 +263,7 @@ public:
                     g.setColour(routeColors[route].withAlpha(.28f));
                     g.fillRect(column);
                     g.setColour(routeColors[route]);
-                    g.fillRect(x + 3.f + route * 10.f, top, 8.f, 2.f);
+                    g.fillRect(x + 2.f + route * (blockWidth - 4.f) / 3.f, top, (blockWidth - 7.f) / 3.f, 2.f);
                 }
 
             const auto level = current.velocity ? current.levels[step] : (current.levels[step] > 0.f ? 1.f : 0.f);
@@ -411,15 +418,28 @@ public:
     explicit Meter(Processor& p) : processor(p) { setName("Stereo output peak"); }
     void paint(Graphics& g) override
     {
+        box(g, getLocalBounds(), background, 7.f);
+        constexpr int top = 12, bottom = 155;
+        const auto toY = [](float db) { return bottom - (bottom - top) * jlimit(0.f, 1.f, (db + 60.f) / 63.f); };
+        for (int db : {0, -12, -24, -36, -48, -60})
+        {
+            const auto y = roundToInt(toY(static_cast<float>(db)));
+            g.setColour(line);
+            g.drawHorizontalLine(y, 14.f, 76.f);
+            caption(g, String(db), {79, y - 7, 23, 14}, 10.f, muted, Justification::centredRight);
+        }
+
         for (int ch = 0; ch < 2; ++ch)
         {
             const auto level = Decibels::gainToDecibels(processor.peak(ch), -60.f);
-            auto r = getLocalBounds().withY(ch * 9 + 1).withHeight(5).toFloat();
-            g.setColour(field);
-            g.fillRoundedRectangle(r, 2.f);
-            r.setWidth(r.getWidth() * jlimit(0.f, 1.f, (level + 60.f) / 63.f));
-            g.setColour(level > 0.f ? Colour(0xffff698f) : (ch == 0 ? cyan : violet));
-            g.fillRoundedRectangle(r, 2.f);
+            const auto colour = level > 0.f ? Colour(0xffff698f) : (ch == 0 ? cyan : violet);
+            const auto x = 20.f + 31.f * static_cast<float>(ch);
+            for (int y = bottom - 3; y >= top; y -= 5)
+            {
+                g.setColour(static_cast<float>(y) >= toY(level) ? colour : field);
+                g.fillRoundedRectangle(x, static_cast<float>(y), 18.f, 3.f, 1.f);
+            }
+            caption(g, ch == 0 ? "L" : "R", {roundToInt(x), 158, 18, 16}, 11.f, muted, Justification::centred);
         }
     }
 private:
@@ -438,52 +458,52 @@ public:
         addAndMakeVisible(grid);
         addAndMakeVisible(xy);
         addAndMakeVisible(meter);
-        grid.setBounds(40, 205, 744, 146);
-        xy.setBounds(822, 138, 298, 176);
-        meter.setBounds(950, 38, 174, 19);
+        grid.setBounds(320, 555, 520, 146);
+        xy.setBounds(320, 137, 395, 176);
+        meter.setBounds(726, 137, 114, 176);
 
-        initButton(previous, "<", {202, 26, 29, 35}, [this] { stepPreset(-1); });
-        initButton(next, ">", {542, 26, 29, 35}, [this] { stepPreset(1); });
-        initButton(preset, processor.presetName(), {237, 26, 299, 35}, [this] { presetMenu(); });
-        initButton(shuffle, "Randomize", {590, 26, 112, 35}, [this] { processor.randomize(selection); });
-        initButton(files, "Files", {710, 26, 71, 35}, [this] { fileMenu(); });
+        initButton(previous, "<", {304, 26, 29, 35}, [this] { stepPreset(-1); });
+        initButton(next, ">", {627, 26, 29, 35}, [this] { stepPreset(1); });
+        initButton(preset, processor.presetName(), {339, 26, 282, 35}, [this] { presetMenu(); });
+        initButton(shuffle, "Randomize", {671, 26, 107, 35}, [this] { processor.randomize(selection); });
+        initButton(files, "Files", {785, 26, 71, 35}, [this] { fileMenu(); });
 
         for (int i = 0; i < patternCount; ++i)
         {
-            initButton(patterns[i], juce::String(i + 1), {40 + i * 35, 162, 30, 30},
+            initButton(patterns[i], juce::String(i + 1), {320 + i * 29, 477, 26, 29},
                        [this, i] { selection = i; refresh(); });
             patterns[i].setTooltip("Edit pattern " + juce::String(i + 1));
         }
         for (int d = 0; d < destinationCount; ++d)
         {
             const auto name = std::array<const char*, destinationCount> {"Gate", "Pan", "Filter"}[d];
-            initButton(routes[d], name, {340 + d * 58, 162, 52, 30}, [this, d]
+            initButton(routes[d], name, {565 + d * 60, 477, 54, 29}, [this, d]
             {
                 processor.setRoute(selection, static_cast<Destination>(d), !processor.readPattern(selection).routes[d]);
                 refresh();
             });
             routes[d].setColour(juce::TextButton::textColourOnId, routeColors[d]);
         }
-        initButton(velocity, "Variable", {525, 162, 66, 30}, [this]
+        initButton(velocity, "Variable", {758, 477, 82, 29}, [this]
         {
             processor.setVelocity(selection, !processor.readPattern(selection).velocity);
             refresh();
         });
-        initButton(copy, "Copy", {600, 162, 47, 30}, [this] { clipboard = processor.readPattern(selection); refresh(); });
-        initButton(paste, "Paste", {653, 162, 48, 30}, [this]
+        initButton(copy, "Copy", {320, 515, 54, 28}, [this] { clipboard = processor.readPattern(selection); refresh(); });
+        initButton(paste, "Paste", {380, 515, 54, 28}, [this]
         {
             if (clipboard) processor.writePattern(selection, *clipboard);
             refresh();
         });
-        initButton(patternMenuButton, "Steps", {707, 162, 77, 30}, [this] { patternMenu(); });
+        initButton(patternMenuButton, "Steps", {440, 515, 68, 28}, [this] { patternMenu(); });
 
-        control(length, "Bars", {40, 111, 74, 41});
-        control(lengthFeel, "Timing", {121, 111, 101, 41});
-        control(attack, "Attack", {340, 90, 59, 64});
-        control(sustain, "Sustain", {406, 90, 59, 64});
-        control(decay, "Decay", {472, 90, 59, 64});
-        control(swing, "Swing", {538, 90, 59, 64});
-        control(midiTrigger, "MIDI Trigger", {673, 119, 111, 30});
+        control(length, "Bars", {320, 422, 68, 41});
+        control(lengthFeel, "Timing", {395, 422, 89, 41});
+        control(attack, "Attack", {491, 394, 59, 69});
+        control(sustain, "Sustain", {554, 394, 61, 69});
+        control(decay, "Decay", {619, 394, 59, 69});
+        control(swing, "Swing", {683, 394, 59, 69});
+        control(midiTrigger, "MIDI Trigger", {749, 434, 91, 29});
 
         for (int axis = 0; axis < 2; ++axis)
         {
@@ -504,7 +524,7 @@ public:
             };
             list.setName(axis == 0 ? "X axis target" : "Y axis target");
             addAndMakeVisible(list);
-            list.setBounds(841 + axis * 151, 325, 128, 28);
+            list.setBounds(338 + axis * 207, 325, 169, 28);
         }
         xy.context = [this](juce::Component& anchor, Param x, Param y)
         {
@@ -538,15 +558,15 @@ public:
         caption(g, "AP", {24, 22, 37, 37}, 21.f, background, juce::Justification::centred, true);
         caption(g, "APflex", {70, 19, 128, 28}, 25.f, text, juce::Justification::centredLeft, true);
         caption(g, "RHYTHMIC MULTI-FX", {71, 49, 123, 12}, 10.f, muted, juce::Justification::centredLeft, true);
-        caption(g, "OUTPUT PEAK", {950, 23, 170, 13}, 10.f, muted, juce::Justification::centredLeft, true);
 
-        box(g, {24, 82, 776, 287});
-        box(g, {806, 82, 330, 287});
-        caption(g, "Step sequencer", {40, 89, 227, 22}, 18.f, text, juce::Justification::centredLeft, true);
-        caption(g, "Performance XY", {822, 89, 292, 23}, 18.f, text, juce::Justification::centredLeft, true);
-        caption(g, "Drag to control two parameters", {822, 114, 294, 16});
-        caption(g, "X", {823, 325, 18, 28}, 12.f, cyan, juce::Justification::centredLeft, true);
-        caption(g, "Y", {974, 325, 18, 28}, 12.f, violet, juce::Justification::centredLeft, true);
+
+        box(g, {304, 82, 552, 286});
+        box(g, {304, 378, 552, 332});
+        caption(g, "Performance XY", {320, 91, 285, 24}, 18.f, text, juce::Justification::centredLeft, true);
+        caption(g, "Output peak", {726, 113, 114, 17}, 11.f, muted, juce::Justification::centred, true);
+        caption(g, "Step sequencer", {320, 386, 166, 24}, 18.f, text, juce::Justification::centredLeft, true);
+        caption(g, "X", {320, 325, 16, 28}, 12.f, cyan, juce::Justification::centredLeft, true);
+        caption(g, "Y", {527, 325, 16, 28}, 12.f, violet, juce::Justification::centredLeft, true);
 
         for (std::size_t i = 0; i < cards.size(); ++i)
         {
@@ -577,9 +597,13 @@ public:
     }
 
 private:
-    static constexpr std::array<const char*, 8> cards {"Gate & Enhancer", "Auto Pan", "Multimode Filter", "Filter Mod",
+    static constexpr std::array<const char*, 8> cards {"Enhancer", "Auto Pan", "Multimode Filter", "Filter Mod",
                                                       "Flanger", "Stereo Delay", "Reverb", "Master"};
-    static juce::Rectangle<int> card(int i) { return {24 + i % 4 * 280, 381 + i / 4 * 169, 272, 161}; }
+    static juce::Rectangle<int> card(int i)
+    {
+        constexpr std::array<int, 8> rows {3, 0, 1, 2, 0, 1, 2, 3};
+        return {i < 4 ? 24 : 864, 82 + rows[static_cast<std::size_t>(i)] * 158, 272, 154};
+    }
 
     void modules()
     {
@@ -594,31 +618,31 @@ private:
             control(p, label, {r.getX() + x, r.getY() + y, w, h});
         };
 
-        b(0, colorOn, "Color");
-        c(0, gateOn, "Gate", 13, 50, 66, 29);
-        c(0, excite, "Exciter", 103, 51, 65, 88);
-        c(0, saturation, "Saturation", 185, 51, 68, 88);
+        b(0, colorOn, "On");
+        control(gateOn, "Trance Gate", {731, 515, 109, 28});
+        c(0, excite, "Exciter", 42, 51, 75, 89);
+        c(0, saturation, "Saturation", 150, 51, 75, 89);
 
         b(1, panOn, "On");
         c(1, panSource, "Source", 13, 43, 73, 40);
         c(1, panShape, "Shape", 93, 43, 92, 40);
         c(1, panSync, "Clock", 192, 43, 66, 40);
-        c(1, panDepth, "Depth", 13, 88, 66, 67);
-        c(1, panRate, "Rate", 92, 88, 75, 67);
+        c(1, panDepth, "Depth", 13, 85, 66, 64);
+        c(1, panRate, "Rate", 92, 85, 75, 64);
         c(1, panDivision, "Division", 92, 92, 76, 43);
         c(1, panFeel, "Timing", 175, 92, 83, 43);
 
         b(2, filterOn, "On");
         c(2, filterType, "Mode", 13, 42, 245, 40);
-        c(2, cutoff, "Cutoff", 14, 88, 69, 68);
-        c(2, resonance, "Resonance", 99, 88, 73, 68);
-        c(2, filterMix, "Mix", 187, 88, 68, 68);
+        c(2, cutoff, "Cutoff", 14, 85, 69, 64);
+        c(2, resonance, "Resonance", 99, 85, 73, 64);
+        c(2, filterMix, "Mix", 187, 85, 68, 64);
 
         c(3, modSource, "Source", 13, 43, 73, 40);
         c(3, modShape, "Shape", 93, 43, 92, 40);
         c(3, modSync, "Clock", 192, 43, 66, 40);
-        c(3, modDepth, "Depth", 13, 88, 66, 67);
-        c(3, modRate, "Rate", 92, 88, 75, 67);
+        c(3, modDepth, "Depth", 13, 85, 66, 64);
+        c(3, modRate, "Rate", 92, 85, 75, 64);
         c(3, modDivision, "Division", 92, 92, 76, 43);
         c(3, modFeel, "Timing", 175, 92, 83, 43);
 
@@ -626,8 +650,8 @@ private:
         c(4, flangeDelay, "Delay", 13, 46, 70, 54);
         c(4, flangeRate, "Rate", 100, 46, 70, 54);
         c(4, flangeDepth, "Depth", 187, 46, 70, 54);
-        c(4, flangeFeedback, "Feedback", 49, 102, 72, 54);
-        c(4, flangeMix, "Mix", 151, 102, 72, 54);
+        c(4, flangeFeedback, "Feedback", 49, 99, 72, 51);
+        c(4, flangeMix, "Mix", 151, 99, 72, 51);
 
         b(5, delayOn, "On");
         c(5, delaySync, "Clock", 13, 43, 56, 40);
@@ -636,9 +660,9 @@ private:
         c(5, delayLeftDivision, "Left", 74, 43, 51, 40);
         c(5, delayRightDivision, "Right", 130, 43, 51, 40);
         c(5, delayFeel, "Timing", 186, 43, 73, 40);
-        c(5, delayFeedback, "Feedback", 13, 89, 76, 67);
-        c(5, delayCutoff, "Damping", 97, 89, 76, 67);
-        c(5, delayMix, "Mix", 181, 89, 76, 67);
+        c(5, delayFeedback, "Feedback", 13, 85, 76, 64);
+        c(5, delayCutoff, "Damping", 97, 85, 76, 64);
+        c(5, delayMix, "Mix", 181, 85, 76, 64);
 
         b(6, reverbOn, "On");
         c(6, reverbSize, "Size", 42, 51, 75, 89);
