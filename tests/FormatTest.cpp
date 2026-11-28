@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include <clap/clap.h>
+#include <pluginterfaces/base/ipluginbase.h>
+#include <pluginterfaces/vst/ivstaudioprocessor.h>
+#include <pluginterfaces/vst/ivstprocesscontext.h>
+#include <pluginterfaces/vst/vstspeaker.h>
+
+#include <X11/Xlib.h>
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <dlfcn.h>
+#include <iostream>
+#include <poll.h>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace
+{
+constexpr int blockSize = 256, blocks = 42;
+constexpr double sampleRate = 48000, bpm = 120;
+
+void require(bool condition, const char* message)
+{
+    if (condition) return;
+    std::cerr << message << '\n';
+    std::exit(1);
+}
+
+struct Library
+{
+    explicit Library(const char* path) : handle(dlopen(path, RTLD_LOCAL | RTLD_NOW))
+    {
+        if (!handle) require(false, dlerror());
+    }
+    ~Library() { dlclose(handle); }
+    template<typename T> T get(const char* name) const
+    {
+        auto value = reinterpret_cast<T>(dlsym(handle, name));
+        require(value != nullptr, name);
+        return value;
+    }
+    void* handle;
+};
+
+struct Audio
+{
+    void reset() { l.fill(.4f); r.fill(-.3f); }
+    std::array<float, blockSize> l {}, r {};
+    std::array<float*, 2> channels {l.data(), r.data()};
+};
+
+void checkGate(const Audio& audio, int block)
+{
+    require(std::isfinite(audio.l.back()) && std::isfinite(audio.r.back()), "Non-finite plug-in output");
+    if (block == 7)
+        require(audio.l.back() > .38f && audio.r.back() < -.28f, "Expected an open gate");
+    if (block == 39)
+        require(std::abs(audio.l.back()) < .001f && std::abs(audio.r.back()) < .001f, "Expected a closed gate");
+}
+
+void guiTest(const clap_plugin_t* plugin, Display* display, const std::vector<pollfd>& fds, int hold)
+{
+    const auto* gui = static_cast<const clap_plugin_gui_t*>(plugin->get_extension(plugin, CLAP_EXT_GUI));
+    require(gui && gui->is_api_supported(plugin, CLAP_WINDOW_API_X11, false), "Missing CLAP X11 editor");
+
+    const auto parent = XCreateSimpleWindow(display, DefaultRootWindow(display), 10, 10, 1160, 746, 0, 0, 0);
+    XStoreName(display, parent, "APflex format test");
+    XMapWindow(display, parent);
+    XSync(display, False);
+
+    require(gui->create(plugin, CLAP_WINDOW_API_X11, false), "Unable to create the editor");
+    uint32_t width = 0, height = 0;
+    require(gui->get_size(plugin, &width, &height) && width >= 870 && height >= 559, "Unexpected editor size");
+    clap_window_t window {};
+    window.api = CLAP_WINDOW_API_X11;
+    window.x11 = parent;
+    require(gui->set_parent(plugin, &window) && gui->show(plugin), "Could not attach and show the editor");
+    XSync(display, False);
+
+    Window root = 0, queriedParent = 0, *children = nullptr;
+    unsigned childCount = 0;
+    require(XQueryTree(display, parent, &root, &queriedParent, &children, &childCount) && childCount > 0,
+            "No embedded editor window");
+    XFree(children);
+    const auto* fdExtension = static_cast<const clap_plugin_posix_fd_support_t*>(
+        plugin->get_extension(plugin, CLAP_EXT_POSIX_FD_SUPPORT));
+    require(gui->can_resize(plugin) && fdExtension && !fds.empty(), "CLAP editor resize and X11 event support");
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(250 + hold * 1000);
+    while (std::chrono::steady_clock::now() < end)
+    {
+        auto ready = fds;
+        if (poll(ready.data(), ready.size(), 10) > 0)
+            for (const auto& fd : ready)
+                if (fd.revents & POLLIN)
+                    fdExtension->on_fd(plugin, fd.fd, CLAP_POSIX_FD_READ);
+    }
+    gui->destroy(plugin);
+    XDestroyWindow(display, parent);
+}
+
+void clapTest(const char* path, bool gui, int hold)
+{
+    auto* display = gui ? XOpenDisplay(nullptr) : nullptr;
+    if (gui)
+    {
+        require(display != nullptr, "DISPLAY required to test the plug-in editor");
+        // Normally created by the X11 window manager, which Xvfb does not supply.
+        for (const char* atom : {"WM_PROTOCOLS", "WM_TAKE_FOCUS", "WM_DELETE_WINDOW", "_NET_WM_PING",
+                                 "WM_CHANGE_STATE", "WM_STATE", "_NET_WM_WINDOW_TYPE",
+                                 "_NET_WM_STATE", "_NET_WM_STATE_HIDDEN"})
+            XInternAtom(display, atom, False);
+        XSync(display, False);
+    }
+
+    Library library(path);
+    const auto* entry = library.get<const clap_plugin_entry_t*>("clap_entry");
+    require(entry->init(path), "CLAP entry initialisation");
+    const auto* factory = static_cast<const clap_plugin_factory_t*>(entry->get_factory(CLAP_PLUGIN_FACTORY_ID));
+    require(factory && factory->get_plugin_count(factory) == 1, "One CLAP entry");
+    const auto* descriptor = factory->get_plugin_descriptor(factory, 0);
+    require(descriptor && std::strcmp(descriptor->id, "org.apflex.apflex") == 0, "CLAP identifier");
+
+    clap_host_t host {};
+    host.clap_version = CLAP_VERSION;
+    host.name = "APflex smoke test";
+    host.vendor = "APflex";
+    host.version = "1";
+    std::vector<pollfd> fds;
+    host.host_data = gui ? &fds : nullptr;
+    host.get_extension = [](const clap_host_t* h, const char* id) -> const void*
+    {
+        static const clap_host_posix_fd_support_t support
+        {
+            [](const clap_host_t* host, int fd, clap_posix_fd_flags_t) {
+                static_cast<std::vector<pollfd>*>(host->host_data)->push_back({fd, POLLIN, 0});
+                return true;
+            },
+            [](const clap_host_t*, int, clap_posix_fd_flags_t) { return true; },
+            [](const clap_host_t* host, int fd) {
+                auto& active = *static_cast<std::vector<pollfd>*>(host->host_data);
+                active.erase(std::remove_if(active.begin(), active.end(), [fd](const pollfd& entry)
+                             { return entry.fd == fd; }), active.end());
+                return true;
+            }
+        };
+        return h->host_data && std::strcmp(id, CLAP_EXT_POSIX_FD_SUPPORT) == 0 ? &support : nullptr;
+    };
+    host.request_restart = host.request_process = host.request_callback = [](const auto*) {};
+    const auto* plugin = factory->create_plugin(factory, &host, descriptor->id);
+    require(plugin && plugin->init(plugin), "CLAP plugin instance");
+
+    const auto* ports = static_cast<const clap_plugin_audio_ports_t*>(plugin->get_extension(plugin, CLAP_EXT_AUDIO_PORTS));
+    clap_audio_port_info_t info {};
+    require(ports && ports->count(plugin, true) == 1 && ports->get(plugin, 0, true, &info) && info.channel_count == 2,
+            "CLAP stereo input");
+    const auto* params = static_cast<const clap_plugin_params_t*>(plugin->get_extension(plugin, CLAP_EXT_PARAMS));
+    require(params && params->count(plugin) > 300, "CLAP automation includes sequencer steps");
+    const auto* state = static_cast<const clap_plugin_state_t*>(plugin->get_extension(plugin, CLAP_EXT_STATE));
+    require(state != nullptr, "CLAP state extension");
+
+    std::vector<std::uint8_t> bytes;
+    clap_ostream_t stream {};
+    stream.ctx = &bytes;
+    stream.write = [](const clap_ostream_t* out, const void* data, uint64_t size) -> int64_t
+    {
+        auto& storage = *static_cast<std::vector<std::uint8_t>*>(out->ctx);
+        const auto* source = static_cast<const std::uint8_t*>(data);
+        storage.insert(storage.end(), source, source + size);
+        return static_cast<int64_t>(size);
+    };
+    require(state->save(plugin, &stream) && !bytes.empty(), "CLAP project state save");
+    clap_param_info_t bypassInfo {};
+    for (uint32_t i = 0; i < params->count(plugin); ++i)
+    {
+        clap_param_info_t candidate {};
+        if (params->get_info(plugin, i, &candidate) && std::strcmp(candidate.name, "Bypass") == 0)
+            bypassInfo = candidate;
+    }
+    require(std::strcmp(bypassInfo.name, "Bypass") == 0, "CLAP host sees bypass");
+    clap_event_param_value_t bypass {};
+    bypass.header = {sizeof(bypass), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0};
+    bypass.param_id = bypassInfo.id;
+    bypass.value = 1;
+    bypass.note_id = bypass.port_index = bypass.channel = bypass.key = -1;
+    clap_input_events_t events {};
+    events.ctx = &bypass;
+    events.size = [](const auto* list) -> uint32_t { return list->ctx ? 1u : 0u; };
+    events.get = [](const auto* list, uint32_t index) -> const clap_event_header_t*
+    {
+        return index == 0 && list->ctx ? &static_cast<clap_event_param_value_t*>(list->ctx)->header : nullptr;
+    };
+    const clap_output_events_t outputEvents {nullptr, [](const auto*, const auto*) { return true; }};
+    params->flush(plugin, &events, &outputEvents);
+    double value = 0;
+    require(params->get_value(plugin, bypassInfo.id, &value) && value == 1, "CLAP bypass receives host automation");
+
+    struct Reader { const std::vector<std::uint8_t>& storage; std::size_t offset = 0; } reader {bytes};
+    clap_istream_t input {};
+    input.ctx = &reader;
+    input.read = [](const clap_istream_t* in, void* dest, uint64_t size) -> int64_t
+    {
+        auto& r = *static_cast<Reader*>(in->ctx);
+        const auto length = std::min<std::size_t>(r.storage.size() - r.offset, size);
+        std::memcpy(dest, r.storage.data() + r.offset, length);
+        r.offset += length;
+        return static_cast<int64_t>(length);
+    };
+    require(state->load(plugin, &input)
+            && params->get_value(plugin, bypassInfo.id, &value) && value == 0., "CLAP state restores bypass");
+
+    if (gui) guiTest(plugin, display, fds, hold);
+    require(plugin->activate(plugin, sampleRate, 1, blockSize), "Activate CLAP");
+    require(plugin->start_processing(plugin), "Start CLAP processing");
+
+    Audio audio;
+    clap_audio_buffer_t bus {audio.channels.data(), nullptr, 2, 0, 0};
+    clap_event_transport_t clock {};
+    clock.flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE
+                | CLAP_TRANSPORT_HAS_TIME_SIGNATURE | CLAP_TRANSPORT_IS_PLAYING;
+    clock.tempo = bpm;
+    clock.tsig_num = clock.tsig_denom = 4;
+    events.ctx = nullptr;
+    clap_process_t process {};
+    process.frames_count = blockSize;
+    process.transport = &clock;
+    process.audio_inputs = process.audio_outputs = &bus;
+    process.audio_inputs_count = process.audio_outputs_count = 1;
+    process.in_events = &events;
+    process.out_events = &outputEvents;
+    for (int i = 0; i < blocks; ++i)
+    {
+        audio.reset();
+        process.steady_time = i * blockSize;
+        clock.song_pos_beats = static_cast<clap_beattime>(i * blockSize * bpm / (60.0 * sampleRate) * CLAP_BEATTIME_FACTOR);
+        require(plugin->process(plugin, &process) != CLAP_PROCESS_ERROR, "CLAP processing");
+        checkGate(audio, i);
+    }
+    plugin->stop_processing(plugin);
+    plugin->deactivate(plugin);
+    plugin->destroy(plugin);
+    entry->deinit();
+    if (display) XCloseDisplay(display);
+}
+
+void vstTest(const char* path, bool mono)
+{
+    using namespace Steinberg;
+    using namespace Steinberg::Vst;
+    Library library(path);
+    require(library.get<bool (*)(void*)>("ModuleEntry")(library.handle), "VST3 ModuleEntry");
+    auto* factory = library.get<IPluginFactory* (*)()>("GetPluginFactory")();
+    require(factory != nullptr, "VST3 factory");
+
+    IComponent* component = nullptr;
+    for (int32 index = 0; index < factory->countClasses(); ++index)
+    {
+        PClassInfo info {};
+        if (factory->getClassInfo(index, &info) == kResultOk && std::strcmp(info.category, kVstAudioEffectClass) == 0)
+            factory->createInstance(info.cid, INLINE_UID_OF(IComponent), reinterpret_cast<void**>(&component));
+    }
+    require(component && component->initialize(nullptr) == kResultOk, "VST3 audio component");
+    IAudioProcessor* processor = nullptr;
+    require(component->queryInterface(INLINE_UID_OF(IAudioProcessor), reinterpret_cast<void**>(&processor)) == kResultOk,
+            "VST3 audio processor interface");
+    SpeakerArrangement arrangement = mono ? SpeakerArr::kMono : SpeakerArr::kStereo;
+    require(processor->setBusArrangements(&arrangement, 1, &arrangement, 1) == kResultOk, "VST3 bus arrangement");
+    require(component->activateBus(kAudio, kInput, 0, true) == kResultOk
+            && component->activateBus(kAudio, kOutput, 0, true) == kResultOk, "Activate VST3 audio buses");
+    ProcessSetup setup {kRealtime, kSample32, blockSize, sampleRate};
+    require(processor->setupProcessing(setup) == kResultOk && component->setActive(true) == kResultOk
+            && processor->setProcessing(true) == kResultOk, "Start VST3 processing");
+
+    Audio audio;
+    AudioBusBuffers bus;
+    bus.numChannels = mono ? 1 : 2;
+    bus.channelBuffers32 = audio.channels.data();
+    ProcessContext clock {};
+    clock.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid
+                  | ProcessContext::kTimeSigValid | ProcessContext::kPlaying;
+    clock.sampleRate = sampleRate;
+    clock.tempo = bpm;
+    clock.timeSigNumerator = clock.timeSigDenominator = 4;
+    ProcessData process;
+    process.numSamples = blockSize;
+    process.numInputs = process.numOutputs = 1;
+    process.inputs = process.outputs = &bus;
+    process.processContext = &clock;
+    for (int i = 0; i < blocks; ++i)
+    {
+        audio.reset();
+        bus.silenceFlags = 0;
+        clock.projectTimeSamples = i * blockSize;
+        clock.projectTimeMusic = i * blockSize * bpm / (60.0 * sampleRate);
+        require(processor->process(process) == kResultOk, "VST3 processing");
+        if (!mono)
+            checkGate(audio, i);
+        else
+        {
+            require(std::isfinite(audio.l.back()), "Non-finite VST3 mono output");
+            if (i == 7) require(audio.l.back() > .38f, "Expected an open mono gate");
+            if (i == 39) require(std::abs(audio.l.back()) < .001f, "Expected a closed mono gate");
+        }
+    }
+
+    processor->setProcessing(false);
+    component->setActive(false);
+    processor->release();
+    component->terminate();
+    component->release();
+    factory->release();
+    require(library.get<bool (*)()>("ModuleExit")(), "VST3 ModuleExit");
+}
+}
+
+int main(int argc, char** argv)
+{
+    require(argc >= 3, "Usage: apflex_format_test CLAP_FILE VST3_SO [--gui [hold_seconds]]");
+    clapTest(argv[1], argc > 3, argc > 4 ? std::stoi(argv[4]) : 0);
+    vstTest(argv[2], false);
+    vstTest(argv[2], true);
+    std::cout << "CLAP state, automation and stereo signal plus VST3 mono and stereo signal passed.\n";
+}

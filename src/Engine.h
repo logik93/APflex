@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+
+#include "Parameters.h"
+#include "vendor/LogisthReverb.h"
+#include <vector>
+
+namespace apflex
+{
+struct Transport
+{
+    double bpm = 120.0;
+    double beatsPerBar = 4.0;
+    double beat = 0.0;
+    bool hasPosition = false;
+    bool playing = false;
+};
+
+struct Playheads
+{
+    std::array<int, destinationCount> patterns {};
+    std::array<int, destinationCount> steps {};
+};
+
+class Engine
+{
+public:
+    void prepare(double sampleRate);
+    void reset();
+    void beginBlock(const Settings&, Transport);
+    void trigger(int midiNote);
+    void process(float& left, float& right);
+    Playheads getPlayheads() const { return playheads; }
+
+private:
+    struct DelayLine
+    {
+        void prepare(std::size_t size);
+        void clear();
+        float read(float offset) const;
+        void push(float value);
+        std::vector<float> data;
+        std::size_t head = 0, written = 0;
+    };
+
+    struct Filter
+    {
+        float s1 = 0, s2 = 0;
+        float process(float input, float coefficient, float damping, int type);
+    };
+
+    struct Route
+    {
+        std::array<int, patternCount> patterns {};
+        int count = 0;
+        int triggered = -1;
+        double origin = 0.0;
+    };
+
+    float sequence(Destination, double position);
+    double lfoPhase(double& freePhase, Param sync, Param division, Param feel, Param rate);
+    void updateControl();
+    void processReverb(float& left, float& right);
+
+    double rate = 48000.0, beat = 0.0, beatIncrement = 0.0;
+    double beatsPerPattern = 4.0, bpm = 120.0;
+    double panPhase = 0.0, modPhase = 0.0, flangePhase = 0.0, ringPhase = 0.0;
+    bool wasPositioned = false;
+    Settings settings = defaults();
+    Playheads playheads;
+    std::array<Route, destinationCount> routes;
+    std::array<DelayLine, 2> flange, delay, comb;
+    logisth::CharacterReverb room;
+    float configuredRoomSize = -1.f;
+    std::array<Filter, 2> filters;
+    std::array<float, 2> exciterLow {}, echoLow {}, echoOffset {};
+    float gateGain = 1, panPosition = 0, modValue = 0, active = 1;
+    float mix = 1, gain = 1, targetGain = 1;
+    float filterCoefficient = 0, damping = 1, highPassCoefficient = 0, echoCoefficient = 0;
+    float targetEcho[2] {};
+    float coefficient = 0, gateCoefficient = 0;
+    int controlCountdown = 0;
+};
+}
