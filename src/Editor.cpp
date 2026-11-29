@@ -290,26 +290,7 @@ public:
             dialAttachment->sendInitialUpdate();
             bind(slider, menu);
             slider.setTooltip("Click to enter a value. Drag to adjust. Right-click for MIDI.");
-            slider.edit = [this, &p]
-            {
-                const String unit(specs[controlId].units);
-                openPanel(slider, std::make_unique<ValueEntry>(getName(), String(p.get(controlId), 2) + " " + unit,
-                    [safe = Component::SafePointer<ControlView>(this), &p, unit](String input)
-                    {
-                        if (!safe) return false;
-                        if (unit.isNotEmpty() && input.endsWithIgnoreCase(unit))
-                            input = input.dropLastCharacters(unit.length()).trim();
-                        if (input == "-inf" && safe->controlId == output) { p.set(output,-220.f); return true; }
-                        const auto utf = input.toStdString();
-                        char* end = nullptr;
-                        const auto value = std::strtof(utf.c_str(), &end);
-                        if (end == utf.c_str() || *end != 0 || !std::isfinite(value)) return false;
-                        const auto& spec = specs[safe->controlId];
-                        if (value < spec.minimum || value > spec.maximum) return false;
-                        p.set(safe->controlId, value);
-                        return true;
-                    }));
-            };
+            slider.edit = [this, &p] { editValue(p); };
         }
         setName(spec.name);
     }
@@ -361,6 +342,27 @@ public:
     ContextWidget<TextButton> button;
 
 private:
+    void editValue(Processor& p)
+    {
+        const String unit(specs[controlId].units);
+        openPanel(slider, std::make_unique<ValueEntry>(getName(), String(p.get(controlId), 2) + " " + unit,
+            [safe = Component::SafePointer<ControlView>(this), &p, unit](String input)
+            {
+                if (!safe) return false;
+                if (unit.isNotEmpty() && input.endsWithIgnoreCase(unit))
+                    input = input.dropLastCharacters(unit.length()).trim();
+                if (input == "-inf" && safe->controlId == output) { p.set(output,-220.f); return true; }
+                const auto utf = input.toStdString();
+                char* end = nullptr;
+                const auto value = std::strtof(utf.c_str(), &end);
+                if (end == utf.c_str() || *end != 0 || !std::isfinite(value)) return false;
+                const auto& spec = specs[safe->controlId];
+                if (value < spec.minimum || value > spec.maximum) return false;
+                p.set(safe->controlId, value);
+                return true;
+            }));
+    }
+
     template <typename Widget>
     void bind(ContextWidget<Widget>& item, const MenuCallback& menu)
     {
@@ -409,22 +411,7 @@ public:
             processor.set(divisionParameter, specs[divisionParameter].maximum - static_cast<float>(index / 3));
             processor.set(feelParameter, feels[index % 3] + (feelParameter == delayRightFeel ? 1.f : 0.f));
         };
-        dial.edit = [this]
-        {
-            openPanel(dial, std::make_unique<ValueEntry>(title, dial.getTextFromValue(dial.getValue()),
-                [safe = Component::SafePointer<RhythmDial>(this)](String input)
-                {
-                    if (!safe) return false;
-                    auto& knob = safe->dial;
-                    for (int i = 0; i <= static_cast<int>(knob.getMaximum()); ++i)
-                        if (knob.getTextFromValue(i).equalsIgnoreCase(input))
-                        {
-                            knob.setValue(i, sendNotificationSync);
-                            return true;
-                        }
-                    return false;
-                }));
-        };
+        dial.edit = [this] { editTiming(); };
         dial.setTooltip("Dotted (*), straight, and triplet (T) timing");
         addAndMakeVisible(dial);
         refresh();
@@ -455,6 +442,23 @@ public:
     void resized() override { dial.setBounds(getLocalBounds().withTrimmedBottom(15)); }
 
 private:
+    void editTiming()
+    {
+        openPanel(dial, std::make_unique<ValueEntry>(title, dial.getTextFromValue(dial.getValue()),
+            [safe = Component::SafePointer<RhythmDial>(this)](String input)
+            {
+                if (!safe) return false;
+                auto& knob = safe->dial;
+                for (int i = 0; i <= static_cast<int>(knob.getMaximum()); ++i)
+                    if (knob.getTextFromValue(i).equalsIgnoreCase(input))
+                    {
+                        knob.setValue(i, sendNotificationSync);
+                        return true;
+                    }
+                return false;
+            }));
+    }
+
     Processor& processor;
     Param divisionParameter, feelParameter;
     String title;
@@ -1288,6 +1292,15 @@ private:
         repaint();
     }
 
+    void editTheme()
+    {
+        const juce::Component::SafePointer<Surface> safe(this);
+        openPanel(settings, std::make_unique<ThemeEditor>(theme, [safe](const Palette& nextTheme)
+        {
+            if (safe) safe->applyTheme(nextTheme);
+        }));
+    }
+
     void settingsMenu()
     {
         juce::PopupMenu menu, sizes;
@@ -1312,8 +1325,7 @@ private:
             if (result == 1 || result == 2) processor.setCircularKnobs(result == 2);
             else if (result >= 10 && result <= 12) applyTheme(Palette::factory(result - 10));
             else if (result == 13)
-                openPanel(settings, std::make_unique<ThemeEditor>(theme, [safe = juce::Component::SafePointer<Surface>(this)](const Palette& nextTheme)
-                { if (safe) safe->applyTheme(nextTheme); }));
+                editTheme();
             else if (result == 14 || result == 15)
                 chooseFile(result == 15, result == 15 ? "Save APflex theme" : "Load APflex theme", ".apflextheme",
                     [this, result](const juce::File& file)

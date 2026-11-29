@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.14
+
+- Fix the Windows editor build for typed knob values and use conforming C++17 lambda handling on MSVC. This release includes the long reverb, XY import and interface updates from v0.1.13.
+
 ## v0.1.13
 
 - Extend isolated and sustained reverb tails using longer stereo measurements at the 24 calibrated room sizes. Report the extended decay to the host.

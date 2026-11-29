@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(APflex VERSION 0.1.13 LANGUAGES C CXX)
+project(APflex VERSION 0.1.14 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,6 +37,10 @@ juce_add_plugin(APflex
 clap_juce_extensions_plugin(TARGET APflex
     CLAP_ID org.apflex.apflex
     CLAP_FEATURES audio-effect multi-effects trance-gate stereo)
+
+if(MSVC)
+    target_compile_options(APflex PRIVATE /Zc:lambda)
+endif()
 
 target_sources(APflex PRIVATE src/Engine.cpp src/Processor.cpp src/Editor.cpp src/LegacyPreset.cpp src/MeasuredReverb.cpp)
 set(APFLEX_RELEASE_VERSION "${PROJECT_VERSION}")
