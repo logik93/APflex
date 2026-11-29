@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(APflex VERSION 0.1.12 LANGUAGES C CXX)
+project(APflex VERSION 0.1.13 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,7 +17,11 @@ FetchContent_MakeAvailable(JUCE clap_juce)
 juce_add_binary_data(APflexResponses
     HEADER_NAME APflexResponses.h
     NAMESPACE APflexResponses
-    SOURCES resources/RoomResponses.bin resources/DrivenRooms.bin)
+    SOURCES resources/RoomResponses.bin resources/DrivenRooms.bin
+            resources/ImpulseTails.bin resources/DrivenTails.bin)
+# Each generated initializer can require several GB of compiler memory.
+set_property(GLOBAL APPEND PROPERTY JOB_POOLS apflex_response_compile=1)
+set_property(TARGET APflexResponses PROPERTY JOB_POOL_COMPILE apflex_response_compile)
 
 juce_add_plugin(APflex
     COMPANY_NAME wavelogik
@@ -27,6 +31,7 @@ juce_add_plugin(APflex
     PRODUCT_NAME APflex
     FORMATS VST3
     VST3_CATEGORIES Fx Modulation
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     NEEDS_MIDI_INPUT TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE)
 clap_juce_extensions_plugin(TARGET APflex

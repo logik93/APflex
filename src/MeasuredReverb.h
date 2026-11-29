@@ -12,6 +12,7 @@ namespace apflex
 class MeasuredReverb
 {
 public:
+    static double maximumTailSeconds();
     void prepare(double sampleRate);
     void reset();
     void configure(float size);

@@ -40,6 +40,8 @@ void writeProgram(juce::MemoryOutputStream& out)
     values[30] = .525f;
     values[31] = .55f;
     values[39] = .50385f;
+    values[40] = .01f;
+    values[41] = 0.f;
     values[46] = .615f;
     values[52] = .25f;
     values[68] = values[315] = values[326] = 1;
@@ -74,6 +76,7 @@ int main()
     writeFile(fxp.getFile(), false);
     const auto preset = legacy::readPreset(fxp.getFile());
     require(preset.has_value(), "Import an FXP with an omitted payload length");
+    require(preset->axes[0] == cutoff && preset->axes[1] == filterMix, "Restore the cutoff and filter mix XY assignments");
     const auto& s = preset->settings;
     require(preset->name == "Triplet" && s[filterType] == 8 && std::abs(s[output] + 10.06f) < .02f,
             "Convert the legacy filter, preset name and gain");

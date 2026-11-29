@@ -51,7 +51,7 @@ The XY pad and output meter are above the sequencer. Auto Pan, Multimode Filter,
 | Reverb | Size changes the dimensions and decay of the room. Mix sets how much reverb you hear. With Mix at 100%, half of the original signal remains. |
 | Master | Global Mix blends the input and processed signal. Output changes their combined level. Bypass crossfades to the original input. The two meters next to XY show output peaks. |
 
-For Auto Pan, Filter Mod, and Stereo Delay, enable **Sync** for note divisions with straight, triplet, or dotted timing. **Free** uses Hz for LFO rates and milliseconds for delay times. Double-click a knob to restore its default. Use the knob's context menu to switch between linear and circular dragging.
+For Auto Pan, Filter Mod, and Stereo Delay, enable **Sync** for note divisions with straight, triplet, or dotted timing. **Free** uses Hz for LFO rates and milliseconds for delay times. Click a knob, type its value in the displayed unit, and press Enter. Escape cancels. A synced timing dial accepts its note label, including T for triplets or * for dotted notes. Drag to adjust continuously. Double-click a continuous knob to restore its default. Use the knob's context menu to switch between linear and circular dragging.
 
 ## XY pad and MIDI
 
@@ -93,13 +93,13 @@ The editor uses an original dark, cyan, and violet design. The panner and filter
 
 The header uses the supplied wavelogik AP mark with a flex wordmark on a transparent background. The editor follows the reference control positions and proportions in a 1140 × 1000 layout. On and Sync are buttons. LFO and SEQ are separate source buttons. Rate and Length remain rotary controls when synchronized, with triplet and dotted divisions included in their travel. Parameter values appear in the shared readout when a control is under the pointer. Open the readout menu for presets and file operations. The Filter Mod On button retains the selected source while the module is off.
 
-The reverb uses 24 measured room sizes. Sustained instruments use responses measured with continuous audio, while isolated single-sample impulses retain their original calibration. The room holds the sustained response through the decay. The reference also changes its response with input level; that behavior is not fully reproduced by the current convolution model. Size blends between the captured settings, and Mix retains half of the dry signal at its maximum. The final 50 ms of a response is faded when it reaches the capture limit of about 3.16 seconds. Changing sample rate resamples the captured response. Imported settings retain their physical cutoff frequency, including the precision hidden by the original integer display.
+The reverb uses 24 measured room sizes. Sustained instruments use responses measured with continuous audio, while isolated single-sample impulses retain their original calibration. The room holds the sustained response through the decay. The reference also changes its response with input level; that behavior is not fully reproduced by the current convolution model. Size blends between the captured settings, and Mix retains half of the dry signal at its maximum. Large rooms use extended stereo measurements past 3.16 seconds. Tail duration depends on Size and on whether the input is an isolated impulse or a sustained sound. Changing sample rate resamples the captured response. Imported settings retain their physical cutoff frequency, including the precision hidden by the original integer display.
 
 ## Settings, About, and window size
 
 Drag the lower-right corner to resize the complete interface. APflex remembers the size when the editor is closed and reopened. Save the DAW project to retain that size after reloading the project. Each instance remembers its own size. Loading a sound preset does not replace the window size.
 
-**Settings** offers interface sizes from 70% to 150% and linear or circular knob dragging. **About** shows the version, author wavelogik, feature description, supported platforms, project address, and open-source license.
+**Settings** offers interface sizes from 50% to 150%, with new instances opening at 60% (684 × 600 pixels), and linear or circular knob dragging. **About** shows the version, author wavelogik, feature description, supported platforms, project address, and open-source license.
 
 ## Reference control ranges
 
@@ -142,3 +142,13 @@ Click the preset readout and open **Library**. Choose a bank and program, or cho
 The library comes as a separate personal download. The public plug-in packages contain the APflex factory sounds. You can add your own native presets under `Documents/APflex/Library/Presets/<bank name>/`.
 
 Presets that store legacy filter value 33 use a narrow band-pass centered on Cutoff. Resonance increases both its bandwidth and output level. At zero Resonance the fully wet signal is silent. Existing converted programs, including **Formant Chops** and **Scribble**, use this response when opened.
+
+## Finding banks, library presets and themes
+
+Click **Banks** on the top row. **Bank A** and **Bank B** each show 64 numbered slots. Click a slot to hear it. Choose **Banks → Import CamelSpace bank into A...** or **B...** and select an FXB to populate those slots. Importing replaces that bank in this instance. Export custom banks from the same menu before replacing them.
+
+Click **Search** and type any part of a preset or bank name, such as `Bank B` or `1234`. The list includes both work banks and native presets installed under **Documents/APflex/Library/Presets**. Click a match, or use the arrow keys and Enter. Escape dismisses the search. To use the supplied personal collection, extract the updated library ZIP into Documents. Reload the preset after replacing an older conversion to pick up its original XY destinations.
+
+The XY labels follow the CamelSpace selector names. For example, the original `1234.fxp` opens with **MmFilterCutoff** on X and **MmFilterMix** on Y. The dot follows the dial positions, so 623 Hz lies about 27% across this pad and 74% filter mix lies about three quarters of the way up. In this preset the original Reverb switch is off.
+
+Under **Settings → Appearance**, choose **AP Midnight**, **Studio Amber** or **Glacier**. **Edit colours and typeface...** accepts six-digit RGB colours and installed typefaces. Click **Apply theme** to use the design and remember it for future editors. **Save custom theme...** exports a portable `.apflextheme` file. **Load custom theme...** opens it on another installation. Install the same typeface on both systems to match lettering. Both output meter channels use the same accent and overload colour.

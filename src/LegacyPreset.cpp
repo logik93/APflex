@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "LegacyPreset.h"
 #include "ReferenceControls.h"
+#include "XYTargets.h"
 
 #include <algorithm>
 #include <cmath>
@@ -186,7 +187,12 @@ std::optional<Program> readProgram(Reader& reader)
     Values values;
     if (!name || reader.number() != valueCount || !reader.floatValues(values.data(), values.size()))
         return {};
-    return Program {convert(values), std::move(*name)};
+    const auto target = [&values](int index)
+    {
+        const auto selector = choice(values[index]);
+        return legacyXYTargets[std::min(selector, static_cast<int>(legacyXYTargets.size()) - 1)].parameter;
+    };
+    return Program {convert(values), std::move(*name), {target(40), target(41)}};
 }
 }
 

@@ -11,3 +11,9 @@ The driven calibration uses the final cycle of three repetitions of a flat-magni
 These kernels reproduce different measured excitation conditions. The reference exhibits level-dependent differences that a fixed convolution response cannot reproduce. See docs/TECHNICAL.md for the measured limitations.
 
 The source DLL, preset banks, and skin artwork are external inputs.
+
+## Late response extensions
+
+ImpulseTails.bin and DrivenTails.bin use the little-endian APT1 format. The header stores a 32-bit sample rate, a 32-bit count and one pair of 32-bit start and length fields per room. Positions match the original 24 Size settings. Arrays follow in row order. Each block of up to 256 stereo frames has one float scale and interleaved signed 16-bit coefficients. A zero length keeps the entire earlier calibration. Non-empty extensions start before the old fade. Their first samples already contain the crossfade to the new measurement.
+
+The isolated measurements used a left-channel impulse at amplitude 0.1. The reference processed over 13 seconds per setting. The driven measurements used a repeated flat-spectrum, random-phase signal at 48 kHz. Its period was 524288 samples (10.92 s), extended to 1048576 samples (21.85 s) for the six largest settings. The late impulse response is the inverse transform of the stereo wet spectrum divided by the known input spectrum. The stored length follows the measured decay above the inverse's noise floor. An independent burst followed by silence tested the release envelope without periodic excitation.

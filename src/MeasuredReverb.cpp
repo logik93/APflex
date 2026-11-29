@@ -12,6 +12,7 @@ namespace apflex
 {
 namespace
 {
+constexpr int lastPartition = 8192;
 constexpr double tau = 6.283185307179586;
 
 float readFloat(const char* bytes)
@@ -23,6 +24,12 @@ float readFloat(const char* bytes)
     float result;
     std::memcpy(&result, &bits, sizeof(result));
     return result;
+}
+
+float readSample(const char* data, float scale)
+{
+    const int bits = static_cast<unsigned char>(data[0]) | (static_cast<int>(static_cast<unsigned char>(data[1])) << 8);
+    return static_cast<float>(bits >= 32768 ? bits - 65536 : bits) * scale;
 }
 
 std::uint32_t readInt(const char* bytes)
@@ -64,7 +71,7 @@ void MeasuredReverb::Partition::prepare(int blockSize, const std::array<std::vec
     std::size_t longest = 0;
     for (const auto& response : responses)
         longest = std::max(longest, response.size());
-    const auto end = block < 2048 ? std::min(longest, static_cast<std::size_t>(block * 2)) : longest;
+    const auto end = block < lastPartition ? std::min(longest, static_cast<std::size_t>(block * 2)) : longest;
     parts = static_cast<int>((end - static_cast<std::size_t>(block) + block - 1) / block);
     const int count = block * 2;
     roots.resize(block);
@@ -201,12 +208,31 @@ MeasuredReverb::Stereo MeasuredReverb::Partition::tick(float value, int response
     return result;
 }
 
+double MeasuredReverb::maximumTailSeconds()
+{
+    static const double seconds = []
+    {
+        std::uint32_t longest = 0;
+        for (const auto* data : {APflexResponses::ImpulseTails_bin, APflexResponses::DrivenTails_bin})
+            for (int i = 0; i < sizeCount; ++i)
+            {
+                const auto start = readInt(data + 12 + i * 8);
+                const auto frames = readInt(data + 16 + i * 8);
+                longest = std::max(longest, start + frames);
+            }
+        return std::max(3.2, longest / 48000.);
+    }();
+    return seconds;
+}
+
 void MeasuredReverb::prepare(double sampleRate)
 {
     std::array<std::vector<Stereo>, responseCount> responses;
     for (int bank = 0; bank < 2; ++bank)
     {
         const char* data = bank == 0 ? APflexResponses::RoomResponses_bin : APflexResponses::DrivenRooms_bin;
+        const char* tails = bank == 0 ? APflexResponses::ImpulseTails_bin : APflexResponses::DrivenTails_bin;
+        const char* tailValues = tails + 12 + sizeCount * 8;
         const auto increment = static_cast<double>(readInt(data + 4)) / sampleRate;
         const char* values = data + 12 + sizeCount * 8;
         for (int r = 0; r < sizeCount; ++r)
@@ -231,10 +257,27 @@ void MeasuredReverb::prepare(double sampleRate)
                     }
                     else
                     {
-                        const auto bits = static_cast<unsigned char>(values[0])
-                            | (static_cast<int>(static_cast<unsigned char>(values[1])) << 8);
-                        coefficient = static_cast<float>(bits >= 32768 ? bits - 65536 : bits) * scale;
+                        coefficient = readSample(values, scale);
                         values += 2;
+                    }
+                }
+            }
+            const auto start = readInt(tails + 12 + r * 8);
+            const auto frames = readInt(tails + 16 + r * 8);
+            if (frames > 0)
+            {
+                source.resize(start + frames);
+                for (std::uint32_t i = 0; i < frames; ++i)
+                {
+                    if (i % 256 == 0)
+                    {
+                        scale = readFloat(tailValues);
+                        tailValues += 4;
+                    }
+                    for (auto& coefficient : source[start + i])
+                    {
+                        coefficient = readSample(tailValues, scale);
+                        tailValues += 2;
                     }
                 }
             }
@@ -243,12 +286,12 @@ void MeasuredReverb::prepare(double sampleRate)
                 response = std::move(source);
             else
             {
-                response.resize(static_cast<std::size_t>(std::ceil(length / increment)));
+                response.resize(static_cast<std::size_t>(std::ceil(source.size() / increment)));
                 for (std::size_t i = 0; i < response.size(); ++i)
                 {
-                    const auto at = std::min(static_cast<double>(length - 1), i * increment);
+                    const auto at = std::min(static_cast<double>(source.size() - 1), i * increment);
                     const auto first = static_cast<std::uint32_t>(at);
-                    const auto second = std::min(first + 1, length - 1);
+                    const auto second = std::min(first + 1, static_cast<std::uint32_t>(source.size() - 1));
                     const auto blend = static_cast<float>(at - first);
                     for (int c = 0; c < 2; ++c)
                         response[i][c] = static_cast<float>(increment) * (source[first][c]
@@ -257,7 +300,7 @@ void MeasuredReverb::prepare(double sampleRate)
             }
         }
     }
-    tailSamples = static_cast<int>(std::ceil(sampleRate * 3.2));
+    tailSamples = static_cast<int>(std::ceil(sampleRate * maximumTailSeconds()));
     activeHead = false;
     head = {};
     for (int r = 0; r < responseCount; ++r)
@@ -267,13 +310,13 @@ void MeasuredReverb::prepare(double sampleRate)
             activeHead = activeHead || head[r][i][0] != 0.f || head[r][i][1] != 0.f;
         }
     partitions.clear();
-    partitions.reserve(4);
-    for (int size : {256, 512, 1024, 2048})
+    partitions.reserve(6);
+    for (int size : {256, 512, 1024, 2048, 4096, lastPartition})
     {
         bool nonzero = false;
         for (const auto& response : responses)
         {
-            const auto end = size < 2048 ? std::min(response.size(), static_cast<std::size_t>(size * 2)) : response.size();
+            const auto end = size < lastPartition ? std::min(response.size(), static_cast<std::size_t>(size * 2)) : response.size();
             for (std::size_t i = size; i < end; ++i)
                 nonzero = nonzero || response[i][0] != 0.f || response[i][1] != 0.f;
         }

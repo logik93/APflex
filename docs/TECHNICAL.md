@@ -121,7 +121,7 @@ The room response Size positions are 0, 0.125, 0.235, 0.25, 0.34, 0.375, 0.5, 0.
 
 ## Editor state
 
-The processor stores a bounded editor width of 798–1710 pixels. Height follows the fixed 1140:1000 aspect ratio. Host state includes the `editorWidth` property with a default of 1140 for older states. Sound presets and bank snapshots omit this property. The editor reads its remembered size on creation and observes state restores while open. Size changes notify the host that non-parameter state changed. Settings size presets use the same editor resizing path as the host. GUI format tests save a resized instance, replace its size, reload state, and reopen the editor twice to verify persistence.
+The processor stores a bounded editor width of 570–1710 pixels. Height follows the fixed 1140:1000 aspect ratio. Host state includes the `editorWidth` property with a default of 684 when the field is absent. Sound presets and bank snapshots omit this property. The editor reads its remembered size on creation and observes state restores while open. Size changes notify the host that non-parameter state changed. Settings size presets use the same editor resizing path as the host. GUI format tests save a resized instance, replace its size, reload state, and reopen the editor twice to verify persistence.
 
 ### Reverb level comparison
 
@@ -153,7 +153,7 @@ At Size 50%, isolated impulse probes with Mix at 0%, 25%, 50%, 75%, and 100% gav
 
 At each of the 24 Size positions, a fresh reference instance received three periods of a 262144-sample pseudo-random waveform at 48 kHz and RMS 0.04. The transfer estimate uses the final steady period with the master gain divided out and the half-dry component removed. The response is limited to 151552 samples. Inverse-transform noise beyond the decay is trimmed using windowed energy. The APD1 block scales preserve quiet late reflections.
 
-The audio thread uses the existing mono history and one stereo FFT convolution. Eight active input samples with no gap of two silent samples select the driven response. Silence here means a summed input magnitude at or below 1e-8. The driven selection stays latched through 3.2 seconds of silence, long enough for all stored responses to finish. Reset clears the latch. Each partition holds its selection for one FFT frame, with overlap-add at the boundaries. Adjacent kernels have sufficient zero padding for Size interpolation. Tail products only visit partitions covered by the selected pair.
+The audio thread uses the existing mono history and one stereo FFT convolution. Eight active input samples with no gap of two silent samples select the driven response. Silence here means a summed input magnitude at or below 1e-8. The driven selection stays latched through the duration of the longest stored response. Reset clears the latch. Each partition holds its selection for one FFT frame, with overlap-add at the boundaries. Adjacent kernels have sufficient zero padding for Size interpolation. Tail products only visit partitions covered by the selected pair.
 
 The v0.1.11 comparison identified silent output on Formant Chops and Scribble. Both use legacy selector 33 at full filter mix. In v0.1.12 this selector uses a second-order band-pass. For center frequency f in Hz and normalized resonance r, its octave bandwidth is 200r/f and its center gain is 2r. The existing bilinear bandwidth correction applies before the state-variable stage. At r=0 the wet output and resonator state are cleared. The reference reports the selector as 33. Native program IDs and the visible reference menu are preserved.
 
@@ -171,3 +171,19 @@ The test uses 48 kHz, 120 BPM, stereo input and 256-frame blocks. The additional
 ## Selector 33 validation in v0.1.12
 
 A public-interface probe at 48 kHz used a left-only impulse, a right-only impulse and independent broadband signals in both channels. Cutoff dial positions were 0%, 25%, 50%, 75%, and 100%. At zero Resonance both fully wet outputs were exactly silent. At 50% and 100% Resonance the worst aligned stereo waveform residual was −79.28 dB relative to the reference over the complete fixture. These isolated measurements use static cutoff. The full programs also include modulation, including random waveforms in Formant Chops and Scribble.
+
+## XY, preset browsing and appearance
+
+CamelSpace stores MorphXParam and MorphYParam at indices 40 and 41 of each 344-value program. The converter resolves their selector indices through the 23-entry destination table and saves the corresponding APflex IDs in axisX and axisY. FXB import uses the same conversion for each slot. APflex project and native preset states with explicit assignments keep them. Older converted files without these source fields require a fresh import or the updated personal library.
+
+The XY pad uses the reference dial taper in both directions, including Cutoff, output gain and free delay. Pattern length and synced LFO rates use the same combined note and feel selectors as legacy import. Pad gestures notify the host once per participating parameter. No released automation parameter was renumbered.
+
+The search indexes the current 128 slot names and installed APflex presets when opened. Results retain their slot or file identity, including duplicate names in different banks. Appearance files store eight RGB roles and a typeface in an APflexTheme XML element. Each editor owns its palette and loads the last applied appearance from the user's application data when created. Appearance preferences are independent of audio presets.
+
+## Late reverb measurements
+
+At preparation time the decoder joins each measured tail onto the corresponding stereo response, then resamples the complete kernel to the host rate. The longest captured response determines the host tail estimate and the sustained-input latch timeout. FFT partitions of 256, 512, 1024, 2048, 4096 and 8192 frames cover successive offsets. The final stage spans the rest of the impulse response. Kernel decoding and sample-rate conversion take place outside the audio callback. The measured early responses and released Size/Mix parameter IDs are retained.
+
+The independent reference test used a 48 kHz left-channel impulse and a half-second tone/noise burst, each followed by over 20 seconds of digital silence. Each test started with a fresh instance and an isolated, fully wet Large Cavern reverb. The comparison reports the final 256-frame stereo RMS window exceeding a specified level relative to the peak after release.
+
+For the held-out burst, time above −60 dB relative to the release peak at Size 92.5%, 97% and 100% measured 5.552, 7.835 and 11.243 seconds in the reference. APflex v0.1.13 measured 5.552, 7.835 and 11.285 seconds. The previous build measured 3.125, 3.141 and 3.141 seconds. The 0.6-amplitude single impulse at Size 100% measured 4.165 seconds in the reference and 4.069 seconds in APflex. Excitation dependence and interpolation between calibrated Size settings remain sources of error.

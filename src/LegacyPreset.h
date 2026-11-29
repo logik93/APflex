@@ -12,6 +12,7 @@ struct Program
 {
     Settings settings;
     juce::String name;
+    std::array<Param, 2> axes;
 };
 
 std::optional<Program> readPreset(const juce::File&);

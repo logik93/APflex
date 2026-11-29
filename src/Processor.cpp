@@ -60,6 +60,8 @@ juce::ValueTree importedState(const legacy::Program& program, int slot)
     tree.setProperty(stateVersion, schemaVersion, nullptr);
     tree.setProperty("slot", slot, nullptr);
     tree.setProperty("name", program.name, nullptr);
+    for (int i = 0; i < 2; ++i)
+        tree.setProperty(axisID(i), static_cast<int>(program.axes[i]), nullptr);
     const auto add = [&tree](const juce::String& id, float value)
     {
         juce::ValueTree child("PARAM");
@@ -297,9 +299,9 @@ double Processor::getTailLengthSeconds() const
         const auto feedback = get(delayFeedback) * .008;
         const auto repeats = feedback > 0.0 ? std::ceil(std::log(.001) / std::log(feedback)) : 1.0;
         const auto delaySeconds = get(delaySync) ? 36.0 : .001 * std::max(get(delayLeft), get(delayRight));
-        return delaySeconds * repeats + (get(reverbOn) != 0.f ? 3.2 : 0.0);
+        return delaySeconds * repeats + (get(reverbOn) != 0.f ? MeasuredReverb::maximumTailSeconds() : 0.0);
     }
-    return get(reverbOn) != 0.f ? 3.2 : (get(flangeOn) != 0.f || get(filterOn) != 0.f ? 1.0 : 0.0);
+    return get(reverbOn) != 0.f ? MeasuredReverb::maximumTailSeconds() : (get(flangeOn) != 0.f || get(filterOn) != 0.f ? 1.0 : 0.0);
 }
 
 juce::AudioProcessorParameter* Processor::getBypassParameter() const { return parameters[bypass].control; }
@@ -584,7 +586,7 @@ bool Processor::restore(const juce::ValueTree& tree)
 
 void Processor::setEditorWidth(int width)
 {
-    width = juce::jlimit(798, 1710, width);
+    width = juce::jlimit(570, 1710, width);
     if (savedEditorWidth.exchange(width) != width)
         updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
 }
@@ -605,7 +607,7 @@ void Processor::setStateInformation(const void* data, int size)
     {
         const auto tree = juce::ValueTree::fromXml(*xml);
         if (restore(tree))
-            savedEditorWidth.store(boundedInt(tree.getProperty("editorWidth", 1140), 798, 1710));
+            savedEditorWidth.store(boundedInt(tree.getProperty("editorWidth", 684), 570, 1710));
     }
 }
 

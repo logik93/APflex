@@ -1,143 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "Editor.h"
+#include "Appearance.h"
 #include "ReferenceControls.h"
+#include "XYTargets.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <optional>
+#include <vector>
 
 namespace apflex
 {
 namespace
 {
 using namespace juce;
+using namespace ui;
 constexpr int width = 1140, height = 1000;
-const Colour background(0xff090a14), panel(0xff111224), field(0xff1d2038);
-const Colour line(0xff2c2e4c), text(0xffe6e7f5), muted(0xff9ca3c4);
-const Colour cyan(0xff22ddfa), violet(0xff9a78ff);
-const std::array<Colour, destinationCount> routeColors {cyan, Colour(0xffed82db), violet};
-
-Font font(float size, bool bold = false)
-{
-    return Font(FontOptions(size, bold ? Font::bold : Font::plain));
-}
-
-void caption(Graphics& g, const String& label, Rectangle<int> bounds, float size = 11,
-             Colour colour = muted, Justification align = Justification::centredLeft, bool bold = false)
-{
-    g.setColour(colour);
-    g.setFont(font(size, bold));
-    g.drawFittedText(label, bounds, align, 1);
-}
-
-void box(Graphics& g, Rectangle<int> bounds, Colour fill = panel, float rounding = 9.f)
-{
-    auto rect = bounds.toFloat().reduced(.5f);
-    g.setColour(fill);
-    g.fillRoundedRectangle(rect, rounding);
-    g.setColour(line);
-    g.drawRoundedRectangle(rect, rounding, 1.f);
-}
-
-class Theme final : public LookAndFeel_V4
-{
-public:
-    Theme()
-    {
-        setColour(ComboBox::backgroundColourId, field);
-        setColour(ComboBox::textColourId, text);
-        setColour(ComboBox::outlineColourId, line);
-        setColour(ComboBox::arrowColourId, cyan);
-        setColour(PopupMenu::backgroundColourId, panel);
-        setColour(PopupMenu::textColourId, text);
-        setColour(PopupMenu::highlightedBackgroundColourId, violet.withAlpha(.3f).overlaidWith(field.withAlpha(.16f)));
-        setColour(PopupMenu::highlightedTextColourId, Colours::white);
-        setColour(Slider::textBoxTextColourId, text);
-        setColour(Slider::textBoxOutlineColourId, Colours::transparentBlack);
-        setColour(Slider::textBoxBackgroundColourId, panel);
-        setColour(Slider::textBoxHighlightColourId, violet.withAlpha(.38f));
-        setColour(TextButton::textColourOffId, text);
-        setColour(TextButton::textColourOnId, cyan);
-        setColour(Label::textColourId, text);
-        setColour(TooltipWindow::textColourId, text);
-        setColour(TooltipWindow::backgroundColourId, panel);
-        setColour(TooltipWindow::outlineColourId, violet);
-        setColour(AlertWindow::backgroundColourId, panel);
-        setColour(AlertWindow::textColourId, text);
-        setColour(AlertWindow::outlineColourId, line);
-    }
-
-    Font getTextButtonFont(TextButton&, int buttonHeight) override { return font(buttonHeight < 26 ? 12.f : 13.f, true); }
-    Font getComboBoxFont(ComboBox&) override { return font(12.f); }
-    Font getPopupMenuFont() override { return font(14.f); }
-
-    void drawComboBox(Graphics& g, int width, int height, bool down, int buttonX, int buttonY,
-                      int buttonW, int buttonH, ComboBox& combo) override
-    {
-        if (!static_cast<bool>(combo.getProperties()["noArrow"]))
-        {
-            LookAndFeel_V4::drawComboBox(g, width, height, down, buttonX, buttonY, buttonW, buttonH, combo);
-            return;
-        }
-        g.setColour(field);
-        g.fillRoundedRectangle(0.f, 0.f, static_cast<float>(width), static_cast<float>(height), 4.f);
-        g.setColour(line);
-        g.drawRoundedRectangle(.5f, .5f, static_cast<float>(width) - 1.f, static_cast<float>(height) - 1.f, 4.f, 1.f);
-    }
-
-    void positionComboBoxText(ComboBox& box, Label& label) override
-    {
-        const auto margin = static_cast<bool>(box.getProperties()["noArrow"]) ? 2 : 23;
-        label.setBounds(1, 1, box.getWidth() - margin, box.getHeight() - 2);
-        label.setBorderSize({0, 4, 0, 2});
-        label.setFont(getComboBoxFont(box));
-    }
-
-    void drawButtonBackground(Graphics& g, Button& b, const Colour&, bool over, bool down) override
-    {
-        const auto state = b.getToggleState();
-        auto color = state ? cyan.withAlpha(.17f).overlaidWith(field.withAlpha(.38f)) : field;
-        if (over) color = color.brighter(.19f);
-        if (down) color = color.brighter(.16f);
-        auto r = b.getLocalBounds().toFloat().reduced(.5f);
-        g.setColour(color);
-        g.fillRoundedRectangle(r, 5.f);
-        g.setColour(state ? cyan.withAlpha(.64f) : line);
-        g.drawRoundedRectangle(r, 5.f, 1.f);
-    }
-
-    void drawRotarySlider(Graphics& g, int x, int y, int w, int h, float pos, float from, float to, Slider&) override
-    {
-        const auto size = jmin(w, h) * .9f;
-        const auto r = size * .5f;
-        Point<float> centre(static_cast<float>(x) + w * .5f, static_cast<float>(y) + h * .5f);
-        const auto angle = from + pos * (to - from);
-        Path track, current;
-        track.addCentredArc(centre.x, centre.y, r, r, 0, from, to, true);
-        current.addCentredArc(centre.x, centre.y, r, r, 0, from, angle, true);
-        g.setColour(line.brighter(.22f));
-        g.strokePath(track, PathStrokeType(2.f, PathStrokeType::curved, PathStrokeType::rounded));
-        g.setGradientFill(ColourGradient(violet, centre.translated(-r, r), cyan, centre.translated(r, -r), false));
-        g.strokePath(current, PathStrokeType(2.5f, PathStrokeType::curved, PathStrokeType::rounded));
-        const auto dial = Rectangle<float>(0.f, 0.f, size - 9.f, size - 9.f).withCentre(centre);
-        g.setGradientFill(ColourGradient(field.brighter(.23f), dial.getTopLeft(), background, dial.getBottomRight(), false));
-        g.fillEllipse(dial);
-        g.setColour(line);
-        g.drawEllipse(dial, 1.f);
-        const auto end = centre.getPointOnCircumference(r - 7.f, angle);
-        const auto start = centre.getPointOnCircumference(r * .34f, angle);
-        g.setColour(text);
-        g.drawLine({start, end}, 1.8f);
-    }
-
-    Label* createSliderTextBox(Slider& s) override
-    {
-        auto* label = LookAndFeel_V4::createSliderTextBox(s);
-        label->setFont(font(11.f));
-        return label;
-    }
-};
-
 template <typename Widget>
 class ContextWidget : public Widget
 {
@@ -150,6 +29,160 @@ public:
         else
             Widget::mouseDown(event);
     }
+};
+
+// Keep popups inside the host editor so keyboard focus stays with the plug-in.
+void openPanel(Component& anchor, std::unique_ptr<Component> content)
+{
+    if (auto* editor = anchor.findParentComponentOfClass<juce::AudioProcessorEditor>())
+    {
+        auto& popup = CallOutBox::launchAsynchronously(std::move(content),
+            editor->getLocalArea(&anchor, anchor.getLocalBounds()), editor);
+        popup.setDismissalMouseClicksAreAlwaysConsumed(true);
+    }
+}
+
+class ValueEntry final : public TextEditor
+{
+public:
+    ValueEntry(String label, String current, std::function<bool(String)> apply)
+    {
+        setTitle(label);
+        setSize(148, 30);
+        setText(current);
+        selectAll();
+        onReturnKey = [this, apply = std::move(apply)]
+        {
+            if (apply(getText().trim())) close();
+            else { setColour(outlineColourId, Colours::red); selectAll(); }
+        };
+        onEscapeKey = [this] { close(); };
+    }
+private:
+    void close() { if (auto* p = findParentComponentOfClass<CallOutBox>()) p->dismiss(); }
+};
+
+class EditableDial final : public ContextWidget<Slider>, private Timer
+{
+public:
+    std::function<void()> edit;
+    void mouseDown(const MouseEvent& e) override
+    {
+        stopTimer();
+        press.reset();
+        if (e.mods.isPopupMenu()) { if (context) context(); return; }
+        press.emplace(e);
+        moved = false;
+    }
+    void mouseDrag(const MouseEvent& e) override
+    {
+        if (!press) return;
+        if (!moved && e.mouseWasDraggedSinceMouseDown())
+        {
+            moved = true;
+            Slider::mouseDown(*press);
+        }
+        if (moved) Slider::mouseDrag(e);
+    }
+    void mouseUp(const MouseEvent& e) override
+    {
+        if (!press) return;
+        press.reset();
+        if (moved) Slider::mouseUp(e);
+        else if (e.getNumberOfClicks() == 1) startTimer(MouseEvent::getDoubleClickTimeout());
+    }
+private:
+    void timerCallback() override
+    {
+        stopTimer();
+        if (edit && isShowing()) edit();
+    }
+    std::optional<MouseEvent> press;
+    bool moved = false;
+};
+
+struct BrowserItem
+{
+    String bank, name;
+    int slot;
+    File file;
+};
+
+class PresetSearch final : public Component, private ListBoxModel, private KeyListener
+{
+public:
+    PresetSearch(std::vector<BrowserItem> entries, std::function<void(const BrowserItem&)> select)
+        : items(std::move(entries)), load(std::move(select))
+    {
+        setSize(378, 283);
+        addAndMakeVisible(query);
+        addAndMakeVisible(list);
+        query.setBounds(6, 6, 366, 30);
+        list.setBounds(6, 41, 366, 236);
+        list.setRowHeight(24);
+        empty.setText("No matching presets", dontSendNotification);
+        empty.setJustificationType(Justification::centred);
+        empty.setBounds(6, 78, 366, 32);
+        empty.setInterceptsMouseClicks(false, false);
+        addChildComponent(empty);
+        query.setTextToShowWhenEmpty("Search by preset or bank name", Colours::grey);
+        query.setTitle("Search presets");
+        query.addKeyListener(this);
+        query.onTextChange = [this] { filter(); };
+        query.onReturnKey = [this] { choose(list.getSelectedRow()); };
+        query.onEscapeKey = [this] { close(); };
+        filter();
+    }
+    ~PresetSearch() override { query.removeKeyListener(this); list.setModel(nullptr); }
+    void visibilityChanged() override
+    {
+        if (isShowing()) query.grabKeyboardFocus();
+    }
+private:
+    bool keyPressed(const KeyPress& key, Component*) override
+    {
+        if (key != KeyPress::downKey && key != KeyPress::upKey) return false;
+        if (!matches.empty())
+            list.selectRow(jlimit(0, getNumRows() - 1, list.getSelectedRow() + (key == KeyPress::downKey ? 1 : -1)));
+        return true;
+    }
+
+    void filter()
+    {
+        matches.clear();
+        const auto term = query.getText().trim();
+        for (size_t i = 0; i < items.size(); ++i)
+            if ((items[i].bank + " " + items[i].name).containsIgnoreCase(term)) matches.push_back(i);
+        empty.setVisible(matches.empty());
+        list.updateContent();
+        if (!matches.empty()) list.selectRow(0);
+        list.repaint();
+    }
+    int getNumRows() override { return static_cast<int>(matches.size()); }
+    void paintListBoxItem(int row, Graphics& g, int w, int h, bool selected) override
+    {
+        if (!isPositiveAndBelow(row,getNumRows())) return;
+        const auto& item = items[matches[static_cast<size_t>(row)]];
+        if (selected) g.fillAll(findColour(TextEditor::highlightColourId));
+        g.setColour(findColour(ListBox::textColourId));
+        g.drawFittedText(item.bank + "  /  " + item.name, 7, 0, w-14, h, Justification::centredLeft, 1);
+    }
+    void listBoxItemClicked(int row, const MouseEvent&) override { choose(row); }
+    void returnKeyPressed(int row) override { choose(row); }
+    void choose(int row)
+    {
+        if (!isPositiveAndBelow(row,getNumRows())) return;
+        load(items[matches[static_cast<size_t>(row)]]);
+        close();
+    }
+    void close() { if (auto* p = findParentComponentOfClass<CallOutBox>()) p->dismiss(); }
+
+    std::vector<BrowserItem> items;
+    std::vector<size_t> matches;
+    std::function<void(const BrowserItem&)> load;
+    TextEditor query;
+    Label empty;
+    ListBox list{"Matching presets", this};
 };
 
 class ControlView final : public Component
@@ -234,8 +267,6 @@ public:
         {
             slider.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
             slider.setTextBoxStyle(Slider::NoTextBox, true, 0, 0);
-            slider.setColour(Slider::textBoxOutlineColourId, line);
-            slider.setColour(Slider::textBoxBackgroundColourId, panel);
             slider.setRotaryParameters(3.8f, 8.77f, true);
             slider.setRange(0.0, 1.0);
             slider.setDoubleClickReturnValue(true, reference::toPosition(id, spec.initial));
@@ -258,14 +289,36 @@ public:
             };
             dialAttachment->sendInitialUpdate();
             bind(slider, menu);
+            slider.setTooltip("Click to enter a value. Drag to adjust. Right-click for MIDI.");
+            slider.edit = [this, &p]
+            {
+                const String unit(specs[controlId].units);
+                openPanel(slider, std::make_unique<ValueEntry>(getName(), String(p.get(controlId), 2) + " " + unit,
+                    [safe = Component::SafePointer<ControlView>(this), &p, unit](String input)
+                    {
+                        if (!safe) return false;
+                        if (unit.isNotEmpty() && input.endsWithIgnoreCase(unit))
+                            input = input.dropLastCharacters(unit.length()).trim();
+                        if (input == "-inf" && safe->controlId == output) { p.set(output,-220.f); return true; }
+                        const auto utf = input.toStdString();
+                        char* end = nullptr;
+                        const auto value = std::strtof(utf.c_str(), &end);
+                        if (end == utf.c_str() || *end != 0 || !std::isfinite(value)) return false;
+                        const auto& spec = specs[safe->controlId];
+                        if (value < spec.minimum || value > spec.maximum) return false;
+                        p.set(safe->controlId, value);
+                        return true;
+                    }));
+            };
         }
         setName(spec.name);
     }
 
     void paint(Graphics& g) override
     {
+        auto& skin = appearance(*this);
         if (!buttonAttachment && title.isNotEmpty())
-            caption(g, title, dialAttachment ? getLocalBounds().removeFromBottom(15) : getLocalBounds().removeFromTop(15), 11.f, muted,
+            skin.caption(g, title, dialAttachment ? getLocalBounds().removeFromBottom(15) : getLocalBounds().removeFromTop(15), 11.f, skin.muted,
                     dialAttachment ? Justification::centred : Justification::centredLeft, true);
     }
 
@@ -322,7 +375,7 @@ private:
     ContextWidget<ComboBox> combo;
     TextButton previous, next;
     std::array<ContextWidget<TextButton>, 2> sourceButtons;
-    ContextWidget<Slider> slider;
+    EditableDial slider;
     std::unique_ptr<Attachment::ButtonAttachment> buttonAttachment;
     std::unique_ptr<Attachment::ComboBoxAttachment> comboAttachment;
     std::unique_ptr<ParameterAttachment> choiceAttachment;
@@ -356,6 +409,22 @@ public:
             processor.set(divisionParameter, specs[divisionParameter].maximum - static_cast<float>(index / 3));
             processor.set(feelParameter, feels[index % 3] + (feelParameter == delayRightFeel ? 1.f : 0.f));
         };
+        dial.edit = [this]
+        {
+            openPanel(dial, std::make_unique<ValueEntry>(title, dial.getTextFromValue(dial.getValue()),
+                [safe = Component::SafePointer<RhythmDial>(this)](String input)
+                {
+                    if (!safe) return false;
+                    auto& knob = safe->dial;
+                    for (int i = 0; i <= static_cast<int>(knob.getMaximum()); ++i)
+                        if (knob.getTextFromValue(i).equalsIgnoreCase(input))
+                        {
+                            knob.setValue(i, sendNotificationSync);
+                            return true;
+                        }
+                    return false;
+                }));
+        };
         dial.setTooltip("Dotted (*), straight, and triplet (T) timing");
         addAndMakeVisible(dial);
         refresh();
@@ -380,7 +449,8 @@ public:
 
     void paint(Graphics& g) override
     {
-        caption(g, title, getLocalBounds().removeFromBottom(15), 11.f, muted, Justification::centred, true);
+        auto& skin = appearance(*this);
+        skin.caption(g, title, getLocalBounds().removeFromBottom(15), 11.f, skin.muted, Justification::centred, true);
     }
     void resized() override { dial.setBounds(getLocalBounds().withTrimmedBottom(15)); }
 
@@ -388,7 +458,7 @@ private:
     Processor& processor;
     Param divisionParameter, feelParameter;
     String title;
-    Slider dial;
+    EditableDial dial;
 };
 
 class StepGrid final : public Component, public TooltipClient
@@ -406,10 +476,11 @@ public:
 
     void paint(Graphics& g) override
     {
+        auto& skin = appearance(*this);
         const auto current = processor.readPattern(selection);
         const auto blockWidth = getWidth() / static_cast<float>(stepCount);
         constexpr float top = 18.f, bottom = 116.f;
-        g.setColour(background);
+        g.setColour(skin.background);
         g.fillRoundedRectangle(getLocalBounds().toFloat(), 6.f);
 
         std::array<int, destinationCount> playing;
@@ -423,35 +494,35 @@ public:
         {
             const auto x = static_cast<float>(step) * blockWidth;
             auto column = Rectangle<float>(x + 1.f, top, blockWidth - 2.f, bottom - top);
-            g.setColour(step / 4 % 2 == 0 ? field.withAlpha(.45f) : panel);
+            g.setColour(step / 4 % 2 == 0 ? skin.field.withAlpha(.45f) : skin.panel);
             g.fillRect(column);
             for (float y : {top, 42.f, 67.f, 92.f, bottom})
             {
-                g.setColour(line.withAlpha(.8f));
+                g.setColour(skin.line.withAlpha(.8f));
                 g.fillRect(column.getX(), y, column.getWidth(), .65f);
             }
 
             for (int route = 0; route < destinationCount; ++route)
                 if (playing[route] == step)
                 {
-                    g.setColour(routeColors[route].withAlpha(.28f));
+                    g.setColour(skin.route(route).withAlpha(.28f));
                     g.fillRect(column);
-                    g.setColour(routeColors[route]);
+                    g.setColour(skin.route(route));
                     g.fillRect(x + 2.f + route * (blockWidth - 4.f) / 3.f, top, (blockWidth - 7.f) / 3.f, 2.f);
                 }
 
             const auto level = current.velocity ? current.levels[step] : (current.levels[step] > 0.f ? 1.f : 0.f);
             for (float y = top + 1.f; y < bottom; y += 4.f)
             {
-                g.setColour(y >= bottom - level * (bottom - top) ? violet : line.withAlpha(.45f));
+                g.setColour(y >= bottom - level * (bottom - top) ? skin.violet : skin.line.withAlpha(.45f));
                 g.fillRect(column.getX() + 2.f, y, column.getWidth() - 4.f, 1.5f);
             }
 
-            caption(g, String(step + 1).paddedLeft('0', 2), Rectangle<float>(x, 0.f, blockWidth, 16.f).toNearestInt(),
-                    10.f, step % 4 == 0 ? text : muted, Justification::centred);
+            skin.caption(g, String(step + 1).paddedLeft('0', 2), Rectangle<float>(x, 0.f, blockWidth, 16.f).toNearestInt(),
+                    10.f, step % 4 == 0 ? skin.text : skin.muted, Justification::centred);
             const auto tie = Rectangle<float>(x + 5.f, 123.f, blockWidth - 10.f, 17.f);
-            box(g, tie.toNearestInt(), current.ties[step] ? violet.withAlpha(.28f) : panel, 4.f);
-            g.setColour(current.ties[step] ? violet.brighter(.6f) : muted.withAlpha(.46f));
+            skin.box(g, tie.toNearestInt(), current.ties[step] ? skin.violet.withAlpha(.28f) : skin.panel, 4.f);
+            g.setColour(current.ties[step] ? skin.violet.brighter(.6f) : skin.muted.withAlpha(.46f));
             g.drawLine(tie.getCentreX() - 5.f, tie.getCentreY(), tie.getCentreX() + 5.f, tie.getCentreY(), 1.3f);
         }
     }
@@ -515,33 +586,42 @@ class XYPad final : public Component, public TooltipClient
 {
 public:
     explicit XYPad(Processor& p) : processor(p) { setName("XY performance pad"); }
-    String getTooltip() override { return "Drag to perform. Right-click to map MIDI to either axis."; }
+    String getTooltip() override
+    {
+        const auto value = [this](int axis)
+        {
+            const auto id = processor.axis(axis);
+            return String(specs[id].name) + " " + processor.parameter(id).getCurrentValueAsText();
+        };
+        return "X: " + value(0) + "   Y: " + value(1) + "\nDrag to perform. Right-click for MIDI.";
+    }
     std::function<void(Component&, Param, Param)> context;
 
     void paint(Graphics& g) override
     {
-        box(g, getLocalBounds(), background, 7.f);
+        auto& skin = appearance(*this);
+        skin.box(g, getLocalBounds(), skin.background, 7.f);
         const auto r = getLocalBounds().toFloat().reduced(11.f);
         for (int i = 0; i <= 8; ++i)
         {
             const auto t = static_cast<float>(i) / 8.f;
             const auto x = r.getX() + r.getWidth() * t, y = r.getY() + r.getHeight() * t;
-            g.setColour(i == 4 ? line.brighter(.3f) : line.withAlpha(.56f));
+            g.setColour(i == 4 ? skin.line.brighter(.3f) : skin.line.withAlpha(.56f));
             g.drawVerticalLine(roundToInt(x), r.getY(), r.getBottom());
             g.drawHorizontalLine(roundToInt(y), r.getX(), r.getRight());
         }
 
-        const Point<float> point(r.getX() + r.getWidth() * processor.parameter(processor.axis(0)).getValue(),
-                                 r.getBottom() - r.getHeight() * processor.parameter(processor.axis(1)).getValue());
-        g.setColour(violet.withAlpha(.55f));
-        g.drawVerticalLine(roundToInt(point.x), r.getY(), r.getBottom());
-        g.setColour(cyan.withAlpha(.55f));
-        g.drawHorizontalLine(roundToInt(point.y), r.getX(), r.getRight());
-        g.setGradientFill(ColourGradient(cyan.withAlpha(.55f), point, cyan.withAlpha(0.f), point.translated(0.f, 22.f), true));
+        const Point<float> point(r.getX() + r.getWidth() * position(processor.axis(0)),
+                                 r.getBottom() - r.getHeight() * position(processor.axis(1)));
+        g.setColour(skin.cyan.withAlpha(.42f));
+        constexpr float dashes[] {2.f, 2.f};
+        for (auto corner : {r.getTopLeft(), r.getTopRight(), r.getBottomLeft(), r.getBottomRight()})
+            g.drawDashedLine({corner, point}, dashes, 2, 1.f);
+        g.setGradientFill(ColourGradient(skin.cyan.withAlpha(.55f), point, skin.cyan.withAlpha(0.f), point.translated(0.f, 22.f), true));
         g.fillEllipse(Rectangle<float>(44.f, 44.f).withCentre(point));
-        g.setColour(cyan);
+        g.setColour(skin.cyan);
         g.drawEllipse(Rectangle<float>(16.f, 16.f).withCentre(point), 1.3f);
-        g.setColour(text);
+        g.setColour(skin.text);
         g.fillEllipse(Rectangle<float>(6.f, 6.f).withCentre(point));
     }
 
@@ -553,32 +633,87 @@ public:
             if (context) context(*this, x, y);
             return;
         }
-        xControl = &processor.parameter(x);
-        yControl = x == y ? nullptr : &processor.parameter(y);
-        xControl->beginChangeGesture();
-        if (yControl) yControl->beginChangeGesture();
+        activeTargets = {x, y};
+        gestureParameters.clear();
+        for (auto target : activeTargets)
+        {
+            begin(target);
+            if (const auto clock = rhythm(target))
+            {
+                begin(clock->division);
+                begin(clock->feel);
+            }
+        }
         mouseDrag(event);
     }
 
     void mouseDrag(const MouseEvent& e) override
     {
+        if (gestureParameters.empty()) return;
         const auto r = getLocalBounds().toFloat().reduced(11.f);
-        if (xControl) xControl->setValueNotifyingHost(jlimit(0.f, 1.f, (e.position.x - r.getX()) / r.getWidth()));
-        if (yControl) yControl->setValueNotifyingHost(jlimit(0.f, 1.f, (r.getBottom() - e.position.y) / r.getHeight()));
+        move(activeTargets[0], jlimit(0.f, 1.f, (e.position.x - r.getX()) / r.getWidth()));
+        if (activeTargets[0] != activeTargets[1])
+            move(activeTargets[1], jlimit(0.f, 1.f, (r.getBottom() - e.position.y) / r.getHeight()));
         repaint();
     }
 
-    void mouseUp(const MouseEvent&) override
-    {
-        if (xControl) xControl->endChangeGesture();
-        if (yControl) yControl->endChangeGesture();
-        xControl = yControl = nullptr;
-    }
+    void mouseUp(const MouseEvent&) override { end(); }
+    ~XYPad() override { end(); }
 
 private:
+    struct Timing { Param division, feel; int longest, count; };
+    std::optional<Timing> rhythm(Param id) const
+    {
+        if (id == length) return Timing{length, lengthFeel, 7, 6};
+        if (id == modRate && processor.get(modSync)) return Timing{modDivision, modFeel, 11, 11};
+        if (id == panRate && processor.get(panSync)) return Timing{panDivision, panFeel, 11, 11};
+        return {};
+    }
+    float position(Param id) const
+    {
+        const auto dial = reference::toPosition(id, processor.get(id));
+        if (const auto clock = rhythm(id))
+        {
+            constexpr std::array<int,3> feelOrder {1, 2, 0};
+            const auto slot = (clock->longest - roundToInt(processor.get(clock->division))) * 3
+                + feelOrder[roundToInt(processor.get(clock->feel))];
+            const int count = clock->count * 3;
+            if (id == length || std::min(count - 1, static_cast<int>(dial * count)) != slot)
+                return jlimit(0.f, 1.f, (slot + .5f) / count);
+        }
+        return dial;
+    }
+    void begin(Param id)
+    {
+        if (std::find(gestureParameters.begin(), gestureParameters.end(), id) != gestureParameters.end()) return;
+        processor.parameter(id).beginChangeGesture();
+        gestureParameters.push_back(id);
+    }
+    void end()
+    {
+        for (auto id : gestureParameters) processor.parameter(id).endChangeGesture();
+        gestureParameters.clear();
+    }
+    void write(Param id, float natural)
+    {
+        auto& parameter = processor.parameter(id);
+        parameter.setValueNotifyingHost(parameter.convertTo0to1(natural));
+    }
+    void move(Param id, float value)
+    {
+        if (id != length) write(id, reference::fromPosition(id, value));
+        if (const auto clock = rhythm(id))
+        {
+            const int count = clock->count * 3;
+            const int slot = std::min(count - 1, static_cast<int>(value * count));
+            constexpr std::array<float,3> feels {2, 0, 1};
+            write(clock->division, static_cast<float>(clock->longest - slot / 3));
+            write(clock->feel, feels[slot % 3]);
+        }
+    }
     Processor& processor;
-    RangedAudioParameter* xControl = nullptr;
-    RangedAudioParameter* yControl = nullptr;
+    std::array<Param, 2> activeTargets {cutoff, filterMix};
+    std::vector<Param> gestureParameters;
 };
 
 class Meter final : public Component
@@ -587,28 +722,29 @@ public:
     explicit Meter(Processor& p) : processor(p) { setName("Stereo output peak"); }
     void paint(Graphics& g) override
     {
-        box(g, getLocalBounds(), background, 7.f);
+        auto& skin = appearance(*this);
+        skin.box(g, getLocalBounds(), skin.background, 7.f);
         const int top = 12, bottom = getHeight() - 25;
         const auto toY = [&](float db) { return bottom - (bottom - top) * jlimit(0.f, 1.f, (db + 60.f) / 63.f); };
         for (int db : {0, -12, -24, -36, -48, -60})
         {
             const auto y = roundToInt(toY(static_cast<float>(db)));
-            g.setColour(line);
+            g.setColour(skin.line);
             g.drawHorizontalLine(y, 14.f, 76.f);
-            caption(g, String(db), {79, y - 7, 23, 14}, 10.f, muted, Justification::centredRight);
+            skin.caption(g, String(db), {79, y - 7, 23, 14}, 10.f, skin.muted, Justification::centredRight);
         }
 
         for (int ch = 0; ch < 2; ++ch)
         {
             const auto level = Decibels::gainToDecibels(processor.peak(ch), -60.f);
-            const auto colour = level > 0.f ? Colour(0xffff698f) : (ch == 0 ? cyan : violet);
+            const auto colour = level > 0.f ? Colour(0xffff698f) : skin.cyan;
             const auto x = 20.f + 31.f * static_cast<float>(ch);
             for (int y = bottom - 3; y >= top; y -= 5)
             {
-                g.setColour(static_cast<float>(y) >= toY(level) ? colour : field);
+                g.setColour(static_cast<float>(y) >= toY(level) ? colour : skin.field);
                 g.fillRoundedRectangle(x, static_cast<float>(y), 18.f, 3.f, 1.f);
             }
-            caption(g, ch == 0 ? "L" : "R", {roundToInt(x), bottom + 3, 18, 16}, 11.f, muted, Justification::centred);
+            skin.caption(g, ch == 0 ? "L" : "R", {roundToInt(x), bottom + 3, 18, 16}, 11.f, skin.muted, Justification::centred);
         }
     }
 private:
@@ -625,6 +761,8 @@ public:
           leftClock(p, delayLeftDivision, delayFeel, "L Rate"), rightClock(p, delayRightDivision, delayRightFeel, "R Rate"),
           patternClock(p, length, lengthFeel, "Length")
     {
+        theme.load(themePreference());
+        theme.refreshColours();
         setLookAndFeel(&theme);
         setSize(width, height);
         addAndMakeVisible(grid);
@@ -644,6 +782,8 @@ public:
         initButton(previous, "<", {726, 124, 22, 24}, [this] { stepPreset(-1); });
         initButton(next, ">", {726, 150, 22, 24}, [this] { stepPreset(1); });
         initButton(preset, processor.presetName(), {398, 124, 322, 50}, [this] { presetMenu(); });
+        initButton(banksButton, "Banks", {650, 44, 88, 36}, [this] { bankMenu(); });
+        initButton(searchButton, "Search", {746, 44, 88, 36}, [this] { searchPresets(); });
         initButton(shuffle, "Randomize", {520, 44, 100, 42}, [this] { processor.randomize(selection); });
         initButton(settings, "Settings", {900, 44, 100, 36}, [this] { settingsMenu(); });
         initButton(about, "About", {1008, 44, 96, 36}, [this] { aboutDialog(); });
@@ -663,7 +803,7 @@ public:
                 processor.setRoute(selection, static_cast<Destination>(d), !processor.readPattern(selection).routes[d]);
                 refresh();
             });
-            routes[d].setColour(juce::TextButton::textColourOnId, routeColors[d]);
+            routes[d].setColour(juce::TextButton::textColourOnId, theme.route(d));
         }
         initButton(velocity, "VOL", {542, 764, 60, 36}, [this]
         {
@@ -686,8 +826,10 @@ public:
         for (int axis = 0; axis < 2; ++axis)
         {
             auto& list = axisSelectors[axis];
+            for (const auto& target : legacyXYTargets)
+                list.addItem(target.name, static_cast<int>(target.parameter) + 1);
             for (std::size_t i = 0; i < paramCount; ++i)
-                if (specs[i].choices.empty())
+                if (specs[i].choices.empty() && list.indexOfItemId(static_cast<int>(i) + 1) < 0)
                     list.addItem(specs[i].name, static_cast<int>(i) + 1);
             list.onChange = [this, axis, &list]
             {
@@ -739,10 +881,11 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(background);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff221946), 1130.f, 0.f, background, 730.f, 430.f, true));
+        auto& skin = appearance(*this);
+        g.fillAll(skin.background);
+        g.setGradientFill(juce::ColourGradient(skin.background.interpolatedWith(skin.violet, .19f), 1130.f, 0.f, skin.background, 730.f, 430.f, true));
         g.fillRect(getLocalBounds());
-        g.setColour(line);
+        g.setColour(skin.line);
         g.drawHorizontalLine(104, 24, 1116);
         juce::Path logo;
         logo.startNewSubPath(102, 101);
@@ -761,29 +904,29 @@ public:
         logo.addRectangle(758, 371, 127, 207);
         logo.setUsingNonZeroWinding(false);
         logo.applyTransform(logo.getTransformToScaleToFit(32, 20, 72, 72, true));
-        g.setColour(text);
+        g.setColour(skin.text);
         g.fillPath(logo);
-        caption(g, "flex", {116, 21, 152, 72}, 64.f, text, Justification::centredLeft);
-        box(g, {382, 114, 376, 370});
-        caption(g, "Step Sequencer", {352, 486, 430, 24}, 17.f, text, Justification::centred, true);
+        skin.caption(g, "flex", {116, 21, 152, 72}, 64.f, skin.text, Justification::centredLeft);
+        skin.box(g, {382, 114, 376, 370});
+        skin.caption(g, "Step Sequencer", {352, 486, 430, 24}, 17.f, skin.text, Justification::centred, true);
         for (std::size_t i = 0; i < cards.size(); ++i)
         {
             const auto r = card(static_cast<int>(i));
-            box(g, r);
+            skin.box(g, r);
             const auto heading = i >= 6 ? r.withTrimmedTop(34).removeFromTop(26)
                                         : r.withTrimmedLeft(48).withTrimmedRight(38).removeFromTop(30);
-            caption(g, cards[i], heading, 15.f, text,
+            skin.caption(g, cards[i], heading, 15.f, skin.text,
                     juce::Justification::centred, true);
         }
-        caption(g, "Shape", {260, 254, 58, 15}, 11.f, muted, Justification::centredRight, true);
-        caption(g, "Shape", {260, 666, 58, 15}, 11.f, muted, Justification::centredRight, true);
-        g.setColour(line);
+        skin.caption(g, "Shape", {260, 254, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
+        skin.caption(g, "Shape", {260, 666, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
+        g.setColour(skin.line);
         g.drawHorizontalLine(982, 24, 1116);
         const auto target = processor.learningTarget();
         const auto status = target >= 0 ? "Move a MIDI CC to map " + juce::String(specs[static_cast<std::size_t>(target)].name)
                                        : footer;
-        caption(g, status, {24, 983, 1000, 17}, 11.f, target >= 0 ? cyan : muted);
-        caption(g, "v" APFLEX_RELEASE_VERSION, {1055, 983, 61, 17}, 11.f, muted, juce::Justification::centredRight);
+        skin.caption(g, status, {24, 983, 1000, 17}, 11.f, target >= 0 ? skin.cyan : skin.muted);
+        skin.caption(g, "v" APFLEX_RELEASE_VERSION, {1055, 983, 61, 17}, 11.f, skin.muted, juce::Justification::centredRight);
     }
 
     bool keyPressed(const juce::KeyPress& key) override
@@ -896,7 +1039,7 @@ private:
     void show(juce::PopupMenu& menu, juce::Component& anchor, Handler handler)
     {
         menu.setLookAndFeel(&theme);
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&anchor),
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&anchor).withParentComponent(findParentComponentOfClass<Editor>()),
             [safe = juce::Component::SafePointer<Surface>(this), handler = std::move(handler)](int result)
             {
                 if (safe && result > 0) handler(result);
@@ -977,6 +1120,54 @@ private:
     }
 
     static constexpr int firstLibraryItem = 10 + factoryCount;
+
+    void bankMenu()
+    {
+        juce::PopupMenu menu;
+        for (int bank = 0; bank < 2; ++bank)
+        {
+            juce::PopupMenu slots;
+            for (int i = bank * 64; i < (bank + 1) * 64; ++i)
+                slots.addItem(i + 1, juce::String(i % 64 + 1).paddedLeft('0', 2) + "  " + processor.slotName(i),
+                              true, processor.currentSlot() == i);
+            menu.addSubMenu(bank == 0 ? "Bank A" : "Bank B", slots);
+        }
+        menu.addSeparator();
+        menu.addItem(129, "Import CamelSpace bank into A...");
+        menu.addItem(130, "Import CamelSpace bank into B...");
+        menu.addItem(131, "Load or save APflex bank...");
+        show(menu, banksButton, [this](int id)
+        {
+            if (id == 131) { fileMenu(); return; }
+            if (id == 129 || id == 130)
+            {
+                chooseFile(false, "Import CamelSpace bank", ".fxb",
+                    [this, id](const auto& f) { return processor.importBank(f, id - 129); });
+                return;
+            }
+            processor.selectFactory(id - 1);
+            refresh();
+        });
+    }
+
+    void searchPresets()
+    {
+        std::vector<BrowserItem> entries;
+        for (int i = 0; i < factoryCount; ++i)
+            entries.push_back({i < 64 ? "Bank A" : "Bank B", processor.slotName(i), i, {}});
+        auto files = libraryFolder("Presets").findChildFiles(juce::File::findFiles, true, "*.apflexpreset");
+        files.sort();
+        for (const auto& file : files)
+            entries.push_back({file.getParentDirectory().getFileName(), file.getFileNameWithoutExtension(), -1, file});
+        openPanel(searchButton, std::make_unique<PresetSearch>(std::move(entries),
+            [safe = juce::Component::SafePointer<Surface>(this)](const BrowserItem& item)
+            {
+                if (!safe) return;
+                if (item.slot >= 0) safe->processor.selectFactory(item.slot);
+                else safe->loadLibraryProgram(item.file);
+                safe->refresh();
+            }));
+    }
 
     void presetMenu()
     {
@@ -1076,19 +1267,63 @@ private:
         });
     }
 
+    static juce::File themePreference()
+    {
+        auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+       #if JUCE_LINUX
+        const auto xdg = juce::SystemStats::getEnvironmentVariable("XDG_CONFIG_HOME", {});
+        if (juce::File::isAbsolutePath(xdg)) root = juce::File(xdg);
+       #endif
+        return root.getChildFile("APflex").getChildFile("Appearance.apflextheme");
+    }
+
+    void applyTheme(const Palette& nextTheme)
+    {
+        static_cast<Palette&>(theme) = nextTheme;
+        theme.refreshColours();
+        for (int d = 0; d < destinationCount; ++d)
+            routes[d].setColour(TextButton::textColourOnId, theme.route(d));
+        if (!theme.save(themePreference())) footer = "Could not save the appearance preference";
+        sendLookAndFeelChange();
+        repaint();
+    }
+
     void settingsMenu()
     {
         juce::PopupMenu menu, sizes;
-        for (int scale : {70, 75, 85, 100, 125, 150})
+        for (int scale : {50, 55, 60, 70, 75, 85, 100, 125, 150})
             sizes.addItem(scale, juce::String(scale) + "%", true,
                           std::abs(processor.editorWidth() - width * scale / 100) <= 1);
         menu.addSubMenu("Interface size", sizes);
+        juce::PopupMenu skins;
+        skins.addItem(10, "AP Midnight");
+        skins.addItem(11, "Studio Amber");
+        skins.addItem(12, "Glacier");
+        skins.addSeparator();
+        skins.addItem(13, "Edit colours and typeface...");
+        skins.addItem(14, "Load custom theme...");
+        skins.addItem(15, "Save custom theme...");
+        menu.addSubMenu("Appearance", skins);
         menu.addSeparator();
         menu.addItem(1, "Linear knob drag", true, !processor.circularKnobs());
         menu.addItem(2, "Circular knob drag", true, processor.circularKnobs());
         show(menu, settings, [this](int result)
         {
             if (result == 1 || result == 2) processor.setCircularKnobs(result == 2);
+            else if (result >= 10 && result <= 12) applyTheme(Palette::factory(result - 10));
+            else if (result == 13)
+                openPanel(settings, std::make_unique<ThemeEditor>(theme, [safe = juce::Component::SafePointer<Surface>(this)](const Palette& nextTheme)
+                { if (safe) safe->applyTheme(nextTheme); }));
+            else if (result == 14 || result == 15)
+                chooseFile(result == 15, result == 15 ? "Save APflex theme" : "Load APflex theme", ".apflextheme",
+                    [this, result](const juce::File& file)
+                    {
+                        if (result == 15) return theme.save(file);
+                        Palette loaded;
+                        if (!loaded.load(file)) return false;
+                        applyTheme(loaded);
+                        return true;
+                    });
             else if (auto* editor = findParentComponentOfClass<Editor>())
                 editor->setSize(width * result / 100, height * result / 100);
         });
@@ -1237,7 +1472,7 @@ private:
     std::array<juce::TextButton, destinationCount> routes;
     std::array<juce::ComboBox, 2> axisSelectors;
     std::array<juce::TextButton, 2> axisPrevious, axisNext;
-    juce::TextButton previous, next, preset, shuffle, velocity, copy, paste, patternMenuButton, settings, about;
+    juce::TextButton previous, next, preset, shuffle, velocity, copy, paste, patternMenuButton, settings, about, banksButton, searchButton;
 
     std::array<std::unique_ptr<ControlView>, paramCount> controls;
     std::optional<Pattern> clipboard;
@@ -1251,16 +1486,17 @@ private:
 
 Editor::Editor(Processor& p) : juce::AudioProcessorEditor(p), processor(p), surface(std::make_unique<Surface>(p))
 {
+    setLookAndFeel(&surface->getLookAndFeel());
     addAndMakeVisible(*surface);
     setResizable(true, true);
-    setResizeLimits(798, 700, 1710, 1500);
+    setResizeLimits(570, 500, 1710, 1500);
     getConstrainer()->setFixedAspectRatio(static_cast<double>(width) / height);
     setSize(processor.editorWidth(), juce::roundToInt(processor.editorWidth() * static_cast<double>(height) / width));
     ready = true;
     startTimerHz(15);
 }
 
-Editor::~Editor() = default;
+Editor::~Editor() { setLookAndFeel(nullptr); }
 
 void Editor::timerCallback()
 {

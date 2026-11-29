@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.13
+
+- Extend isolated and sustained reverb tails using longer stereo measurements at the 24 calibrated room sizes. Report the extended decay to the host.
+- Restore CamelSpace XY assignments from FXP and FXB, and use the reference dial scales for pad display and gestures.
+- Open new editors at 684 × 600, add direct A/B bank access and searchable preset names, and allow typed knob and timing values.
+- Add three skins, an eight-colour theme editor, installed typefaces and portable theme files. Both meter channels share their colours.
+
 ## v0.1.12
 
 - Restore the resonance-dependent band-pass response of legacy selector 33 in imported programs such as Formant Chops and Scribble.

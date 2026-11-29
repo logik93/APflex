@@ -426,8 +426,8 @@ void testDrivenRoomDecay()
     room.prepare(rate);
     room.configure(.97f);
     constexpr int release = 73728, frames = 131072;
-    double energy = 0.;
-    for (int n = 0; n < frames; ++n)
+    double energy = 0., lateEnergy = 0.;
+    for (int n = 0; n < release + 216000; ++n)
     {
         float left = 0.f, right = 0.f;
         if (n >= 2048 && n < release)
@@ -436,9 +436,11 @@ void testDrivenRoomDecay()
             right = (std::abs(n % 160 - 80) - 40) / 512.f - (n % 9000 == 2048 ? .125f : 0.f);
         }
         const auto wet = room.tick(left, right);
-        if (n >= release) energy += wet[0] * wet[0] + wet[1] * wet[1];
+        if (n >= release && n < frames) energy += wet[0] * wet[0] + wet[1] * wet[1];
+        if (n >= release + 192000) lateEnergy += wet[0] * wet[0] + wet[1] * wet[1];
     }
     const auto rms = std::sqrt(energy / (2. * (frames - release)));
+    require(std::sqrt(lateEnergy / 48000.) > .00001, "Driven Size 97 continues ringing four seconds after release");
     require(std::abs(rms - .016563) < .0007, "Driven Size 97 room retains its measured stereo decay");
 }
 
@@ -447,16 +449,20 @@ void testReverbLongTail()
     MeasuredReverb room;
     room.prepare(rate);
     room.configure(1.f);
-    for (int n = 0; n < 200000; ++n)
+    double lateEnergy = 0.;
+    for (int n = 0; n < 240000; ++n)
     {
         const auto wet = room.tick(n == 0 ? 1.f : 0.f, 0.f);
         if (n == 100000)
             require(std::abs(wet[0] - .0000452844f) < 2.e-8f,
                     "The late reverb matches its measured response across FFT history wraps");
-        if (n > 170000)
+        if (n >= 168000 && n < 180000) lateEnergy += wet[0] * wet[0] + wet[1] * wet[1];
+        if (n > 216000)
             require(std::abs(wet[0]) + std::abs(wet[1]) < 1.e-7f,
                     "Completed convolution tails must not reappear when history wraps");
     }
+    require(std::abs(std::sqrt(lateEnergy / 24000.) - .0000127823) < .0000002,
+            "Keep the measured isolated Size 100 tail after 3.5 seconds");
     room.reset();
     for (int n = 0; n < 10000; ++n)
     {
