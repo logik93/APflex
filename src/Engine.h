@@ -79,7 +79,7 @@ private:
     float gateGain = 1, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
     float filterCoefficient = 0, damping = 1, peakDamping = 1, bandDamping = 1;
-    float cutoffControlDistance = 1;
+    float cutoffControlDistance = 1, legacyBandGain = 0;
     float peakBoost = 0, notchDamping = 1, highPassCoefficient = 0;
     float fatPeakDamping = 1, fatPeakBoost = 0, fatBandDamping = 1;
     float combDCCoefficient = 0, echoLowPass = 0, echoHighPass = 0, echoDamping = 1;

@@ -1,4 +1,4 @@
-# APflex v0.1.11 User Guide
+# APflex v0.1.12 User Guide
 
 APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
@@ -140,3 +140,5 @@ Extract the supplied APflex personal library ZIP into your **Documents** folder.
 Click the preset readout and open **Library**. Choose a bank and program, or choose **Personal → 1234**. The arrows beside the readout step through the selected library bank during the current editor session. Loading a program leaves your editable bank slots available. **Steps → Load Preset** opens the library's Patterns folder. Reopen the preset menu after adding files to pick up the changes.
 
 The library comes as a separate personal download. The public plug-in packages contain the APflex factory sounds. You can add your own native presets under `Documents/APflex/Library/Presets/<bank name>/`.
+
+Presets that store legacy filter value 33 use a narrow band-pass centered on Cutoff. Resonance increases both its bandwidth and output level. At zero Resonance the fully wet signal is silent. Existing converted programs, including **Formant Chops** and **Scribble**, use this response when opened.

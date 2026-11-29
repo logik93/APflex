@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.12
+
+- Restore the resonance-dependent band-pass response of legacy selector 33 in imported programs such as Formant Chops and Scribble.
+- Preserve the original preset values and expose the reference's numeric label for the legacy selector to the host.
+
 ## v0.1.11
 
 - Add sustained-input room measurements at all 24 Size settings and retain isolated impulse responses.

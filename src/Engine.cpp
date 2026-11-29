@@ -322,6 +322,13 @@ void Engine::updateControl()
         return std::min(1.e6f, 2.f * std::sinh(bandwidthScale * octaves));
     };
     const auto resonanceAmount = settings[resonance] * .01f;
+    filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
+    if (settings[filterType] == 33.f)
+    {
+        bandDamping = band(200.f * resonanceAmount / modulated);
+        legacyBandGain = 2.f * resonanceAmount * bandDamping;
+        return;
+    }
     const auto baseDamping = band(1.f);
     const auto peakAmplitude = std::pow(10.f, (3.f + 18.f * resonanceAmount) / 40.f);
     peakDamping = baseDamping / peakAmplitude;
@@ -332,7 +339,6 @@ void Engine::updateControl()
     fatPeakDamping = baseDamping / fatAmplitude;
     fatPeakBoost = baseDamping * (fatAmplitude - 1.f / fatAmplitude);
     fatBandDamping = band(3.f + 18.f * resonanceAmount);
-    filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
 }
 
 float Engine::processFilter(float input, int channel, int type)
@@ -372,7 +378,14 @@ float Engine::processFilter(float input, int channel, int type)
         return std::clamp(gain * input, -2.f, 2.f);
     }
     if (type == 33)
-        return 0.f;
+    {
+        if (legacyBandGain == 0.f)
+        {
+            first = {};
+            return 0.f;
+        }
+        return legacyBandGain * first.process(input, g, bandDamping, 1);
+    }
     switch (type)
     {
         case 0: return first.process(input, g, damping, 0);

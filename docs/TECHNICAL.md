@@ -1,4 +1,4 @@
-# APflex v0.1.11 Technical Documentation
+# APflex v0.1.12 Technical Documentation
 
 Project author **wavelogik**.
 
@@ -115,7 +115,7 @@ The primary filters use bilinear state-variable sections. Low-pass and high-pass
 
 `ReferenceControls.h` separates the visible dial travel from released host parameters. Cutoff uses `80 - 3980 * log10(max(0.0001, 1 - position))`. Master Vol uses `54.74 * log10(1.3 * position)` in decibels, with position zero represented by the −220 dB mute sentinel. The engine targets exactly zero gain at that sentinel. Free Stereo Delay uses the 201-point measured lookup, including its overlapping segments. Its inverse prefers the current dial position to avoid jumping between equal-time segments.
 
-Released natural-value IDs and bank fields are retained. Existing wider host ranges remain available for old APflex projects. The output range is extended downward to support mute, and free Rate ranges include zero. Hosts that store normalized automation for the changed Rate/output ranges or expanded LFO shape lists should review that automation after updating. Stored natural parameter values round-trip without conversion. The filter menu orders the existing numeric choices independently from their storage IDs; its ParameterAttachment writes the item ID rather than its displayed index. The internal legacy Silent value remains restorable but is omitted from the visible reference menu.
+Released natural-value IDs and bank fields are retained. Existing wider host ranges remain available for old APflex projects. The output range is extended downward to support mute, and free Rate ranges include zero. Hosts that store normalized automation for the changed Rate/output ranges or expanded LFO shape lists should review that automation after updating. Stored natural parameter values round-trip without conversion. The filter menu orders the existing numeric choices independently from their storage IDs; its ParameterAttachment writes the item ID rather than its displayed index. The internal legacy value 33 remains restorable but is omitted from the visible reference menu.
 
 The room response Size positions are 0, 0.125, 0.235, 0.25, 0.34, 0.375, 0.5, 0.55, 0.575, 0.6, 0.625, 0.645, 0.7, 0.75, 0.8, 0.815, 0.875, 0.9, 0.925, 0.93, 0.95, 0.97, 0.975, and 1. The binary header includes frame counts and positions for interpolation. Positive-frequency kernel spectra reduce per-instance memory; negative frequencies are reconstructed before each inverse FFT.
 
@@ -155,7 +155,7 @@ At each of the 24 Size positions, a fresh reference instance received three peri
 
 The audio thread uses the existing mono history and one stereo FFT convolution. Eight active input samples with no gap of two silent samples select the driven response. Silence here means a summed input magnitude at or below 1e-8. The driven selection stays latched through 3.2 seconds of silence, long enough for all stored responses to finish. Reset clears the latch. Each partition holds its selection for one FFT frame, with overlap-add at the boundaries. Adjacent kernels have sufficient zero padding for Size interpolation. Tail products only visit partitions covered by the selected pair.
 
-The hidden legacy filter selector 33 remains an unresolved compatibility case. In full-program comparisons, Formant Chops and Scribble produced a nonzero reference output and a silent APflex output. Reapplying selector 33 and switching to other measured selectors did not identify an equivalent response for both programs.
+The v0.1.11 comparison identified silent output on Formant Chops and Scribble. Both use legacy selector 33 at full filter mix. In v0.1.12 this selector uses a second-order band-pass. For center frequency f in Hz and normalized resonance r, its octave bandwidth is 200r/f and its center gain is 2r. The existing bilinear bandwidth correction applies before the state-variable stage. At r=0 the wet output and resonator state are cleared. The reference reports the selector as 33. Native program IDs and the visible reference menu are preserved.
 
 With Stereo Delay bypassed, the Large Cavern comparison used an independent asymmetric stereo tone-and-transient signal, followed by 57344 silent input frames. The table gives the RMS error of the stereo tail relative to the reference and its RMS level difference. Size 23%, 56.5%, and 91% lie between measured positions.
 
@@ -167,3 +167,7 @@ With Stereo Delay bypassed, the Large Cavern comparison used an independent asym
 | 97% | −37.61 dB | +0.044 dB |
 
 The test uses 48 kHz, 120 BPM, stereo input and 256-frame blocks. The additional calibration describes this class of sustained input. Other levels, sparse transients, sample rates and decay beyond the stored response can still differ.
+
+## Selector 33 validation in v0.1.12
+
+A public-interface probe at 48 kHz used a left-only impulse, a right-only impulse and independent broadband signals in both channels. Cutoff dial positions were 0%, 25%, 50%, 75%, and 100%. At zero Resonance both fully wet outputs were exactly silent. At 50% and 100% Resonance the worst aligned stereo waveform residual was −79.28 dB relative to the reference over the complete fixture. These isolated measurements use static cutoff. The full programs also include modulation, including random waveforms in Formant Chops and Scribble.

@@ -57,7 +57,7 @@ inline constexpr std::array<Spec, paramCount> specs {{
     {"panDivision", "Pan Division", 0, 11, 7, "", false, "1/64|1/32|1/16|1/8|1/4|1/2|1/1|2/1|4/1|8/1|16/1|32/1"},
     {"panFeel", "Pan Timing", 0, 2, 0, "", false, "Straight|Triplet|Dotted"},
     {"filterOn", "Filter", 0, 1, 0, "", false, "Off|On"},
-    {"filterType", "Filter Mode", 0, 33, 0, "", false, "LP2 BQ|BP2 BQ|HP2 BQ|LP2 Fat|BP2 Fat|HP2 Fat|Peaking|Notch|CombP|RingMod|CombM|Formant|Tube|Mech|Bit Red|LP2 SVF HQ|LP2 K20 HQ|LP2 XP HQ|LP2 MG HQ|LP4 XP HQ|LP4 MG HQ|BP2 SVF HQ|BP2 K20 HQ|BP2 XP HQ|BP2 MG HQ|BP4 XP HQ|BP4 MG HQ|HP2 SVF HQ|HP2 K20 HQ|HP2 XP HQ|HP2 MG HQ|HP4 XP HQ|HP4 MG HQ|Silent"},
+    {"filterType", "Filter Mode", 0, 33, 0, "", false, "LP2 BQ|BP2 BQ|HP2 BQ|LP2 Fat|BP2 Fat|HP2 Fat|Peaking|Notch|CombP|RingMod|CombM|Formant|Tube|Mech|Bit Red|LP2 SVF HQ|LP2 K20 HQ|LP2 XP HQ|LP2 MG HQ|LP4 XP HQ|LP4 MG HQ|BP2 SVF HQ|BP2 K20 HQ|BP2 XP HQ|BP2 MG HQ|BP4 XP HQ|BP4 MG HQ|HP2 SVF HQ|HP2 K20 HQ|HP2 XP HQ|HP2 MG HQ|HP4 XP HQ|HP4 MG HQ|33"},
     {"cutoff", "Filter Cutoff", 20, 20000, 1300, "Hz", true},
     {"resonance", "Filter Resonance", 0, 100, 30, "%"},
     {"filterMix", "Filter Mix", 0, 100, 100, "%"},

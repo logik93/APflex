@@ -489,6 +489,30 @@ void testPrimaryFilters()
     }
 }
 
+void testLegacyBandpass()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[filterOn] = 1;
+    s.values[filterMix] = 100;
+    s.values[filterType] = 33;
+    s.values[cutoff] = 623.9751f;
+    Engine e;
+    e.prepare(rate);
+    constexpr std::array<float, 3> amounts {0.f, 50.f, 85.f};
+    constexpr std::array<float, 3> firstTap {0.f, .00451847f, .01302978f};
+    for (std::size_t i = 0; i < amounts.size(); ++i)
+    {
+        e.reset();
+        s.values[resonance] = amounts[i];
+        e.beginBlock(s, {});
+        float left = .1f, right = 0.f;
+        e.process(left, right);
+        require(std::abs(left / .1f - firstTap[i]) < 2.e-6f && right == 0.f,
+                "Legacy selector 33 follows the measured resonance-dependent impulse gain");
+    }
+}
+
 void testModesAndBypass()
 {
     Engine e;
@@ -516,7 +540,7 @@ void testModesAndBypass()
                         "Active filter, delay, flanger and reverb must remain finite and bounded");
                 if (n > 2000) tailEnergy += std::abs(l) + std::abs(r);
             }
-            require(type == 33 || tailEnergy > .001f, "Time-based effects produce an audible tail for active filter outputs");
+            require(tailEnergy > .001f, "Time-based effects produce an audible tail for active filter outputs");
             s.values[bypass] = 1;
             e.beginBlock(s, {});
             require(std::abs(processConstant(e, 12000, .37f) - .37f) < 1.e-5f, "Bypass yields the original input");
@@ -583,6 +607,7 @@ int main()
     testReverbLongTail();
     testDrivenRoomDecay();
     testPrimaryFilters();
+    testLegacyBandpass();
     testModesAndBypass();
     testInvertedLfos();
     testFactory();
