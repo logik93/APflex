@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "Editor.h"
+#include "ReferenceControls.h"
 
 #include <algorithm>
 #include <cmath>
@@ -61,6 +62,9 @@ public:
         setColour(TooltipWindow::textColourId, text);
         setColour(TooltipWindow::backgroundColourId, panel);
         setColour(TooltipWindow::outlineColourId, violet);
+        setColour(AlertWindow::backgroundColourId, panel);
+        setColour(AlertWindow::textColourId, text);
+        setColour(AlertWindow::outlineColourId, line);
     }
 
     Font getTextButtonFont(TextButton&, int buttonHeight) override { return font(buttonHeight < 26 ? 12.f : 13.f, true); }
@@ -169,9 +173,32 @@ public:
         }
         else if (!spec.choices.empty())
         {
-            combo.addItemList(StringArray::fromTokens(String(spec.choices.data()), "|", ""), 1);
+            const auto choices = StringArray::fromTokens(String(spec.choices.data()), "|", "");
+            if (id == filterType)
+            {
+                constexpr std::array<int, 33> order {0, 3, 1, 4, 2, 5, 11, 6, 7, 8, 10, 9, 12, 13, 14,
+                                                    15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32};
+                for (auto index : order) combo.addItem(choices[index], index + 1);
+                combo.setTextWhenNothingSelected("—");
+            }
+            else
+                combo.addItemList(choices, 1);
             combo.setJustificationType(Justification::centredLeft);
-            comboAttachment = std::make_unique<Attachment::ComboBoxAttachment>(state, parameterId, combo);
+            if (id == filterType)
+            {
+                choiceAttachment = std::make_unique<ParameterAttachment>(p.parameter(id), [this](float value)
+                {
+                    combo.setSelectedId(roundToInt(value) + 1, dontSendNotification);
+                }, nullptr);
+                combo.onChange = [this]
+                {
+                    if (combo.getSelectedId() > 0)
+                        choiceAttachment->setValueAsCompleteGesture(static_cast<float>(combo.getSelectedId() - 1));
+                };
+                choiceAttachment->sendInitialUpdate();
+            }
+            else
+                comboAttachment = std::make_unique<Attachment::ComboBoxAttachment>(state, parameterId, combo);
             bind(combo, menu);
             if (id == panSource || id == modSource)
             {
@@ -210,10 +237,26 @@ public:
             slider.setColour(Slider::textBoxOutlineColourId, line);
             slider.setColour(Slider::textBoxBackgroundColourId, panel);
             slider.setRotaryParameters(3.8f, 8.77f, true);
-            slider.setDoubleClickReturnValue(true, spec.initial);
+            slider.setRange(0.0, 1.0);
+            slider.setDoubleClickReturnValue(true, reference::toPosition(id, spec.initial));
             slider.setPopupMenuEnabled(false);
             slider.setVelocityModeParameters(.8, 1, 0.0, true, ModifierKeys::shiftModifier);
-            sliderAttachment = std::make_unique<Attachment::SliderAttachment>(state, parameterId, slider);
+            dialAttachment = std::make_unique<ParameterAttachment>(p.parameter(id), [this](float value)
+            {
+                if (!writingDial)
+                    slider.setValue(reference::toPosition(controlId, value, static_cast<float>(slider.getValue())), dontSendNotification);
+            }, nullptr);
+            slider.onDragStart = [this] { draggingDial = true; dialAttachment->beginGesture(); };
+            slider.onDragEnd = [this] { dialAttachment->endGesture(); draggingDial = false; };
+            slider.onValueChange = [this]
+            {
+                writingDial = true;
+                const auto value = reference::fromPosition(controlId, static_cast<float>(slider.getValue()));
+                if (draggingDial) dialAttachment->setValueAsPartOfGesture(value);
+                else dialAttachment->setValueAsCompleteGesture(value);
+                writingDial = false;
+            };
+            dialAttachment->sendInitialUpdate();
             bind(slider, menu);
         }
         setName(spec.name);
@@ -222,8 +265,8 @@ public:
     void paint(Graphics& g) override
     {
         if (!buttonAttachment && title.isNotEmpty())
-            caption(g, title, sliderAttachment ? getLocalBounds().removeFromBottom(15) : getLocalBounds().removeFromTop(15), 11.f, muted,
-                    sliderAttachment ? Justification::centred : Justification::centredLeft, true);
+            caption(g, title, dialAttachment ? getLocalBounds().removeFromBottom(15) : getLocalBounds().removeFromTop(15), 11.f, muted,
+                    dialAttachment ? Justification::centred : Justification::centredLeft, true);
     }
 
     void resized() override
@@ -235,7 +278,7 @@ public:
             for (int i = 0; i < 2; ++i)
                 sourceButtons[i].setBounds(0, i * 40, getWidth(), 32);
         }
-        else if (comboAttachment)
+        else if (comboAttachment || choiceAttachment)
         {
             auto row = title.isEmpty() ? bounds : bounds.withTrimmedTop(15);
             if (next.isVisible())
@@ -247,7 +290,7 @@ public:
             }
             combo.setBounds(row);
         }
-        if (sliderAttachment) slider.setBounds(bounds.withTrimmedBottom(15));
+        if (dialAttachment) slider.setBounds(bounds.withTrimmedBottom(15));
     }
 
     void refreshSource()
@@ -258,7 +301,7 @@ public:
 
     void setCircular(bool enabled)
     {
-        if (sliderAttachment)
+        if (dialAttachment)
             slider.setSliderStyle(enabled ? Slider::Rotary : Slider::RotaryHorizontalVerticalDrag);
     }
 
@@ -282,7 +325,9 @@ private:
     ContextWidget<Slider> slider;
     std::unique_ptr<Attachment::ButtonAttachment> buttonAttachment;
     std::unique_ptr<Attachment::ComboBoxAttachment> comboAttachment;
-    std::unique_ptr<Attachment::SliderAttachment> sliderAttachment;
+    std::unique_ptr<ParameterAttachment> choiceAttachment;
+    std::unique_ptr<ParameterAttachment> dialAttachment;
+    bool writingDial = false, draggingDial = false;
 };
 
 class RhythmDial final : public Component
@@ -314,6 +359,11 @@ public:
         dial.setTooltip("Dotted (*), straight, and triplet (T) timing");
         addAndMakeVisible(dial);
         refresh();
+    }
+
+    void setCircular(bool enabled)
+    {
+        dial.setSliderStyle(enabled ? Slider::Rotary : Slider::RotaryHorizontalVerticalDrag);
     }
 
     String readout() { return title + "  " + dial.getTextFromValue(dial.getValue()); }
@@ -595,6 +645,8 @@ public:
         initButton(next, ">", {726, 150, 22, 24}, [this] { stepPreset(1); });
         initButton(preset, processor.presetName(), {398, 124, 322, 50}, [this] { presetMenu(); });
         initButton(shuffle, "Randomize", {520, 44, 100, 42}, [this] { processor.randomize(selection); });
+        initButton(settings, "Settings", {900, 44, 100, 36}, [this] { settingsMenu(); });
+        initButton(about, "About", {1008, 44, 96, 36}, [this] { aboutDialog(); });
 
 
         for (int i = 0; i < patternCount; ++i)
@@ -679,7 +731,11 @@ public:
         startTimerHz(30);
     }
 
-    ~Surface() override { setLookAndFeel(nullptr); }
+    ~Surface() override
+    {
+        juce::PopupMenu::dismissAllActiveMenus();
+        setLookAndFeel(nullptr);
+    }
 
     void paint(juce::Graphics& g) override
     {
@@ -839,6 +895,7 @@ private:
     using Handler = std::function<void(int)>;
     void show(juce::PopupMenu& menu, juce::Component& anchor, Handler handler)
     {
+        menu.setLookAndFeel(&theme);
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&anchor),
             [safe = juce::Component::SafePointer<Surface>(this), handler = std::move(handler)](int result)
             {
@@ -895,7 +952,6 @@ private:
         juce::PopupMenu menu;
         menu.addItem(1, "Initialize");
         menu.addItem(2, "Files...");
-        menu.addItem(3, "MIDI pattern trigger", true, processor.get(midiTrigger) != 0.f);
         for (int family = 0; family < static_cast<int>(categories.size()); ++family)
         {
             juce::PopupMenu group;
@@ -910,7 +966,6 @@ private:
         {
             if (result == 1) processor.clearPreset();
             else if (result == 2) { fileMenu(); return; }
-            else if (result == 3) processor.set(midiTrigger, processor.get(midiTrigger) == 0.f ? 1.f : 0.f);
             else processor.selectFactory(result - 10);
             refresh();
         });
@@ -965,42 +1020,92 @@ private:
         });
     }
 
+    void settingsMenu()
+    {
+        juce::PopupMenu menu, sizes;
+        for (int scale : {70, 75, 85, 100, 125, 150})
+            sizes.addItem(scale, juce::String(scale) + "%", true,
+                          std::abs(processor.editorWidth() - width * scale / 100) <= 1);
+        menu.addSubMenu("Interface size", sizes);
+        menu.addSeparator();
+        menu.addItem(1, "Linear knob drag", true, !processor.circularKnobs());
+        menu.addItem(2, "Circular knob drag", true, processor.circularKnobs());
+        show(menu, settings, [this](int result)
+        {
+            if (result == 1 || result == 2) processor.setCircularKnobs(result == 2);
+            else if (auto* editor = findParentComponentOfClass<Editor>())
+                editor->setSize(width * result / 100, height * result / 100);
+        });
+    }
+
+    void aboutDialog()
+    {
+        aboutWindow = std::make_unique<juce::AlertWindow>("About APflex", "APflex v" APFLEX_RELEASE_VERSION "\nCreated by wavelogik\n\n"
+            "A rhythmic multi-effect for VST3 and CLAP. Shape audio with eight step patterns, "
+            "Auto Pan, Multimode Filter, Filter Mod, Enhancer, Flanger, Stereo Delay, and stereo Reverb.\n\n"
+            "Independently written open-source DSP with reference-calibrated controls and room responses. "
+            "Some extended filter modes and interpolated room settings remain approximations.\n\n"
+            "Windows, Linux, and macOS\nAGPL-3.0-only\nhttps://github.com/logik93/APflex",
+            juce::MessageBoxIconType::NoIcon, this);
+        aboutWindow->setLookAndFeel(&theme);
+        aboutWindow->addButton("Close", 1, juce::KeyPress(juce::KeyPress::returnKey), juce::KeyPress(juce::KeyPress::escapeKey));
+        aboutWindow->enterModalState(true, juce::ModalCallbackFunction::create(
+            [safe = juce::Component::SafePointer<Surface>(this)](int)
+            { if (safe) safe->aboutWindow.reset(); }), false);
+    }
+
     void patternMenu()
     {
         juce::PopupMenu menu;
-        menu.addItem(1, "Clear levels");
-        menu.addItem(2, "All steps");
-        menu.addItem(3, "Every 2 steps");
-        menu.addItem(4, "Every 4 steps");
-        menu.addItem(5, "Tie all");
-        menu.addItem(6, "Untie all");
-        menu.addItem(7, "Rotate left");
-        menu.addItem(8, "Rotate right");
+        menu.addItem(9, "Load Preset");
+        menu.addItem(10, "Save Preset");
         menu.addSeparator();
-        menu.addItem(9, "Load pattern...");
-        menu.addItem(10, "Save pattern...");
-        show(menu, patternMenuButton, [this](int r)
+        menu.addItem(1, "Clear");
+        menu.addItem(2, "Vol All");
+        menu.addItem(3, "Vol Every 2");
+        menu.addItem(4, "Vol Every 4");
+        menu.addItem(5, "Tie All");
+        menu.addItem(11, "Randomize");
+        menu.addSeparator();
+        menu.addItem(7, "Move Left");
+        menu.addItem(8, "Move Right");
+        menu.addSeparator();
+        menu.addItem(12, "Midi Trigger On", true, processor.get(midiTrigger) != 0.f);
+        menu.addItem(13, "Midi Trigger Off", true, processor.get(midiTrigger) == 0.f);
+        show(menu, patternMenuButton, [this](int result)
         {
             const auto index = selection;
-            if (r >= 9)
+            if (result == 9 || result == 10)
             {
-                chooseFile(r == 10, r == 10 ? "Save APflex pattern" : "Load APflex or CamelSpace pattern",
-                           r == 10 ? ".apflexpattern" : ".apflexpattern;*.csp",
-                           [this, r, index](const auto& f)
-                           { return r == 10 ? processor.savePattern(f, index) : processor.loadPattern(f, index); });
+                chooseFile(result == 10, result == 10 ? "Save step preset" : "Load step preset",
+                           result == 10 ? ".apflexpattern" : ".apflexpattern;*.csp",
+                           [this, result, index](const auto& file)
+                           { return result == 10 ? processor.savePattern(file, index) : processor.loadPattern(file, index); });
+                return;
+            }
+            if (result == 12 || result == 13)
+            {
+                processor.set(midiTrigger, result == 12 ? 1.f : 0.f);
+                refresh();
                 return;
             }
             auto pattern = processor.readPattern(index);
-            if (r <= 4)
+            if (result <= 4)
             {
-                const int stride = r == 2 ? 1 : r == 3 ? 2 : 4;
-                for (int s = 0; s < stepCount; ++s)
-                    pattern.levels[s] = r != 1 && s % stride == 0 ? 1.f : 0.f;
+                const int stride = result == 2 ? 1 : result == 3 ? 2 : 4;
+                for (int step = 0; step < stepCount; ++step)
+                    pattern.levels[step] = result != 1 && step % stride == 0 ? 1.f : 0.f;
             }
-            if (r == 5 || r == 6) pattern.ties.fill(r == 5);
-            if (r == 7 || r == 8)
+            if (result == 5) pattern.ties.fill(true);
+            if (result == 11)
             {
-                const auto offset = r == 7 ? 1 : stepCount - 1;
+                auto& random = juce::Random::getSystemRandom();
+                for (auto& level : pattern.levels)
+                    level = pattern.velocity ? random.nextFloat() : (random.nextBool() ? 1.f : 0.f);
+            }
+            if (result == 7 || result == 8)
+            {
+                const auto offset = result == 7 ? 1 : stepCount - 1;
                 std::rotate(pattern.levels.begin(), pattern.levels.begin() + offset, pattern.levels.end());
                 std::rotate(pattern.ties.begin(), pattern.ties.begin() + offset, pattern.ties.end());
             }
@@ -1034,6 +1139,8 @@ private:
         {
             for (auto& view : controls)
                 if (view) view->setCircular(circular);
+            for (auto* dial : {&panClock, &modClock, &leftClock, &rightClock, &patternClock})
+                dial->setCircular(circular);
             useCircularKnobs = circular;
         }
         const auto clock = [this](Param sync, Param rate, RhythmDial& dial)
@@ -1074,29 +1181,40 @@ private:
     std::array<juce::TextButton, destinationCount> routes;
     std::array<juce::ComboBox, 2> axisSelectors;
     std::array<juce::TextButton, 2> axisPrevious, axisNext;
-    juce::TextButton previous, next, preset, shuffle, velocity, copy, paste, patternMenuButton;
+    juce::TextButton previous, next, preset, shuffle, velocity, copy, paste, patternMenuButton, settings, about;
 
     std::array<std::unique_ptr<ControlView>, paramCount> controls;
     std::optional<Pattern> clipboard;
     std::unique_ptr<juce::FileChooser> chooser;
+    std::unique_ptr<juce::AlertWindow> aboutWindow;
     juce::String footer;
     bool useCircularKnobs = false;
 };
 
-Editor::Editor(Processor& p) : juce::AudioProcessorEditor(p), surface(std::make_unique<Surface>(p))
+Editor::Editor(Processor& p) : juce::AudioProcessorEditor(p), processor(p), surface(std::make_unique<Surface>(p))
 {
     addAndMakeVisible(*surface);
     setResizable(true, true);
     setResizeLimits(798, 700, 1710, 1500);
     getConstrainer()->setFixedAspectRatio(static_cast<double>(width) / height);
-    setSize(width, height);
+    setSize(processor.editorWidth(), juce::roundToInt(processor.editorWidth() * static_cast<double>(height) / width));
+    ready = true;
+    startTimerHz(15);
 }
 
 Editor::~Editor() = default;
+
+void Editor::timerCallback()
+{
+    const auto remembered = processor.editorWidth();
+    if (remembered != getWidth() && !juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
+        setSize(remembered, juce::roundToInt(remembered * static_cast<double>(height) / width));
+}
 
 void Editor::resized()
 {
     const auto scale = std::min(getWidth() / static_cast<float>(width), getHeight() / static_cast<float>(height));
     surface->setTransform(juce::AffineTransform::scale(scale));
+    if (ready) processor.setEditorWidth(getWidth());
 }
 }

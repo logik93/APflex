@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.8
+
+- Match the reference filter menu names and order, all ten LFO shapes, and the Steps popup actions.
+- Use measured reference ranges and tapers for visible knobs while retaining older natural-value host settings.
+- Remember each editor size in host project state and add Settings and About buttons.
+- Keep new factory and randomized values within the reference dial ranges.
+- Calibrate Flanger Feedback to the measured 0–0.95 range and retain its original first-tap gain.
+- Give CombM negative feedback while preserving existing selector IDs.
+- Match primary low-pass, band-pass, high-pass, Fat, peaking, and notch responses using calibrated equations.
+- Import the physical cutoff value with its full precision.
+- Reproduce measured stereo room responses through streaming convolution with no added plug-in latency.
+- Spread long-tail spectral products across incoming samples and retain preset/state parameter IDs.
+- Verify primary filter gains, stereo room onset, late tails, reset, and convolution history wraps.
+
 ## v0.1.7
 
 - Match reference control positions, proportions, and module ordering while retaining the APflex palette.

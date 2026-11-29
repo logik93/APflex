@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "MeasuredReverb.h"
+#include "APflexResponses.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+
+namespace apflex
+{
+namespace
+{
+constexpr double tau = 6.283185307179586;
+
+float readFloat(const char* bytes)
+{
+    const auto bits = static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[0]))
+        | static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[1])) << 8
+        | static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[2])) << 16
+        | static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[3])) << 24;
+    float result;
+    std::memcpy(&result, &bits, sizeof(result));
+    return result;
+}
+
+std::uint32_t readInt(const char* bytes)
+{
+    std::uint32_t result = 0;
+    for (int i = 0; i < 4; ++i)
+        result |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[i])) << (8 * i);
+    return result;
+}
+}
+
+void MeasuredReverb::Partition::transform(std::vector<Complex>& data, bool inverse) const
+{
+    const int count = block * 2;
+    for (int i = 0; i < count; ++i)
+        if (i < permutation[i])
+            std::swap(data[i], data[permutation[i]]);
+    for (int length = 2; length <= count; length *= 2)
+    {
+        const int half = length / 2, step = count / length;
+        for (int start = 0; start < count; start += length)
+            for (int i = 0; i < half; ++i)
+            {
+                const auto root = inverse ? std::conj(roots[i * step]) : roots[i * step];
+                const auto odd = data[start + i + half] * root;
+                const auto even = data[start + i];
+                data[start + i] = even + odd;
+                data[start + i + half] = even - odd;
+            }
+    }
+    if (inverse)
+        for (auto& value : data)
+            value /= static_cast<float>(count);
+}
+
+void MeasuredReverb::Partition::prepare(int blockSize, const std::array<std::vector<Stereo>, responseCount>& responses)
+{
+    block = blockSize;
+    std::size_t longest = 0;
+    for (const auto& response : responses)
+        longest = std::max(longest, response.size());
+    const auto end = block < 2048 ? std::min(longest, static_cast<std::size_t>(block * 2)) : longest;
+    parts = static_cast<int>((end - static_cast<std::size_t>(block) + block - 1) / block);
+    const int count = block * 2;
+    roots.resize(block);
+    permutation.resize(count);
+    int bits = 0;
+    for (int size = count; size > 1; size /= 2) ++bits;
+    for (int i = 0; i < count; ++i)
+    {
+        int value = i, reverse = 0;
+        for (int bit = 0; bit < bits; ++bit)
+        {
+            reverse = (reverse << 1) | (value & 1);
+            value >>= 1;
+        }
+        permutation[i] = reverse;
+    }
+    for (int i = 0; i < block; ++i)
+        roots[i] = std::polar(1.f, static_cast<float>(-tau * i / count));
+    input.assign(count, {});
+    spectrum.resize(count);
+    history.assign(static_cast<std::size_t>(parts * (block + 1)), {});
+    for (auto& channel : output) channel.assign(count, 0.f);
+    for (auto& channel : pending) channel.assign(block + 1, {});
+    for (int response = 0; response < responseCount; ++response)
+        for (int channel = 0; channel < 2; ++channel)
+        {
+            auto& target = kernels[response][channel];
+            target.resize(static_cast<std::size_t>(parts * (block + 1)));
+            for (int part = 0; part < parts; ++part)
+            {
+                std::fill(spectrum.begin(), spectrum.end(), Complex{});
+                for (int i = 0; i < block; ++i)
+                {
+                    const auto at = static_cast<std::size_t>(block + part * block + i);
+                    if (at < responses[response].size()) spectrum[i] = responses[response][at][channel];
+                }
+                transform(spectrum, false);
+                std::copy_n(spectrum.begin(), block + 1, target.begin() + part * (block + 1));
+            }
+        }
+    reset();
+}
+
+void MeasuredReverb::Partition::reset()
+{
+    position = historyPosition = outputPosition = 0;
+    std::fill(input.begin(), input.end(), Complex{});
+    std::fill(history.begin(), history.end(), Complex{});
+    for (auto& channel : output) std::fill(channel.begin(), channel.end(), 0.f);
+    for (auto& channel : pending) std::fill(channel.begin(), channel.end(), Complex{});
+}
+
+void MeasuredReverb::Partition::render(int response, float blend)
+{
+    const int count = block * 2;
+    transform(input, false);
+    std::copy_n(input.begin(), block + 1, history.begin() + historyPosition * (block + 1));
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        const auto& first = kernels[response][channel];
+        const auto& second = kernels[response + 1][channel];
+        for (int i = 0; i <= block; ++i)
+        {
+            const auto kernel = first[i] + blend * (second[i] - first[i]);
+            const auto value = pending[channel][i] + input[i] * kernel;
+            spectrum[i] = value;
+            if (i > 0 && i < block) spectrum[count - i] = std::conj(value);
+        }
+        spectrum[0].imag(0.f);
+        spectrum[block].imag(0.f);
+        transform(spectrum, true);
+        for (int i = 0; i < count - 1; ++i)
+            output[channel][(outputPosition + i) % count] += spectrum[i].real();
+    }
+    std::fill(input.begin(), input.end(), Complex{});
+    historyPosition = (historyPosition + 1) % parts;
+}
+
+void MeasuredReverb::Partition::accumulatePast(int response, float blend)
+{
+    const int count = block + 1;
+    const int bins = position == block - 1 ? 2 : 1;
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        const auto& first = kernels[response][channel];
+        const auto& second = kernels[response + 1][channel];
+        Complex sums[2] {};
+        int past = historyPosition == 0 ? parts - 1 : historyPosition - 1;
+        for (int part = 1; part < parts; ++part)
+        {
+            const int offset = part * count + position;
+            const int inputOffset = past * count + position;
+            for (int i = 0; i < bins; ++i)
+            {
+                const auto kernel = first[offset + i] + blend * (second[offset + i] - first[offset + i]);
+                sums[i] += history[inputOffset + i] * kernel;
+            }
+            if (--past < 0) past = parts - 1;
+        }
+        for (int i = 0; i < bins; ++i) pending[channel][position + i] = sums[i];
+    }
+}
+
+MeasuredReverb::Stereo MeasuredReverb::Partition::tick(float value, int response, float blend)
+{
+    if (position == 0)
+    {
+        frameResponse = response;
+        frameBlend = blend;
+    }
+    // Spread the long-tail frequency products across the incoming audio samples.
+    // Only the current input FFT and the first kernel partition remain at the block boundary.
+    accumulatePast(frameResponse, frameBlend);
+    Stereo result {output[0][outputPosition], output[1][outputPosition]};
+    output[0][outputPosition] = output[1][outputPosition] = 0.f;
+    outputPosition = (outputPosition + 1) % (block * 2);
+    input[position] = value;
+    if (++position == block)
+    {
+        render(frameResponse, frameBlend);
+        position = 0;
+    }
+    return result;
+}
+
+void MeasuredReverb::prepare(double sampleRate)
+{
+    const char* data = APflexResponses::RoomResponses_bin;
+    const auto sourceRate = static_cast<double>(readInt(data + 4));
+    const char* values = data + 12 + responseCount * 8;
+    for (int r = 0; r < responseCount; ++r)
+        responsePositions[r] = readFloat(data + 12 + responseCount * 4 + r * 4);
+    std::array<std::vector<Stereo>, responseCount> responses;
+    for (int r = 0; r < responseCount; ++r)
+    {
+        const auto length = readInt(data + 12 + r * 4);
+        auto& response = responses[r];
+        const double increment = sourceRate / sampleRate;
+        response.resize(static_cast<std::size_t>(std::ceil(length / increment)));
+        for (std::size_t i = 0; i < response.size(); ++i)
+        {
+            const auto position = std::min(static_cast<double>(length - 1), i * increment);
+            const auto first = static_cast<std::uint32_t>(position);
+            const auto second = std::min(first + 1, length - 1);
+            const auto blend = static_cast<float>(position - first);
+            for (int c = 0; c < 2; ++c)
+            {
+                const auto a = readFloat(values + (first * 2 + c) * 4);
+                const auto b = readFloat(values + (second * 2 + c) * 4);
+                response[i][c] = static_cast<float>(increment) * (a + blend * (b - a));
+            }
+        }
+        values += length * 8;
+    }
+    activeHead = false;
+    head = {};
+    for (int r = 0; r < responseCount; ++r)
+        for (std::size_t i = 0; i < std::min<std::size_t>(headSize, responses[r].size()); ++i)
+        {
+            head[r][i] = responses[r][i];
+            activeHead = activeHead || head[r][i][0] != 0.f || head[r][i][1] != 0.f;
+        }
+    partitions.clear();
+    partitions.reserve(4);
+    for (int size : {256, 512, 1024, 2048})
+    {
+        bool nonzero = false;
+        for (const auto& response : responses)
+        {
+            const auto end = size < 2048 ? std::min(response.size(), static_cast<std::size_t>(size * 2)) : response.size();
+            for (std::size_t i = size; i < end; ++i)
+                nonzero = nonzero || response[i][0] != 0.f || response[i][1] != 0.f;
+        }
+        if (nonzero)
+        {
+            partitions.emplace_back();
+            partitions.back().prepare(size, responses);
+        }
+    }
+    reset();
+}
+
+void MeasuredReverb::reset()
+{
+    inputHistory.fill(0.f);
+    headPosition = 0;
+    for (auto& partition : partitions) partition.reset();
+}
+
+void MeasuredReverb::configure(float size)
+{
+    const auto position = std::clamp(size, 0.f, 1.f);
+    const auto upper = std::upper_bound(responsePositions.begin(), responsePositions.end(), position);
+    currentResponse = std::clamp(static_cast<int>(upper - responsePositions.begin()) - 1, 0, responseCount - 2);
+    responseBlend = (position - responsePositions[currentResponse])
+        / (responsePositions[currentResponse + 1] - responsePositions[currentResponse]);
+}
+
+std::array<float, 2> MeasuredReverb::tick(float left, float right)
+{
+    Stereo result {};
+    const auto input = left + right;
+    if (activeHead)
+    {
+        inputHistory[headPosition] = input;
+        for (int tap = 0; tap < headSize; ++tap)
+        {
+            const auto past = inputHistory[(headPosition + headSize - tap) % headSize];
+            for (int c = 0; c < 2; ++c)
+                result[c] += past * (head[currentResponse][tap][c]
+                    + responseBlend * (head[currentResponse + 1][tap][c] - head[currentResponse][tap][c]));
+        }
+        headPosition = (headPosition + 1) % headSize;
+    }
+    for (auto& partition : partitions)
+    {
+        const auto wet = partition.tick(input, currentResponse, responseBlend);
+        result[0] += wet[0];
+        result[1] += wet[1];
+    }
+    return result;
+}
+}

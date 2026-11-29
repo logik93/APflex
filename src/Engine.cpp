@@ -43,7 +43,10 @@ float waveform(double phase, int shape)
         case 4: return t < .5f ? 1.f : -1.f;
         case 5: return hashNoise(std::floor(phase));
         case 6: return interpolate(hashNoise(std::floor(phase)), hashNoise(std::floor(phase) + 1.0),
-                                   t * t * (3.f - 2.f * t));
+                                   t);
+        case 7: return -static_cast<float>(std::sin(phase * tau));
+        case 8: return 4.f * std::abs(t - .5f) - 1.f;
+        case 9: return t < .5f ? -1.f : 1.f;
         default: return static_cast<float>(std::sin(phase * tau));
     }
 }
@@ -106,7 +109,7 @@ void Engine::prepare(double sampleRate)
     for (auto& line : flange) line.prepare(static_cast<std::size_t>(rate * .04));
     for (auto& line : delay) line.prepare(static_cast<std::size_t>(rate * 36.0));
     for (auto& line : comb) line.prepare(static_cast<std::size_t>(rate * .055));
-    room.prepare(rate, 0); // Use the Hall network for a diffuse onset.
+    room.prepare(rate);
     coefficient = smoothCoefficient(.008, rate);
     gateCoefficient = smoothCoefficient(.001, rate);
     combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
@@ -190,16 +193,13 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         flangeBase = flangeTargetBase;
         flangeSweep = flangeTargetSweep;
     }
-    targetGain = std::pow(10.f, settings[output] / 20.f);
+    targetGain = settings[output] <= -220.f ? 0.f : std::pow(10.f, settings[output] / 20.f);
     const auto echoCutoff = std::min(static_cast<double>(settings[delayCutoff]), rate * .44);
     echoLowPass = static_cast<float>(std::tan(tau * .5 * echoCutoff / rate));
     echoDamping = .984f + 1.2975f * echoLowPass;
     const auto q = settings[resonance] * .01f;
     damping = 1.f / (1.f + 6.f * q);
-    peakDamping = 1.f / (1.679f + q * (1.397f + 1.765f * q));
-    peakBoost = .246f + q * (1.32f + .575f * q);
-    bandDamping = .708f + 9.85f * std::pow(q, 1.7f);
-    notchDamping = .00694f + 7.36f * std::pow(q, 1.57f);
+    cutoffControlDistance = std::pow(10.f, (80.f - settings[cutoff]) / 3980.f);
     const auto leftFeel = static_cast<int>(settings[delayFeel]);
     const auto rightFeel = static_cast<int>(settings[delayRightFeel]);
     for (int ch = 0; ch < 2; ++ch)
@@ -218,15 +218,7 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     {
         configuredRoomSize = settings[reverbSize];
         const float size = configuredRoomSize * .01f;
-        logisth::ReverbControls controls;
-        constexpr std::array<float, 5> decays {.2f, .51f, .53f, 1.31f, 6.09f};
-        constexpr std::array<float, 5> damping {.7f, .474f, .374f, .502f, .68f};
-        const auto position = size * 4.f;
-        const auto lower = std::min(3, static_cast<int>(position));
-        const auto fraction = position - static_cast<float>(lower);
-        controls.reverbDecay = interpolate(decays[lower], decays[lower + 1], fraction);
-        // Size changes the decay. The measured onset remains fixed across the range.
-        room.configure(controls, .53846f, interpolate(damping[lower], damping[lower + 1], fraction));
+        room.configure(size);
     }
     controlCountdown = 0;
 }
@@ -313,10 +305,33 @@ double Engine::lfoPhase(double& phase, Param sync, Param division, Param feel, P
         : free;
 }
 
+float Engine::cutoffFrequency() const
+{
+    const auto distance = std::max(std::min(.0001f, cutoffControlDistance), cutoffControlDistance - .5f * modValue);
+    const auto frequency = 80.f - 3980.f * std::log10(distance);
+    return std::clamp(frequency, 20.f, static_cast<float>(std::min(20000.0, rate * .45)));
+}
+
 void Engine::updateControl()
 {
-    const auto modulated = std::clamp(settings[cutoff] * std::exp2(modValue * 4.98f), 20.f,
-                                     static_cast<float>(std::min(20000.0, rate * .45)));
+    const auto modulated = cutoffFrequency();
+    const auto angle = static_cast<float>(tau * modulated / rate);
+    const auto bandwidthScale = .3465735903f * angle / std::sin(angle);
+    const auto band = [bandwidthScale](float octaves)
+    {
+        return std::min(1.e6f, 2.f * std::sinh(bandwidthScale * octaves));
+    };
+    const auto resonanceAmount = settings[resonance] * .01f;
+    const auto baseDamping = band(1.f);
+    const auto peakAmplitude = std::pow(10.f, (3.f + 18.f * resonanceAmount) / 40.f);
+    peakDamping = baseDamping / peakAmplitude;
+    peakBoost = baseDamping * (peakAmplitude - 1.f / peakAmplitude);
+    bandDamping = band(1.f + 6.f * resonanceAmount);
+    notchDamping = band(.01f + 6.f * resonanceAmount);
+    const auto fatAmplitude = std::pow(10.f, (4.f + 24.f * resonanceAmount) / 40.f);
+    fatPeakDamping = baseDamping / fatAmplitude;
+    fatPeakBoost = baseDamping * (fatAmplitude - 1.f / fatAmplitude);
+    fatBandDamping = band(3.f + 18.f * resonanceAmount);
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
 }
 
@@ -363,18 +378,15 @@ float Engine::processFilter(float input, int channel, int type)
         case 0: return first.process(input, g, damping, 0);
         case 1:
         {
-            const auto band = first.process(input, g, peakDamping, 1);
-            const auto correction = second.process(band, g, bandDamping, 1);
-            return bandDamping * (band + (.5f / peakDamping - bandDamping) * correction);
+            const auto peak = input + peakBoost * first.process(input, g, peakDamping, 1);
+            return bandDamping * second.process(peak, g, bandDamping, 1);
         }
         case 2: return first.process(input, g, damping, 2);
-        case 3: return second.process(first.process(input, g, .7654f * damping, 0), g, 1.8476f * damping, 0);
+        case 3: return second.process(first.process(input, g, .76536686f * damping, 0), g, 1.84775907f * damping, 0);
         case 4:
         {
-            const auto band = first.process(input, g, .67f * peakDamping, 1);
-            const auto k = std::min(24.f, 2.48f + 5.f * (bandDamping - .708f));
-            const auto correction = second.process(band, g, k, 1);
-            return 1.75f * std::tanh(k * (band + (1.f - k) * correction) / 1.75f);
+            const auto peak = input + fatPeakBoost * first.process(input, g, fatPeakDamping, 1);
+            return fatBandDamping * second.process(peak, g, fatBandDamping, 1);
         }
         case 5: return first.process(input, g, damping / 3.f, 2);
         case 6: return input + peakBoost * first.process(input, g, peakDamping, 1);
@@ -386,10 +398,9 @@ float Engine::processFilter(float input, int channel, int type)
 void Engine::processReverb(float& left, float& right)
 {
     const auto wet = room.tick(left, right);
-    const auto blend = settings[reverbMix] * .005f;
-    constexpr float wetGain = 4.3f;
-    left = interpolate(left, wetGain * wet[0], blend);
-    right = interpolate(right, wetGain * wet[1], blend);
+    const auto blend = settings[reverbMix] * .01f;
+    left = left * (1.f - .5f * blend) + wet[0] * blend;
+    right = right * (1.f - .5f * blend) + wet[1] * blend;
 }
 
 void Engine::process(float& left, float& right)
@@ -446,11 +457,7 @@ void Engine::process(float& left, float& right)
     {
         if (settings[filterOn] && type == 8)
         {
-            // Calibrate the sweep around Cutoff, then continue at a fixed slope at either end.
-            const auto center = std::clamp(modValue, -.16f, .16f);
-            const auto octaves = modValue * (2.71f - center * (1.5f - 3.8f * center));
-            const auto hz = std::clamp<double>(settings[cutoff] * std::exp2(octaves), 20.0, rate * .45);
-            targetCombOffset = static_cast<float>(std::round(rate / hz));
+            targetCombOffset = static_cast<float>(std::round(rate / cutoffFrequency()));
             if (combOffset == 0.f)
                 combOffset = targetCombOffset;
         }
@@ -468,7 +475,7 @@ void Engine::process(float& left, float& right)
     }
     if (settings[filterOn] && type == 9)
     {
-        const auto hz = std::clamp(settings[cutoff] * std::exp2(4.98 * modValue), 20.0, rate * .45);
+        const auto hz = cutoffFrequency();
         ringPhase = wrap(ringPhase + hz / rate);
         ring = static_cast<float>(std::sin(tau * ringPhase));
     }
@@ -495,7 +502,8 @@ void Engine::process(float& left, float& right)
                     const auto amount = static_cast<float>(combFadeRemaining) / static_cast<float>(combFadeSamples);
                     tap = interpolate(tap, comb[c].read(previousCombOffset), amount);
                 }
-                comb[c].push(x + tap * std::min(.94f, settings[resonance] * .0099f));
+                comb[c].push(x + tap * (selectedType == 10 ? -1.f : 1.f)
+                    * std::min(.94f, settings[resonance] * .0099f));
                 wet = tap - combDC[c];
                 combDC[c] += combDCCoefficient * wet;
             }
@@ -517,8 +525,7 @@ void Engine::process(float& left, float& right)
         {
             const auto sweep = static_cast<float>(.5 + .5 * std::sin((flangePhase + .25 * c) * tau));
             const auto tap = flange[c].read(flangeBase + sweep * flangeSweep);
-            // Keep the sum of the absolute gains in the feedback line at unity.
-            flange[c].push(flangeInput * (1.f - std::abs(flangeLoop)) + tap * flangeLoop);
+            flange[c].push(flangeInput + tap * flangeLoop);
             x = interpolate(x, tap, .5f * flangeWet);
         }
         else

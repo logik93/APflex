@@ -262,18 +262,23 @@ void testCombResponse()
     s.values[filterMix] = 100;
     Engine e;
     e.prepare(rate);
-    e.beginBlock(s, {});
-    for (int n = 0; n <= 154; ++n)
+    for (int type : {8, 10})
     {
-        float l = n == 0 ? .5f : 0.f, r = 0.f;
-        e.process(l, r);
-        require(r == 0.f, "Comb keeps its feedback paths independent");
-        if (n < 77)
-            require(l == 0.f, "A fully wet comb has no undelayed output");
-        if (n == 77)
-            require(std::abs(l - .5f) < .0001f, "The first comb tap is one cutoff period later at unity gain");
-        if (n == 154)
-            require(std::abs(l - .37834f) < .0001f, "Comb resonance controls repeat gain");
+        s.values[filterType] = static_cast<float>(type);
+        e.reset();
+        e.beginBlock(s, {});
+        for (int n = 0; n <= 154; ++n)
+        {
+            float l = n == 0 ? .5f : 0.f, r = 0.f;
+            e.process(l, r);
+            require(r == 0.f, "Comb keeps its feedback paths independent");
+            if (n < 77)
+                require(l == 0.f, "A fully wet comb has no undelayed output");
+            if (n == 77)
+                require(std::abs(l - .5f) < .0001f, "The first comb tap is one cutoff period later at unity gain");
+            if (n == 154)
+                require(std::abs(l - (type == 8 ? .37834f : -.37901f)) < .0001f, "CombP and CombM use opposite feedback polarities");
+        }
     }
 }
 
@@ -299,12 +304,15 @@ void testFlangerContinuity()
 
     s.values[flangeFeedback] = 90;
     e.beginBlock(s, {});
-    for (int i = 0; i < 18000; ++i)
+    for (int i = 0; i < 48000; ++i)
     {
         const auto sample = processConstant(e, 1, .5f);
-        require(std::isfinite(sample) && std::abs(sample) <= .501f,
-                "High flanger feedback must not boost a steady signal above its input peak");
+        require(std::isfinite(sample) && std::abs(sample) <= 2.751f,
+                "High flanger feedback remains finite across repeated buffer wraps");
     }
+
+    require(std::abs(processConstant(e, 1000, .5f) - 2.75f) < .02f,
+            "Flanger steady gain follows the reference feedback loop");
 
     s.values[flangeFeedback] = -90;
     e.beginBlock(s, {});
@@ -353,6 +361,31 @@ void testFlangerSpread()
     }
 }
 
+void testFlangerFeedback()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[flangeOn] = 1;
+    s.values[flangeDelay] = 5;
+    s.values[flangeRate] = s.values[flangeDepth] = 0;
+    s.values[flangeFeedback] = 47.5f;
+    s.values[flangeMix] = 100;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {});
+    processConstant(e, 6000, 0.f);
+    float first = 0.f;
+    for (int n = 0; n <= 480; ++n)
+    {
+        float l = n == 0 ? .02f : 0.f, r = 0.f;
+        e.process(l, r);
+        if (n == 240) first = l;
+        if (n == 480)
+            require(std::abs(first - .005f) < 1.e-6f && std::abs(l / first - .475f) < .00001f,
+                    "Flanger feedback retains first-tap gain and repeats at the measured 0.475 coefficient");
+    }
+}
+
 void testReverbResponse()
 {
     auto s = defaults();
@@ -377,10 +410,61 @@ void testReverbResponse()
         if (n > 0 && (std::abs(l) > .00005f || std::abs(r) > .00005f))
             lastWet = n;
         wetPeak = std::max(wetPeak, std::abs(r));
+        if (n == 1215)
+            require(std::abs(l - .000171356f) < 2.e-8f, "The first left reverb reflection matches the measured onset");
+        if (n == 1240)
+            require(std::abs(r - .000171356f) < 2.e-8f, "The first right reverb reflection matches the measured stereo offset");
     }
     require(firstRight >= 1152 && firstRight <= 1296, "Mid-size reverb starts around 25 ms");
     require(wetPeak > .0015f && wetPeak < .004f, "Mid-size reverb has a diffuse wet return");
-    require(lastWet > 19000 && lastWet < 30000, "Mid-size reverb decays below the test threshold in about half a second");
+    require(lastWet >= 34740 && lastWet <= 34780, "Mid-size reverb matches the measured decay threshold");
+}
+
+void testReverbLongTail()
+{
+    MeasuredReverb room;
+    room.prepare(rate);
+    room.configure(1.f);
+    for (int n = 0; n < 200000; ++n)
+    {
+        const auto wet = room.tick(n == 0 ? 1.f : 0.f, 0.f);
+        if (n == 100000)
+            require(std::abs(wet[0] - .0000452844f) < 2.e-8f,
+                    "The late reverb matches its measured response across FFT history wraps");
+        if (n > 170000)
+            require(std::abs(wet[0]) + std::abs(wet[1]) < 1.e-7f,
+                    "Completed convolution tails must not reappear when history wraps");
+    }
+    room.reset();
+    for (int n = 0; n < 10000; ++n)
+    {
+        const auto wet = room.tick(0.f, 0.f);
+        require(wet[0] == 0.f && wet[1] == 0.f, "Reset clears every convolution partition");
+    }
+}
+
+void testPrimaryFilters()
+{
+    constexpr std::array<float, 8> firstSample {.001650073f, .138532251f, .988253772f, .000002706f,
+                                              .767618418f, .994949937f, 1.042530775f, .907802045f};
+    Engine e;
+    e.prepare(rate);
+    for (int type = 0; type < 8; ++type)
+    {
+        auto s = defaults();
+        s.values[gateOn] = 0;
+        s.values[filterOn] = 1;
+        s.values[filterMix] = 100;
+        s.values[filterType] = static_cast<float>(type);
+        s.values[cutoff] = 623.9751f;
+        s.values[resonance] = 50.f;
+        e.reset();
+        e.beginBlock(s, {});
+        float l = .02f, r = 0.f;
+        e.process(l, r);
+        require(std::abs(l / .02f - firstSample[type]) < .00001f,
+                "Primary filter impulse gain matches the reference at half resonance");
+    }
 }
 
 void testModesAndBypass()
@@ -418,6 +502,34 @@ void testModesAndBypass()
     }
 }
 
+void testInvertedLfos()
+{
+    for (const auto shapes : {std::array<int, 2>{0, 7}, std::array<int, 2>{1, 8}, std::array<int, 2>{4, 9}})
+    {
+        Engine ordinary, inverted;
+        ordinary.prepare(rate);
+        inverted.prepare(rate);
+        auto s = defaults();
+        s.values[gateOn] = 0;
+        s.values[panOn] = 1;
+        s.values[panDepth] = 100;
+        s.values[panSync] = 0;
+        s.values[panRate] = 8;
+        s.values[panShape] = static_cast<float>(shapes[0]);
+        ordinary.beginBlock(s, {});
+        s.values[panShape] = static_cast<float>(shapes[1]);
+        inverted.beginBlock(s, {});
+        for (int n = 0; n < 12000; ++n)
+        {
+            float l = 1.f, r = 1.f, il = 1.f, ir = 1.f;
+            ordinary.process(l, r);
+            inverted.process(il, ir);
+            require(std::abs(l + il - 2.f) < .00001f && std::abs(r + ir - 2.f) < .00001f,
+                    "Inverted LFO shapes reverse the complete panning trajectory");
+        }
+    }
+}
+
 void testFactory()
 {
     for (int i = 0; i < factoryCount; ++i)
@@ -425,6 +537,8 @@ void testFactory()
         const auto settings = factoryPreset(i);
         require(settings.values == factoryPreset(i).values
                 && settings.patterns[0].levels == factoryPreset(i).patterns[0].levels, "Repeatable presets");
+        require(settings[cutoff] >= 80.f && settings[flangeFeedback] >= 0.f && settings[length] >= 2.f,
+                "New factory settings fit the reference cutoff, feedback, and Length dials");
         for (std::size_t p = 0; p < paramCount; ++p)
             require(settings.values[p] >= specs[p].minimum && settings.values[p] <= specs[p].maximum,
                     "All factory values inside their registered ranges");
@@ -442,8 +556,12 @@ int main()
     testCombResponse();
     testFlangerContinuity();
     testFlangerSpread();
+    testFlangerFeedback();
     testReverbResponse();
+    testReverbLongTail();
+    testPrimaryFilters();
     testModesAndBypass();
+    testInvertedLfos();
     testFactory();
     std::cout << "Sequencer, MIDI, panning, echoes, flanger, filter modes, tails, bypass and all 128 factory presets passed.\n";
 }

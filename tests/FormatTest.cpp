@@ -80,6 +80,38 @@ void guiTest(const clap_plugin_t* plugin, Display* display, const std::vector<po
     auto resizedHeight = height * 3 / 4;
     require(gui->adjust_size(plugin, &resizedWidth, &resizedHeight)
             && gui->set_size(plugin, resizedWidth, resizedHeight), "Resize the embedded editor");
+    // Save the resized instance, replace its size, then reload into a new editor.
+    const auto* state = static_cast<const clap_plugin_state_t*>(plugin->get_extension(plugin, CLAP_EXT_STATE));
+    std::vector<std::uint8_t> saved;
+    clap_ostream_t output {&saved, [](const clap_ostream_t* stream, const void* data, uint64_t size) -> int64_t
+    {
+        auto& bytes = *static_cast<std::vector<std::uint8_t>*>(stream->ctx);
+        const auto* begin = static_cast<const std::uint8_t*>(data);
+        bytes.insert(bytes.end(), begin, begin + size);
+        return static_cast<int64_t>(size);
+    }};
+    require(state && state->save(plugin, &output), "Save resized editor state");
+    require(gui->set_size(plugin, width, height), "Replace saved editor size");
+    gui->destroy(plugin);
+    struct SavedReader { const std::vector<std::uint8_t>& bytes; std::size_t position = 0; } reader {saved};
+    clap_istream_t input {&reader, [](const clap_istream_t* stream, void* data, uint64_t size) -> int64_t
+    {
+        auto& source = *static_cast<SavedReader*>(stream->ctx);
+        const auto length = std::min<std::size_t>(size, source.bytes.size() - source.position);
+        std::memcpy(data, source.bytes.data() + source.position, length);
+        source.position += length;
+        return static_cast<int64_t>(length);
+    }};
+    require(state->load(plugin, &input) && gui->create(plugin, CLAP_WINDOW_API_X11, false), "Reload resized editor");
+    uint32_t rememberedWidth = 0, rememberedHeight = 0;
+    require(gui->get_size(plugin, &rememberedWidth, &rememberedHeight)
+            && rememberedWidth == resizedWidth && rememberedHeight == resizedHeight,
+            "Editor dimensions survive state save, replacement, and reopening");
+    gui->destroy(plugin);
+    require(gui->create(plugin, CLAP_WINDOW_API_X11, false)
+            && gui->get_size(plugin, &rememberedWidth, &rememberedHeight)
+            && rememberedWidth == resizedWidth && rememberedHeight == resizedHeight,
+            "Closing and reopening retains the resized dimensions");
     require(gui->set_size(plugin, width, height), "Restore the embedded editor size");
     XResizeWindow(display, parent, width, height);
     clap_window_t window {};
@@ -166,6 +198,21 @@ void clapTest(const char* path, bool gui, int hold)
             "CLAP stereo input");
     const auto* params = static_cast<const clap_plugin_params_t*>(plugin->get_extension(plugin, CLAP_EXT_PARAMS));
     require(params && params->count(plugin) > 300, "CLAP automation includes sequencer steps");
+    bool muteTextVerified = false;
+    for (uint32_t i = 0; i < params->count(plugin); ++i)
+    {
+        clap_param_info_t parameter {};
+        if (params->get_info(plugin, i, &parameter) && std::strcmp(parameter.name, "Output") == 0)
+        {
+            double muted = -1;
+            char label[64] {};
+            require(params->text_to_value(plugin, parameter.id, "-inf dB", &muted) && muted == 0.0
+                    && params->value_to_text(plugin, parameter.id, muted, label, sizeof(label))
+                    && std::strcmp(label, "-inf dB") == 0, "CLAP master mute text round-trips");
+            muteTextVerified = true;
+        }
+    }
+    require(muteTextVerified, "CLAP exposes the master output parameter");
     const auto* state = static_cast<const clap_plugin_state_t*>(plugin->get_extension(plugin, CLAP_EXT_STATE));
     require(state != nullptr, "CLAP state extension");
 

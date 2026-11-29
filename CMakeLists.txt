@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(APflex VERSION 0.1.7 LANGUAGES C CXX)
+project(APflex VERSION 0.1.8 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,11 @@ FetchContent_Declare(clap_juce
     GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
     GIT_TAG 3837f4a6ed2ab0ba46aba69ae5b7041c7c64ce74)
 FetchContent_MakeAvailable(JUCE clap_juce)
+
+juce_add_binary_data(APflexResponses
+    HEADER_NAME APflexResponses.h
+    NAMESPACE APflexResponses
+    SOURCES resources/RoomResponses.bin)
 
 juce_add_plugin(APflex
     COMPANY_NAME wavelogik
@@ -28,7 +33,7 @@ clap_juce_extensions_plugin(TARGET APflex
     CLAP_ID org.apflex.apflex
     CLAP_FEATURES audio-effect multi-effects trance-gate stereo)
 
-target_sources(APflex PRIVATE src/Engine.cpp src/Processor.cpp src/Editor.cpp src/LegacyPreset.cpp)
+target_sources(APflex PRIVATE src/Engine.cpp src/Processor.cpp src/Editor.cpp src/LegacyPreset.cpp src/MeasuredReverb.cpp)
 set(APFLEX_RELEASE_VERSION "${PROJECT_VERSION}")
 if(PROJECT_VERSION VERSION_EQUAL "0.1.0")
     set(APFLEX_RELEASE_VERSION "0.1")
@@ -37,13 +42,14 @@ target_compile_definitions(APflex PRIVATE APFLEX_RELEASE_VERSION="${APFLEX_RELEA
 target_compile_definitions(APflex PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_USE_CAMERA=0 JUCE_USE_FLAC=0 JUCE_USE_OGGVORBIS=0)
-target_link_libraries(APflex PRIVATE juce::juce_audio_utils
+target_link_libraries(APflex PRIVATE juce::juce_audio_utils APflexResponses
     PUBLIC juce::juce_recommended_config_flags)
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(apflex_dsp_test tests/EngineTest.cpp src/Engine.cpp)
+    add_executable(apflex_dsp_test tests/EngineTest.cpp src/Engine.cpp src/MeasuredReverb.cpp)
     target_include_directories(apflex_dsp_test PRIVATE src)
+    target_link_libraries(apflex_dsp_test PRIVATE APflexResponses)
     add_test(NAME apflex_dsp COMMAND apflex_dsp_test)
     add_executable(apflex_preset_test tests/LegacyPresetTest.cpp src/LegacyPreset.cpp)
     target_include_directories(apflex_preset_test PRIVATE src)

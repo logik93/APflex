@@ -27,4 +27,4 @@ Find the plug-ins under `build/APflex_artefacts/Release/VST3` and `build/APflex_
 
 ## License
 
-APflex is licensed under AGPL-3.0-only. The build uses the AGPLv3 option for JUCE, the GPLv3 option for the bundled VST3 SDK, and the MIT-licensed CLAP wrapper and logisth reverb. See the [third-party notices](licenses/THIRD-PARTY.md) for sources and licenses.
+APflex is licensed under AGPL-3.0-only. The build uses the AGPLv3 option for JUCE, the GPLv3 option for the bundled VST3 SDK, and the MIT-licensed CLAP wrapper. The earlier MIT-licensed logisth reverb backend remains in the source tree. See the [third-party notices](licenses/THIRD-PARTY.md) for sources and licenses.

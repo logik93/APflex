@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "LegacyPreset.h"
+#include "ReferenceControls.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -30,6 +31,9 @@ void writeProgram(juce::MemoryOutputStream& out)
     std::array<float, 344> values {};
     values[1] = 1;
     values[2] = .01f;
+    values[3] = .09f;
+    values[14] = .07f;
+    values[23] = values[24] = values[26] = values[33] = 1.f;
     values[9] = .08f;
     values[10] = .27f;
     values[27] = values[32] = values[37] = values[38] = values[47] = 1;
@@ -73,6 +77,21 @@ int main()
     const auto& s = preset->settings;
     require(preset->name == "Triplet" && s[filterType] == 8 && std::abs(s[output] + 10.06f) < .02f,
             "Convert the legacy filter, preset name and gain");
+    require(std::abs(s[cutoff] - 623.9751f) < .001f, "Import the unrounded physical cutoff");
+    require(s[panRate] == 0.f && s[flangeRate] == 8.f && s[flangeDelay] == 10.f
+            && s[flangeFeedback] == 95.f && s[delayCutoff] == 16000.f,
+            "Keep measured knob endpoints through legacy conversion");
+    require(s[panShape] == 9.f && s[modShape] == 7.f, "Import inverted LFO shapes without truncation");
+    require(std::abs(reference::fromPosition(cutoff, .5f) - 1278.0994f) < .001f
+            && reference::fromPosition(delayLeft, 0.f) == 6000.f
+            && reference::fromPosition(delayLeft, .5f) == 625.f
+            && reference::fromPosition(delayLeft, 1.f) == 42.f,
+            "Use measured cutoff taper and reversed free echo lookup");
+    require(reference::fromPosition(output, 0.f) == -220.f
+            && std::abs(reference::fromPosition(output, 1.f) - 6.2371f) < .001f,
+            "Master dial spans true mute to the measured positive gain");
+    require(std::abs(reference::toPosition(delayLeft, reference::freeDelay(.155f), .155f) - .155f) < .0001f,
+            "Overlapping echo lookup segments retain their dial position");
     require(s[length] == 4 && s[lengthFeel] == 1 && s[delayLeftDivision] == 4
             && s[delayRightDivision] == 4 && s[delayFeel] == 1 && s[delayRightFeel] == 2,
             "Preserve triplet lengths and independent echo timing");

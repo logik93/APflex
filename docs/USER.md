@@ -1,4 +1,4 @@
-# APflex v0.1.7 User Guide
+# APflex v0.1.8 User Guide
 
 APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
@@ -24,14 +24,14 @@ VST3 supports mono and stereo tracks. CLAP exposes stereo ports in this version.
 
 ## Step sequencer
 
-The eight tabs select a pattern for editing. Each pattern has 16 steps. With **Variable** enabled, each column can have any level from 0% to 100%. With **Variable** disabled, steps are either off or full.
+The eight tabs select a pattern for editing. Each pattern has 16 steps. With **VOL** enabled, each column can have any level from 0% to 100%. With **VOL** disabled, steps are either off or full.
 
-**Gate**, **Pan**, and **Filter** assign the selected pattern to a destination. Assigning a destination enables its module and selects **Steps** for Auto Pan or Filter Mod where applicable. Each destination loops through its routed patterns in ascending order. The colored marks at the top of each column show the current step for each destination. The gate can alternate between patterns 1 and 2 while the filter loops pattern 3.
+**GATE**, **PAN**, and **FILTER** assign the selected pattern to a destination. Assigning a destination enables its module and selects **Steps** for Auto Pan or Filter Mod where applicable. Each destination loops through its routed patterns in ascending order. The colored marks at the top of each column show the current step for each destination. The gate can alternate between patterns 1 and 2 while the filter loops pattern 3.
 
-- **Bars** sets the duration of a complete pattern in host bars. **Timing** selects straight, triplet, or dotted timing.
+- **Length** sets a complete pattern from 16/1 dotted to 1/2 triplet. Dotted (*), straight, and triplet (T) values share the knob.
 - **Attack**, **Sustain**, and **Decay** set envelope times as percentages of the current step. Decay has a minimum fade of 5% of the step. A tie glides directly to the next level from the end of Sustain through the next Attack.
-- **Swing** delays the second step of each pair while keeping the pair's total duration fixed.
-- **Copy** and **Paste** transfer levels, ties, step mode, and assignments. **Steps** also contains fill, rotate, tie, and pattern file commands.
+- **Shuffle** delays the second step of each pair while keeping the pair's total duration fixed.
+- **Copy** and **Paste** transfer levels, ties, step mode, and assignments. **Steps** opens the pattern menu listed below.
 
 For the sequence to start at the right musical position, the DAW must supply its beat position. If that position is unavailable, the sequencer uses an internal clock at the host's tempo or 120 BPM when the host supplies no tempo.
 
@@ -43,15 +43,15 @@ The XY pad and output meter are above the sequencer. Auto Pan, Multimode Filter,
 | --- | --- |
 | Trance Gate | Changes the signal level with the sequencer. The on/off switch is beside the step editing tools. |
 | Enhancer | Exciter adds upper harmonics. Saturation softly shapes signal peaks. |
-| Auto Pan | Depth sets the range of motion and blends the input toward mono. At full depth the panner moves the combined signal between the channels. Choose an LFO with one of seven shapes or use Steps. With Steps, a full step pans toward the left and a zero step pans toward the right. |
-| Multimode Filter | Select low-pass, band-pass, high-pass, their driven variants, Peak, Notch, Comb, Ring, or additional numbered legacy modes. Cutoff sets the frequency, Resonance sets the emphasis or feedback, and Mix blends the output. Comb uses a short feedback delay that replaces the input at full Mix. |
+| Auto Pan | Depth sets the range of motion and blends the input toward mono. At full depth the panner moves the combined signal between the channels. Choose an LFO with one of ten shapes or use Steps. With Steps, a full step pans toward the left and a zero step pans toward the right. |
+| Multimode Filter | Select the original named BQ, Fat, HQ, CombP, CombM, RingMod, Formant, Tube, Mech, or Bit Red modes. Cutoff sets the frequency, Resonance sets the emphasis or feedback, and Mix blends the output. Comb uses a short feedback delay that replaces the input at full Mix. |
 | Filter Mod | Modulates Cutoff using an LFO or Steps. Depth sets the modulation range. Start around the middle of the cutoff control for a wide bidirectional sweep. |
-| Flanger | Uses a short, changing delay. Delay, Rate, and Depth shape the sweep. Positive or negative Feedback changes the resonances. The wet signal is stereo from a summed input. With Mix at 100%, half of the original stereo signal remains. |
-| Stereo Delay | Sets independent echo times for left and right. Feedback adds repeats, Damping darkens them, and Mix adds the echoes while retaining the original level. With Sync selected, open Timing to set each side to Straight, Triplet, or Dotted. Choose Follow Left on the right to share the left timing feel. |
+| Flanger | Uses a short, changing delay. Delay, Rate, and Depth shape the sweep. Feedback changes the resonances and increases the sustained wet level. The wet signal is stereo from a summed input. With Mix at 100%, half of the original stereo signal remains. |
+| Stereo Delay | Sets independent echo times for left and right. Feedback adds repeats, Damping darkens them, and Mix adds the echoes while retaining the original level. With Sync selected, each Rate knob includes straight, triplet, and dotted divisions. |
 | Reverb | Size changes the dimensions and decay of the room. Mix sets how much reverb you hear. With Mix at 100%, half of the original signal remains. |
 | Master | Global Mix blends the input and processed signal. Output changes their combined level. Bypass crossfades to the original input. The two meters next to XY show output peaks. |
 
-For Auto Pan, Filter Mod, and Stereo Delay, choose **Clock = Sync** for note divisions with straight, triplet, or dotted timing. **Free** uses Hz for LFO rates and milliseconds for delay times. Double-click a knob to restore its default. Use the knob's context menu to switch between linear and circular dragging.
+For Auto Pan, Filter Mod, and Stereo Delay, enable **Sync** for note divisions with straight, triplet, or dotted timing. **Free** uses Hz for LFO rates and milliseconds for delay times. Double-click a knob to restore its default. Use the knob's context menu to switch between linear and circular dragging.
 
 ## XY pad and MIDI
 
@@ -85,10 +85,50 @@ To save a custom bank slot, select a preset slot, edit the sound, and choose **F
 
 CamelSpace FXP files open through **preset readout → Files → Load preset**. Use the **preset readout → Files → Import CamelSpace bank into A** or **B** for a 64-program FXB bank. The import replaces the selected bank. Export the current bank first to retain its custom slots. Select imported programs with the preset menu or previous/next buttons, and export converted banks as .apflexbank.
 
-Use **Steps → Load pattern** for CamelSpace CSP files. The import preserves the selected pattern's destination assignments. Converted programs retain their original names and all eight step patterns. Imported names are saved with presets and DAW project state.
+Use **Steps → Load Preset** for CamelSpace CSP files. The import preserves the selected pattern's destination assignments. Converted programs retain their original names and all eight step patterns. Imported names are saved with presets and DAW project state.
 
-The additional numbered filter modes preserve the selector values found in legacy banks. These modes use calibrated responses and original DSP implementations. Their behavior, the driven filters, and the reverb still differ from CamelSpace in some settings. The imported bank settings provide the basis for further comparisons.
+Filter names follow the reference menu while preserving the selector values found in legacy banks. These modes use calibrated responses and original DSP implementations. Some extended modes and interpolated reverb settings still differ from CamelSpace. The imported bank settings provide the basis for further comparisons.
 
 The editor uses an original dark, cyan, and violet design. The panner and filter modules occupy the left column, XY and the sequencer occupy the center, and flanger, delay, reverb, and master occupy the right. Reverb and Master are next to each other below the delay. Filter mode and LFO shape selectors include previous/next buttons.
 
 The header uses the supplied wavelogik AP mark with a flex wordmark on a transparent background. The editor follows the reference control positions and proportions in a 1140 × 1000 layout. On and Sync are buttons. LFO and SEQ are separate source buttons. Rate and Length remain rotary controls when synchronized, with triplet and dotted divisions included in their travel. Parameter values appear in the shared readout when a control is under the pointer. Open the readout menu for presets and file operations. The Filter Mod On button retains the selected source while the module is off.
+
+The reverb uses measured stereo room responses. The reference also changes its response with input level; that behavior is not fully reproduced by the current convolution model. Size blends between the captured settings, and Mix retains half of the dry signal at its maximum. The final 50 ms of a response is faded when it reaches the capture limit of about 3.16 seconds. Changing sample rate resamples the captured response. Imported settings retain their physical cutoff frequency, including the precision hidden by the original integer display.
+
+## Settings, About, and window size
+
+Drag the lower-right corner to resize the complete interface. APflex remembers the size when the editor is closed and reopened. Save the DAW project to retain that size after reloading the project. Each instance remembers its own size. Loading a sound preset does not replace the window size.
+
+**Settings** offers interface sizes from 70% to 150% and linear or circular knob dragging. **About** shows the version, author wavelogik, feature description, supported platforms, project address, and open-source license.
+
+## Reference control ranges
+
+The visible knobs follow the measured reference ranges and dial direction. Older APflex projects may retain values outside these ranges through host automation; the editor shows the nearest endpoint without changing the stored value until the knob is edited.
+
+| Control | Visible range |
+| --- | --- |
+| Auto Pan, Filter Mod, Flanger free Rate | 0–8 Hz |
+| Filter and Stereo Delay Cutoff | 80–16000 Hz, using the measured nonlinear taper |
+| Flanger Delay | 0.1–10 ms |
+| Flanger Feedback | 0–95% |
+| Stereo Delay free L/R Rate | 6000–42 ms, decreasing clockwise with the reference lookup |
+| Auto Pan and Filter Mod synced Rate | 32/1 dotted–1/32 triplet |
+| Stereo Delay synced L/R Rate | 2/1 dotted–1/32 triplet |
+| Master Vol | Mute (−inf dB) to approximately +6.24 dB |
+| Depth, Mix, Resonance, Size, envelope, Shuffle | 0–100% |
+
+Both LFO menus contain Sine, Triangle, Ramp Up, Ramp Down, Square, Random Square, Random Triangle, Inverted Sine, Inverted Triangle, and Inverted Square.
+
+The **Steps** menu follows this order: Load Preset, Save Preset, Clear, Vol All, Vol Every 2, Vol Every 4, Tie All, Randomize, Move Left, Move Right, Midi Trigger On, Midi Trigger Off. The Vol commands set full-level steps at the specified interval and clear the others. Move Left and Move Right rotate both levels and ties. Randomize edits the selected pattern without changing other modules. Midi Trigger On/Off sets the global note-triggering mode and marks the current choice.
+
+The Multimode Filter menu offers these named families:
+
+| Family | Names |
+| --- | --- |
+| BQ | LP2 BQ, BP2 BQ, HP2 BQ |
+| Fat | LP2 Fat, BP2 Fat, HP2 Fat |
+| Additional | Formant, Peaking, Notch, CombP, CombM, RingMod, Tube, Mech, Bit Red |
+| SVF HQ | LP2 SVF HQ, BP2 SVF HQ, HP2 SVF HQ |
+| K20 HQ | LP2 K20 HQ, BP2 K20 HQ, HP2 K20 HQ |
+| XP HQ | LP2 XP HQ, LP4 XP HQ, BP2 XP HQ, BP4 XP HQ, HP2 XP HQ, HP4 XP HQ |
+| MG HQ | LP2 MG HQ, LP4 MG HQ, BP2 MG HQ, BP4 MG HQ, HP2 MG HQ, HP4 MG HQ |

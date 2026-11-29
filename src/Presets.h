@@ -46,7 +46,7 @@ inline Settings factoryPreset(int index)
     switch (family)
     {
         case 1:
-            v[length] = static_cast<float>(1 + variant % 3);
+            v[length] = static_cast<float>(2 + variant % 2);
             v[sustain] *= .55f;
             v[colorOn] = 1;
             v[saturation] = 10.f + static_cast<float>(variant) * 2.f;
@@ -76,12 +76,12 @@ inline Settings factoryPreset(int index)
         case 4:
             v[gateOn] = variant < 5 ? 0.f : 1.f;
             v[flangeOn] = 1;
-            v[flangeFeedback] = variant % 2 == 0 ? -57.f : 57.f;
+            v[flangeFeedback] = variant % 2 == 0 ? 41.f : 57.f;
             v[flangeRate] = .07f + static_cast<float>(variant) * .045f;
             v[filterOn] = variant > 7 ? 1.f : 0.f;
             v[filterType] = variant > 11 ? 9.f : 8.f;
             v[filterMix] = 36;
-            v[cutoff] = 55.f + static_cast<float>(variant) * 44.f;
+            v[cutoff] = 80.f + static_cast<float>(variant) * 44.f;
             break;
         case 5:
             v[delayOn] = 1;

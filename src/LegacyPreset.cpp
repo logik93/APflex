@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "LegacyPreset.h"
+#include "ReferenceControls.h"
 
 #include <algorithm>
 #include <cmath>
@@ -104,54 +105,9 @@ void setClock(Settings& settings, Param division, Param feel, float value, int l
 
 float frequency(float value)
 {
-    constexpr std::array<int, 201> hertz {
-        80, 88, 97, 106, 114, 123, 132, 141, 150, 159, 168, 177, 186, 196,
-        205, 214, 224, 233, 243, 252, 262, 271, 281, 291, 300, 310, 320, 330,
-        340, 350, 360, 371, 381, 391, 402, 412, 423, 433, 444, 454, 465, 476,
-        487, 498, 509, 520, 531, 543, 554, 565, 577, 588, 600, 612, 623, 635,
-        647, 659, 671, 684, 696, 708, 721, 733, 746, 759, 772, 785, 798, 811,
-        824, 837, 851, 864, 878, 892, 906, 920, 934, 948, 962, 977, 992, 1006,
-        1021, 1036, 1051, 1066, 1082, 1097, 1113, 1129, 1145, 1161, 1177, 1193, 1210, 1227,
-        1243, 1260, 1278, 1295, 1313, 1330, 1348, 1366, 1385, 1403, 1422, 1441, 1460, 1479,
-        1499, 1518, 1538, 1559, 1579, 1600, 1621, 1642, 1663, 1685, 1707, 1729, 1752, 1775,
-        1798, 1822, 1845, 1870, 1894, 1919, 1944, 1970, 1996, 2022, 2049, 2076, 2104, 2132,
-        2161, 2190, 2219, 2249, 2280, 2311, 2343, 2375, 2408, 2441, 2476, 2511, 2546, 2583,
-        2620, 2658, 2697, 2736, 2777, 2819, 2861, 2905, 2950, 2996, 3044, 3092, 3142, 3194,
-        3247, 3302, 3359, 3417, 3478, 3541, 3606, 3674, 3744, 3818, 3895, 3975, 4059, 4148,
-        4242, 4340, 4445, 4557, 4676, 4804, 4942, 5093, 5258, 5440, 5643, 5874, 6141, 6456,
-        6841, 7339, 8039, 9238, 16000
-    };
-    const auto at = 200.f * unit(value);
-    const auto left = std::min(199, static_cast<int>(at));
-    return static_cast<float>(hertz[left]) + (at - static_cast<float>(left))
-        * static_cast<float>(hertz[left + 1] - hertz[left]);
+    return 80.f - 3980.f * std::log10(std::max(.0001f, 1.f - unit(value)));
 }
 
-float freeDelay(float value)
-{
-    // The legacy free-time dial combines a rhythmic lookup and a continuous offset.
-    constexpr std::array<int, 201> milliseconds {
-        6000, 6000, 6000, 6000, 6000, 6000, 6000, 6000, 6000, 6000, 5900, 5690, 5480, 5270,
-        5060, 4850, 4640, 4430, 4220, 4010, 3867, 3727, 3587, 3447, 3307, 3167, 3027, 2887,
-        2747, 2682, 2717, 2752, 2787, 2822, 2857, 2892, 2927, 2962, 2997, 2905, 2800, 2695,
-        2590, 2485, 2380, 2275, 2170, 2065, 1973, 1903, 1833, 1763, 1693, 1623, 1553, 1483,
-        1413, 1343, 1348, 1366, 1383, 1401, 1418, 1436, 1453, 1471, 1488, 1483, 1430, 1378,
-        1325, 1273, 1220, 1168, 1115, 1062, 1010, 972, 937, 902, 867, 832, 797, 762,
-        727, 692, 669, 678, 687, 695, 704, 713, 722, 730, 739, 748, 730, 704,
-        678, 651, 625, 599, 572, 546, 520, 496, 478, 461, 443, 426, 408, 391,
-        373, 356, 338, 336, 341, 345, 350, 354, 358, 363, 367, 371, 373, 359,
-        346, 333, 320, 307, 294, 281, 268, 254, 244, 235, 227, 218, 209, 200,
-        192, 183, 174, 167, 169, 171, 174, 176, 178, 180, 182, 184, 187, 183,
-        177, 170, 164, 157, 151, 144, 138, 131, 125, 120, 116, 111, 107, 103,
-        98, 94, 90, 85, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94,
-        90, 87, 84, 80, 77, 74, 71, 67, 64, 61, 59, 57, 55, 53,
-        50, 48, 46, 44, 42
-    };
-    const auto at = 200.f * unit(value);
-    const auto left = std::min(199, static_cast<int>(at));
-    return static_cast<float>(milliseconds[left]) + (at - static_cast<float>(left))
-        * static_cast<float>(milliseconds[left + 1] - milliseconds[left]);
-}
 
 Settings convert(const Values& v)
 {
@@ -159,7 +115,7 @@ Settings convert(const Values& v)
     auto& p = result.values;
     p[bypass] = v[37] < .5f;
     p[masterMix] = unit(v[38]) * 100.f;
-    p[output] = 54.74f * std::log10(std::max(.0001f, 1.3f * unit(v[39])));
+    p[output] = reference::fromPosition(output, unit(v[39]));
     p[gateOn] = v[0] >= .5f;
     p[attack] = unit(v[42]) * 100.f;
     p[sustain] = unit(v[43]) * 100.f;
@@ -173,7 +129,7 @@ Settings convert(const Values& v)
     p[panOn] = v[1] >= .5f;
     p[panSource] = choice(v[2]) != 0;
     p[panDepth] = unit(v[4]) * 100.f;
-    p[panShape] = static_cast<float>(std::min(6, choice(v[3])));
+    p[panShape] = static_cast<float>(std::min(9, choice(v[3])));
     p[panSync] = v[6] >= .5f;
     p[panRate] = 8.f * unit(v[5]);
     setClock(result, panDivision, panFeel, v[5], 11, 11);
@@ -184,7 +140,7 @@ Settings convert(const Values& v)
     p[filterMix] = unit(v[8]) * 100.f;
     p[filterModOn] = v[12] >= .5f;
     p[modSource] = choice(v[13]) != 0 ? 2.f : 1.f;
-    p[modShape] = static_cast<float>(std::min(6, choice(v[14])));
+    p[modShape] = static_cast<float>(std::min(9, choice(v[14])));
     p[modDepth] = unit(v[15]) * 100.f;
     p[modSync] = v[17] >= .5f;
     p[modRate] = 8.f * unit(v[16]);
@@ -194,13 +150,13 @@ Settings convert(const Values& v)
     p[flangeDelay] = .1f + 9.9f * unit(v[23]);
     p[flangeRate] = 8.f * unit(v[24]);
     p[flangeDepth] = unit(v[25]) * 100.f;
-    p[flangeFeedback] = unit(v[26]) * 100.f;
+    p[flangeFeedback] = reference::fromPosition(flangeFeedback, unit(v[26]));
     p[delayOn] = v[27] >= .5f;
     p[delayMix] = unit(v[28]) * 100.f;
     p[delayFeedback] = unit(v[29]) * 100.f;
     p[delaySync] = v[32] >= .5f;
-    p[delayLeft] = freeDelay(v[30]);
-    p[delayRight] = freeDelay(v[31]);
+    p[delayLeft] = reference::freeDelay(v[30]);
+    p[delayRight] = reference::freeDelay(v[31]);
     setClock(result, delayLeftDivision, delayFeel, v[30], 7, 7);
     setClock(result, delayRightDivision, delayRightFeel, v[31], 7, 7);
     p[delayCutoff] = frequency(v[33]);

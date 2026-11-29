@@ -125,14 +125,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
                     [](float min, float max, float value) { return std::clamp(std::round(value * 100.f) * .01f, min, max); });
             const juce::String unit(spec.units);
             const auto attributes = juce::AudioParameterFloatAttributes().withLabel(unit)
-                .withStringFromValueFunction([unit](float value, int maxLength)
+                .withStringFromValueFunction([unit, outputLevel = std::string_view(spec.id) == "output",
+                    flangeTime = std::string_view(spec.id) == "flangeDelay"](float value, int maxLength)
                 {
-                    const auto precision = unit == "%" || (unit == "Hz" && value >= 20.f) ? 0
-                                         : std::abs(value) >= 10.f ? 1 : 2;
+                    if (outputLevel && value <= -220.f) return juce::String("-inf dB");
+                    const bool integerFrequency = unit == "Hz" && value >= 20.f;
+                    if (integerFrequency) value = std::floor(value);
+                    const auto precision = unit == "%" || outputLevel || integerFrequency || (unit == "ms" && !flangeTime) ? 0 : 1;
                     const auto text = juce::String(value, precision) + (unit == "%" ? "%" : " " + unit);
                     return maxLength > 0 ? text.substring(0, maxLength) : text;
                 })
-                .withValueFromStringFunction([](const juce::String& text) { return text.getFloatValue(); });
+                .withValueFromStringFunction([outputLevel = std::string_view(spec.id) == "output"](const juce::String& text)
+                {
+                    return outputLevel && text.trimStart().startsWithIgnoreCase("-inf") ? -220.f : text.getFloatValue();
+                });
             layout.add(std::make_unique<juce::AudioParameterFloat>(id, spec.name, range, spec.initial, attributes));
         }
     };
@@ -291,9 +297,9 @@ double Processor::getTailLengthSeconds() const
         const auto feedback = get(delayFeedback) * .008;
         const auto repeats = feedback > 0.0 ? std::ceil(std::log(.001) / std::log(feedback)) : 1.0;
         const auto delaySeconds = get(delaySync) ? 36.0 : .001 * std::max(get(delayLeft), get(delayRight));
-        return delaySeconds * repeats + (get(reverbOn) != 0.f ? 20.0 : 0.0);
+        return delaySeconds * repeats + (get(reverbOn) != 0.f ? 3.2 : 0.0);
     }
-    return get(reverbOn) != 0.f ? 20.0 : (get(flangeOn) != 0.f || get(filterOn) != 0.f ? 1.0 : 0.0);
+    return get(reverbOn) != 0.f ? 3.2 : (get(flangeOn) != 0.f || get(filterOn) != 0.f ? 1.0 : 0.0);
 }
 
 juce::AudioProcessorParameter* Processor::getBypassParameter() const { return parameters[bypass].control; }
@@ -433,13 +439,13 @@ void Processor::randomize(int selectedPattern)
         vary(attack, 2, 22); vary(sustain, 43, 84); vary(decay, 10, 28); vary(swing, 0, 32);
     }
     if (v[colorOn]) { vary(excite, 6, 48); vary(saturation, 8, 56); }
-    if (v[panOn]) { vary(panDepth, 35, 92); vary(panRate, .08f, 2.5f); v[panShape] = static_cast<float>(random.nextInt(7)); }
+    if (v[panOn]) { vary(panDepth, 35, 92); vary(panRate, .08f, 2.5f); v[panShape] = static_cast<float>(random.nextInt(10)); }
     if (v[filterOn])
     {
         vary(cutoff, 310, 4200); vary(resonance, 12, 58); vary(filterMix, 53, 94);
         if (v[modSource] != 0.f) { vary(modDepth, 26, 78); vary(modRate, .08f, 2.f); }
     }
-    if (v[flangeOn]) { vary(flangeRate, .08f, 1.3f); vary(flangeFeedback, -58, 65); vary(flangeMix, 20, 55); }
+    if (v[flangeOn]) { vary(flangeRate, .08f, 1.3f); vary(flangeFeedback, 0, 65); vary(flangeMix, 20, 55); }
     if (v[delayOn]) { vary(delayFeedback, 24, 62); vary(delayMix, 18, 49); vary(delayCutoff, 2200, 9000); }
     if (v[reverbOn]) { vary(reverbSize, 22, 87); vary(reverbMix, 14, 42); }
     applySettings(settings);
@@ -576,9 +582,18 @@ bool Processor::restore(const juce::ValueTree& tree)
     return true;
 }
 
+void Processor::setEditorWidth(int width)
+{
+    width = juce::jlimit(798, 1710, width);
+    if (savedEditorWidth.exchange(width) != width)
+        updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+}
+
 void Processor::getStateInformation(juce::MemoryBlock& data)
 {
-    if (const auto xml = snapshot().createXml())
+    auto tree = snapshot();
+    tree.setProperty("editorWidth", editorWidth(), nullptr);
+    if (const auto xml = tree.createXml())
         copyXmlToBinary(*xml, data);
 }
 
@@ -587,7 +602,11 @@ void Processor::setStateInformation(const void* data, int size)
     if (size <= 0 || size > maxFileBytes)
         return;
     if (const auto xml = getXmlFromBinary(data, size))
-        restore(juce::ValueTree::fromXml(*xml));
+    {
+        const auto tree = juce::ValueTree::fromXml(*xml);
+        if (restore(tree))
+            savedEditorWidth.store(boundedInt(tree.getProperty("editorWidth", 1140), 798, 1710));
+    }
 }
 
 void Processor::storeSlot(int index)
