@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.10
+
+- Fix the preset library menu build on MSVC. This release includes the library browser and room measurements from v0.1.9.
+
 ## v0.1.9
 
 - Browse installed personal presets by bank from the preset readout. Step through programs in the selected bank and load patterns from the installed library.

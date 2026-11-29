@@ -976,6 +976,8 @@ private:
         refresh();
     }
 
+    static constexpr int firstLibraryItem = 10 + factoryCount;
+
     void presetMenu()
     {
         juce::PopupMenu menu;
@@ -995,7 +997,6 @@ private:
         juce::PopupMenu library;
         auto banks = libraryFolder("Presets").findChildFiles(juce::File::findDirectories, false);
         banks.sort();
-        constexpr int firstLibraryItem = 10 + factoryCount;
         for (const auto& bank : banks)
         {
             auto programs = bank.findChildFiles(juce::File::findFiles, false, "*.apflexpreset");
