@@ -1,4 +1,4 @@
-# APflex v0.1.10 Technical Documentation
+# APflex v0.1.11 Technical Documentation
 
 Project author **wavelogik**.
 
@@ -125,7 +125,7 @@ The processor stores a bounded editor width of 798–1710 pixels. Height follows
 
 ### Reverb level comparison
 
-Fresh-instance measurements at Size 60% repeated exactly, and changing the initial silent pre-roll did not change the captured Size 50% impulse. However, normalizing impulses at input amplitudes 0.02, 0.1, and 0.5 did not yield identical waveforms. At Size 50%, the 0.02 and 0.5 responses differed from the 0.1 response by roughly 33% and 35% relative waveform RMS, respectively. This establishes a material level dependence in the reference response. APflex currently uses the 0.1-input calibration and linear convolution, so this level dependence is not reproduced. Fixed-response matching must not be interpreted as complete reverb equivalence for arbitrary audio.
+Fresh-instance measurements at Size 60% repeated exactly, and changing the initial silent pre-roll did not change the captured Size 50% impulse. However, normalizing impulses at input amplitudes 0.02, 0.1, and 0.5 did not yield identical waveforms. At Size 50%, the 0.02 and 0.5 responses differed from the 0.1 response by roughly 33% and 35% relative waveform RMS, respectively. This establishes a material level dependence in the reference response. The impulse bank uses the 0.1-input calibration. The additional driven bank approximates sustained excitation. Neither models the complete level-dependent response to sparse transients. Fixed-response matching must not be interpreted as complete reverb equivalence for arbitrary audio.
 
 Flanger feedback was measured from isolated repeats at source positions 0, 0.5, 0.9, and 1. The repeat coefficients were 0, 0.475, 0.855, and 0.95. The initial wet impulse retained the same gain at every Feedback setting. The input normalization in earlier APflex versions has therefore been removed; high-feedback patches can be louder in v0.1.8. Source delay quantization and modulation remain subjects for further alignment.
 
@@ -147,3 +147,23 @@ Fresh measurements at 48 kHz supplied eight additional Size anchors. Comparing t
 | 97% | −57.6 dB |
 
 At Size 50%, isolated impulse probes with Mix at 0%, 25%, 50%, 75%, and 100% gave dry gains of 1, 0.875, 0.75, 0.625, and 0.5. The wet component scaled linearly with Mix. Left-only and right-only impulses produced the same stereo wet response. Equal, opposite inputs cancelled the wet signal. Equal, in-phase inputs matched a single input at twice the amplitude, including its level-dependent tail.
+
+
+## Sustained room calibration in v0.1.11
+
+At each of the 24 Size positions, a fresh reference instance received three periods of a 262144-sample pseudo-random waveform at 48 kHz and RMS 0.04. The transfer estimate uses the final steady period with the master gain divided out and the half-dry component removed. The response is limited to 151552 samples. Inverse-transform noise beyond the decay is trimmed using windowed energy. The APD1 block scales preserve quiet late reflections.
+
+The audio thread uses the existing mono history and one stereo FFT convolution. Eight active input samples with no gap of two silent samples select the driven response. Silence here means a summed input magnitude at or below 1e-8. The driven selection stays latched through 3.2 seconds of silence, long enough for all stored responses to finish. Reset clears the latch. Each partition holds its selection for one FFT frame, with overlap-add at the boundaries. Adjacent kernels have sufficient zero padding for Size interpolation. Tail products only visit partitions covered by the selected pair.
+
+The hidden legacy filter selector 33 remains an unresolved compatibility case. In full-program comparisons, Formant Chops and Scribble produced a nonzero reference output and a silent APflex output. Reapplying selector 33 and switching to other measured selectors did not identify an equivalent response for both programs.
+
+With Stereo Delay bypassed, the Large Cavern comparison used an independent asymmetric stereo tone-and-transient signal, followed by 57344 silent input frames. The table gives the RMS error of the stereo tail relative to the reference and its RMS level difference. Size 23%, 56.5%, and 91% lie between measured positions.
+
+| Size | Tail waveform error | Tail level difference |
+| --- | --- | --- |
+| 23% | −62.65 dB | +0.001 dB |
+| 56.5% | −62.26 dB | +0.003 dB |
+| 91% | −46.04 dB | +0.036 dB |
+| 97% | −37.61 dB | +0.044 dB |
+
+The test uses 48 kHz, 120 BPM, stereo input and 256-frame blocks. The additional calibration describes this class of sustained input. Other levels, sparse transients, sample rates and decay beyond the stored response can still differ.

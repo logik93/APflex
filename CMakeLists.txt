@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(APflex VERSION 0.1.10 LANGUAGES C CXX)
+project(APflex VERSION 0.1.11 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,7 +17,7 @@ FetchContent_MakeAvailable(JUCE clap_juce)
 juce_add_binary_data(APflexResponses
     HEADER_NAME APflexResponses.h
     NAMESPACE APflexResponses
-    SOURCES resources/RoomResponses.bin)
+    SOURCES resources/RoomResponses.bin resources/DrivenRooms.bin)
 
 juce_add_plugin(APflex
     COMPANY_NAME wavelogik

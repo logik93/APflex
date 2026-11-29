@@ -420,6 +420,28 @@ void testReverbResponse()
     require(lastWet >= 34740 && lastWet <= 34780, "Mid-size reverb matches the measured decay threshold");
 }
 
+void testDrivenRoomDecay()
+{
+    MeasuredReverb room;
+    room.prepare(rate);
+    room.configure(.97f);
+    constexpr int release = 73728, frames = 131072;
+    double energy = 0.;
+    for (int n = 0; n < frames; ++n)
+    {
+        float left = 0.f, right = 0.f;
+        if (n >= 2048 && n < release)
+        {
+            left = (std::abs(n % 240 - 120) - 60) / 512.f + (n % 6000 == 2048 ? .25f : 0.f);
+            right = (std::abs(n % 160 - 80) - 40) / 512.f - (n % 9000 == 2048 ? .125f : 0.f);
+        }
+        const auto wet = room.tick(left, right);
+        if (n >= release) energy += wet[0] * wet[0] + wet[1] * wet[1];
+    }
+    const auto rms = std::sqrt(energy / (2. * (frames - release)));
+    require(std::abs(rms - .016563) < .0007, "Driven Size 97 room retains its measured stereo decay");
+}
+
 void testReverbLongTail()
 {
     MeasuredReverb room;
@@ -559,6 +581,7 @@ int main()
     testFlangerFeedback();
     testReverbResponse();
     testReverbLongTail();
+    testDrivenRoomDecay();
     testPrimaryFilters();
     testModesAndBypass();
     testInvertedLfos();

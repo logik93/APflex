@@ -1,4 +1,4 @@
-# APflex v0.1.10 User Guide
+# APflex v0.1.11 User Guide
 
 APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
@@ -93,7 +93,7 @@ The editor uses an original dark, cyan, and violet design. The panner and filter
 
 The header uses the supplied wavelogik AP mark with a flex wordmark on a transparent background. The editor follows the reference control positions and proportions in a 1140 × 1000 layout. On and Sync are buttons. LFO and SEQ are separate source buttons. Rate and Length remain rotary controls when synchronized, with triplet and dotted divisions included in their travel. Parameter values appear in the shared readout when a control is under the pointer. Open the readout menu for presets and file operations. The Filter Mod On button retains the selected source while the module is off.
 
-The reverb uses measured stereo room responses. The reference also changes its response with input level; that behavior is not fully reproduced by the current convolution model. Size blends between the captured settings, and Mix retains half of the dry signal at its maximum. The final 50 ms of a response is faded when it reaches the capture limit of about 3.16 seconds. Changing sample rate resamples the captured response. Imported settings retain their physical cutoff frequency, including the precision hidden by the original integer display.
+The reverb uses 24 measured room sizes. Sustained instruments use responses measured with continuous audio, while isolated single-sample impulses retain their original calibration. The room holds the sustained response through the decay. The reference also changes its response with input level; that behavior is not fully reproduced by the current convolution model. Size blends between the captured settings, and Mix retains half of the dry signal at its maximum. The final 50 ms of a response is faded when it reaches the capture limit of about 3.16 seconds. Changing sample rate resamples the captured response. Imported settings retain their physical cutoff frequency, including the precision hidden by the original integer display.
 
 ## Settings, About, and window size
 

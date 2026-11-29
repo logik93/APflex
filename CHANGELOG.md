@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.11
+
+- Add sustained-input room measurements at all 24 Size settings and retain isolated impulse responses.
+- Keep the selected response through its decay. Limit convolution work and storage to the required tail partitions.
+- Add a driven-signal regression for the Size 97 reverb tail and document the two silent legacy filter programs.
+
 ## v0.1.10
 
 - Fix the preset library menu build on MSVC. This release includes the library browser and room measurements from v0.1.9.

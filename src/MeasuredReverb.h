@@ -20,7 +20,8 @@ public:
 private:
     using Complex = std::complex<float>;
     using Stereo = std::array<float, 2>;
-    static constexpr int responseCount = 24;
+    static constexpr int sizeCount = 24;
+    static constexpr int responseCount = sizeCount * 2;
     static constexpr int headSize = 256;
 
     struct Partition
@@ -36,6 +37,7 @@ private:
         std::vector<int> permutation;
         std::vector<Complex> roots, input, spectrum, history;
         std::array<std::array<std::vector<Complex>, 2>, responseCount> kernels;
+        std::array<int, responseCount> interpolationParts {};
         std::array<std::vector<float>, 2> output;
         std::array<std::vector<Complex>, 2> pending;
         int frameResponse = 0;
@@ -47,7 +49,8 @@ private:
     std::vector<Partition> partitions;
     int headPosition = 0, currentResponse = 0;
     float responseBlend = 0;
-    std::array<float, responseCount> responsePositions {};
-    bool activeHead = false;
+    std::array<float, sizeCount> responsePositions {};
+    int activeSamples = 0, silenceSamples = 0, tailSamples = 0;
+    bool activeHead = false, sustained = false;
 };
 }
