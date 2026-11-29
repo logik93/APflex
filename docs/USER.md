@@ -1,4 +1,4 @@
-# APflex v0.1.8 User Guide
+# APflex v0.1.9 User Guide
 
 APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
@@ -132,3 +132,11 @@ The Multimode Filter menu offers these named families:
 | K20 HQ | LP2 K20 HQ, BP2 K20 HQ, HP2 K20 HQ |
 | XP HQ | LP2 XP HQ, LP4 XP HQ, BP2 XP HQ, BP4 XP HQ, HP2 XP HQ, HP4 XP HQ |
 | MG HQ | LP2 MG HQ, LP4 MG HQ, BP2 MG HQ, BP4 MG HQ, HP2 MG HQ, HP4 MG HQ |
+
+## Install the personal preset library
+
+Extract the supplied APflex personal library ZIP into your **Documents** folder. One example of the resulting path is `Documents/APflex/Library/Presets/Personal/1234.apflexpreset`. On systems with a relocated Documents folder, use that folder.
+
+Click the preset readout and open **Library**. Choose a bank and program, or choose **Personal → 1234**. The arrows beside the readout step through the selected library bank during the current editor session. Loading a program leaves your editable bank slots available. **Steps → Load Preset** opens the library's Patterns folder. Reopen the preset menu after adding files to pick up the changes.
+
+The library comes as a separate personal download. The public plug-in packages contain the APflex factory sounds. You can add your own native presets under `Documents/APflex/Library/Presets/<bank name>/`.

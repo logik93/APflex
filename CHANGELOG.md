@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.9
+
+- Browse installed personal presets by bank from the preset readout. Step through programs in the selected bank and load patterns from the installed library.
+- Calibrate eight additional reverb Size settings used in imported programs, including REV Small Hall, REV Medium Mix, REV Church Hall, and REV Large Cavern.
+
 ## v0.1.8
 
 - Match the reference filter menu names and order, all ten LFO shapes, and the Steps popup actions.

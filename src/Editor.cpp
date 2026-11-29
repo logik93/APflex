@@ -939,9 +939,38 @@ private:
         });
     }
 
+    static juce::File libraryFolder(const juce::String& section)
+    {
+        return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+            .getChildFile("APflex").getChildFile("Library").getChildFile(section);
+    }
+
+    void loadLibraryProgram(const juce::File& file)
+    {
+        if (processor.loadPreset(file))
+        {
+            libraryProgram = file;
+            libraryProgramName = processor.presetName();
+        }
+        else
+            footer = "Could not load " + file.getFileName();
+        refresh();
+    }
+
     void stepPreset(int direction)
     {
         const auto index = processor.currentSlot();
+        if (index < 0 && libraryProgram.existsAsFile() && processor.presetName() == libraryProgramName)
+        {
+            auto programs = libraryProgram.getParentDirectory().findChildFiles(juce::File::findFiles, false, "*.apflexpreset");
+            programs.sort();
+            const auto current = programs.indexOf(libraryProgram);
+            if (current >= 0)
+            {
+                loadLibraryProgram(programs[(current + direction + programs.size()) % programs.size()]);
+                return;
+            }
+        }
         processor.selectFactory(index < 0 ? (direction < 0 ? factoryCount - 1 : 0)
                                          : (index + direction + factoryCount) % factoryCount);
         refresh();
@@ -962,8 +991,32 @@ private:
             }
             menu.addSubMenu(categories[family], group);
         }
-        show(menu, preset, [this](int result)
+        juce::Array<juce::File> files;
+        juce::PopupMenu library;
+        auto banks = libraryFolder("Presets").findChildFiles(juce::File::findDirectories, false);
+        banks.sort();
+        constexpr int firstLibraryItem = 10 + factoryCount;
+        for (const auto& bank : banks)
         {
+            auto programs = bank.findChildFiles(juce::File::findFiles, false, "*.apflexpreset");
+            programs.sort();
+            juce::PopupMenu group;
+            for (const auto& file : programs)
+            {
+                group.addItem(firstLibraryItem + files.size(), file.getFileNameWithoutExtension());
+                files.add(file);
+            }
+            if (!programs.isEmpty()) library.addSubMenu(bank.getFileName(), group);
+        }
+        if (!files.isEmpty()) menu.addSubMenu("Library", library);
+        show(menu, preset, [this, files = std::move(files)](int result)
+        {
+            if (result >= firstLibraryItem)
+            {
+                loadLibraryProgram(files[result - firstLibraryItem]);
+                return;
+            }
+            libraryProgram = juce::File();
             if (result == 1) processor.clearPreset();
             else if (result == 2) { fileMenu(); return; }
             else processor.selectFactory(result - 10);
@@ -974,7 +1027,9 @@ private:
     void chooseFile(bool save, const juce::String& title, const juce::String& extension,
                     std::function<bool(const juce::File&)> operation)
     {
-        const auto start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+        auto start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+        if (!save && extension.startsWith(".apflexpattern") && libraryFolder("Patterns").isDirectory())
+            start = libraryFolder("Patterns");
         chooser = std::make_unique<juce::FileChooser>(title, start, "*" + extension);
         const int flags = juce::FileBrowserComponent::canSelectFiles | (save
             ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
@@ -1185,6 +1240,8 @@ private:
 
     std::array<std::unique_ptr<ControlView>, paramCount> controls;
     std::optional<Pattern> clipboard;
+    juce::File libraryProgram;
+    juce::String libraryProgramName;
     std::unique_ptr<juce::FileChooser> chooser;
     std::unique_ptr<juce::AlertWindow> aboutWindow;
     juce::String footer;

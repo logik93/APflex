@@ -1,4 +1,4 @@
-# APflex v0.1.8 Technical Documentation
+# APflex v0.1.9 Technical Documentation
 
 Project author **wavelogik**.
 
@@ -105,7 +105,7 @@ The format GUI smoke test resizes the editor through CLAP and sizes its parent w
 
 ## Response measurements and convolution
 
-The room response dataset contains 16 independently collected public-interface impulse measurements, normalized against the reference's dry gain. The direct impulse is removed so the engine controls the dry mix separately. Responses are captured at 48 kHz, threshold-trimmed below 1e-10 and faded over their final 50 ms when they reach the capture limit. A native-endian-independent reader loads the embedded little-endian float data.
+The room response dataset contains 24 independently collected public-interface impulse measurements, normalized against the reference's dry gain. The direct impulse is removed so the engine controls the dry mix separately. Responses are captured at 48 kHz, threshold-trimmed below 1e-10 and faded over their final 50 ms when they reach the capture limit. A native-endian-independent reader loads the embedded little-endian float data.
 
 The direct convolution head contains the first 256 coefficients. FFT groups use 256, 512, 1024, and 2048 input samples, omitting groups whose coefficients are all zero. The longest group uses a frequency delay line. Products involving older FFTs are distributed across incoming samples, followed by the current-input transform and inverse transforms at the block boundary. Size changes select neighboring response spectra and interpolate them. Every partition uses a consistent Size snapshot throughout its FFT frame.
 
@@ -117,7 +117,7 @@ The primary filters use bilinear state-variable sections. Low-pass and high-pass
 
 Released natural-value IDs and bank fields are retained. Existing wider host ranges remain available for old APflex projects. The output range is extended downward to support mute, and free Rate ranges include zero. Hosts that store normalized automation for the changed Rate/output ranges or expanded LFO shape lists should review that automation after updating. Stored natural parameter values round-trip without conversion. The filter menu orders the existing numeric choices independently from their storage IDs; its ParameterAttachment writes the item ID rather than its displayed index. The internal legacy Silent value remains restorable but is omitted from the visible reference menu.
 
-The room response Size positions are 0, 0.125, 0.25, 0.375, 0.5, 0.6, 0.625, 0.7, 0.75, 0.8, 0.875, 0.9, 0.925, 0.95, 0.975, and 1. The binary header includes frame counts and positions for interpolation. Positive-frequency kernel spectra reduce per-instance memory; negative frequencies are reconstructed before each inverse FFT.
+The room response Size positions are 0, 0.125, 0.235, 0.25, 0.34, 0.375, 0.5, 0.55, 0.575, 0.6, 0.625, 0.645, 0.7, 0.75, 0.8, 0.815, 0.875, 0.9, 0.925, 0.93, 0.95, 0.97, 0.975, and 1. The binary header includes frame counts and positions for interpolation. Positive-frequency kernel spectra reduce per-instance memory; negative frequencies are reconstructed before each inverse FFT.
 
 ## Editor state
 
@@ -128,3 +128,22 @@ The processor stores a bounded editor width of 798–1710 pixels. Height follows
 Fresh-instance measurements at Size 60% repeated exactly, and changing the initial silent pre-roll did not change the captured Size 50% impulse. However, normalizing impulses at input amplitudes 0.02, 0.1, and 0.5 did not yield identical waveforms. At Size 50%, the 0.02 and 0.5 responses differed from the 0.1 response by roughly 33% and 35% relative waveform RMS, respectively. This establishes a material level dependence in the reference response. APflex currently uses the 0.1-input calibration and linear convolution, so this level dependence is not reproduced. Fixed-response matching must not be interpreted as complete reverb equivalence for arbitrary audio.
 
 Flanger feedback was measured from isolated repeats at source positions 0, 0.5, 0.9, and 1. The repeat coefficients were 0, 0.475, 0.855, and 0.95. The initial wet impulse retained the same gain at every Feedback setting. The input normalization in earlier APflex versions has therefore been removed; high-feedback patches can be louder in v0.1.8. Source delay quantization and modulation remain subjects for further alignment.
+
+## Personal library and v0.1.9 reverb checks
+
+The editor enumerates native preset files one directory below the personal library's Presets directory when the user opens the readout menu. Each directory becomes a bank. Loading a standalone preset restores its schema-1 state through the existing processor path. The distributed personal conversion uses slot −1. Host saves contain the loaded settings, so project playback does not depend on the library path. The folder scan runs on the UI thread.
+
+Fresh measurements at 48 kHz supplied eight additional Size anchors. Comparing the DSP wet output against the full 151552-frame stereo reference impulse gave the following RMS waveform errors relative to the reference wet energy. These numbers describe the calibration pulse at amplitude 0.1.
+
+| Size | Relative error |
+| --- | --- |
+| 23.5% | −134.0 dB |
+| 34% | −133.9 dB |
+| 55% | −133.8 dB |
+| 57.5% | −133.9 dB |
+| 64.5% | −133.9 dB |
+| 81.5% | −104.7 dB |
+| 93% | −69.3 dB |
+| 97% | −57.6 dB |
+
+At Size 50%, isolated impulse probes with Mix at 0%, 25%, 50%, 75%, and 100% gave dry gains of 1, 0.875, 0.75, 0.625, and 0.5. The wet component scaled linearly with Mix. Left-only and right-only impulses produced the same stereo wet response. Equal, opposite inputs cancelled the wet signal. Equal, in-phase inputs matched a single input at twice the amplitude, including its level-dependent tail.

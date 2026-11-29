@@ -20,7 +20,7 @@ public:
 private:
     using Complex = std::complex<float>;
     using Stereo = std::array<float, 2>;
-    static constexpr int responseCount = 16;
+    static constexpr int responseCount = 24;
     static constexpr int headSize = 256;
 
     struct Partition
