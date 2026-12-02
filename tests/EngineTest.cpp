@@ -384,6 +384,19 @@ void testFlangerFeedback()
             require(std::abs(first - .005f) < 1.e-6f && std::abs(l / first - .475f) < .00001f,
                     "Flanger feedback retains first-tap gain and repeats at the measured 0.475 coefficient");
     }
+
+    s.values[flangeDepth] = 100;
+    e.reset();
+    e.beginBlock(s, {});
+    processConstant(e, 6000, 0.f);
+    for (int n = 0; n <= 552; ++n)
+    {
+        float l = n == 0 ? .02f : 0.f, r = 0.f;
+        e.process(l, r);
+        if (n == 552)
+            require(std::abs(l - .0011875f) < 1.e-6f && std::abs(r - l) < 1.e-6f,
+                    "The second wet tap feeds back into the opposite channel");
+    }
 }
 
 void testReverbResponse()

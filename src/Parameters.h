@@ -82,7 +82,7 @@ inline constexpr std::array<Spec, paramCount> specs {{
     {"delayRightDivision", "Delay Right Division", 0, 7, 4, "", false, "1/64|1/32|1/16|1/8|1/4|1/2|1/1|2/1"},
     {"delayFeel", "Delay Timing", 0, 2, 0, "", false, "Straight|Triplet|Dotted"},
     {"delayFeedback", "Delay Feedback", 0, 100, 38, "%"},
-    {"delayCutoff", "Delay Cutoff", 100, 18000, 4800, "Hz", true},
+    {"delayCutoff", "Delay Cutoff", 80, 18000, 4800, "Hz", true},
     {"delayMix", "Delay Mix", 0, 100, 30, "%"},
     {"reverbOn", "Reverb", 0, 1, 0, "", false, "Off|On"},
     {"reverbSize", "Reverb Size", 0, 100, 60, "%"},

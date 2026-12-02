@@ -106,7 +106,7 @@ float Engine::Filter::process(float input, float g, float k, int type)
 void Engine::prepare(double sampleRate)
 {
     rate = sampleRate;
-    for (auto& line : flange) line.prepare(static_cast<std::size_t>(rate * .04));
+    flange.prepare(static_cast<std::size_t>(rate * .04));
     for (auto& line : delay) line.prepare(static_cast<std::size_t>(rate * 36.0));
     for (auto& line : comb) line.prepare(static_cast<std::size_t>(rate * .055));
     room.prepare(rate);
@@ -122,7 +122,7 @@ void Engine::prepare(double sampleRate)
 
 void Engine::reset()
 {
-    for (auto& line : flange) line.clear();
+    flange.clear();
     for (auto& line : delay) line.clear();
     for (auto& line : comb) line.clear();
     room.reset();
@@ -186,7 +186,13 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     }
 
     const auto samplesPerMs = static_cast<float>(rate * .001);
-    flangeTargetBase = settings[flangeDelay] * samplesPerMs;
+    const auto flangeFrequency = settings[flangeRate];
+    flangePhaseIncrement = flangeFrequency > 0.f ? (.01885 + .99778 * flangeFrequency) / rate : 0.0;
+    const auto panFrequency = settings[panSync]
+        ? bpm / (60.0 * noteBeats(static_cast<int>(settings[panDivision]), static_cast<int>(settings[panFeel])))
+        : settings[panRate];
+    panPhaseLead = .0032 * panFrequency;
+    flangeTargetBase = std::round(settings[flangeDelay] * samplesPerMs);
     flangeTargetSweep = settings[flangeDepth] * .01f * samplesPerMs;
     if (flangeBase == 0.f)
     {
@@ -432,8 +438,13 @@ void Engine::process(float& left, float& right)
     const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, panRate);
     const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, modRate);
     const auto panAmount = settings[panOn] * settings[panDepth] * .01f;
+    const auto panShapeIndex = static_cast<int>(settings[panShape]);
+    const bool triangle = panShapeIndex == 1 || panShapeIndex == 8;
+    const bool reverse = triangle || panShapeIndex == 0 || panShapeIndex == 7
+        || panShapeIndex == 2 || panShapeIndex == 3;
+    const auto panWave = waveform(panLfo + (triangle ? .25 : 0.0) + panPhaseLead, panShapeIndex);
     const auto panTarget = panAmount
-        * (settings[panSource] ? 1.f - 2.f * panStep : waveform(panLfo, static_cast<int>(settings[panShape])));
+        * (settings[panSource] ? 1.f - 2.f * panStep : (reverse ? -panWave : panWave));
     const auto modTarget = settings[filterModOn] * settings[modDepth] * .01f * (settings[modSource] == 2.f ? 2.f * filterStep - 1.f
         : settings[modSource] == 1.f ? waveform(modLfo, static_cast<int>(settings[modShape])) : 0.f);
     gateGain += gateCoefficient * ((settings[gateOn] ? gateStep : 1.f) - gateGain);
@@ -531,21 +542,23 @@ void Engine::process(float& left, float& right)
         --combFadeRemaining;
 
     const auto flangeInput = .5f * (left + right);
+    const bool flangeAudible = settings[flangeOn] || flangeWet > .0001f;
+    std::array<float, 2> flangeTaps {};
+    if (flangeAudible)
+    {
+        for (int c = 0; c < 2; ++c)
+        {
+            const auto sweep = static_cast<float>(.5 + .5 * std::sin((flangePhase + 1.67 * flangePhaseIncrement + .25 * c) * tau));
+            flangeTaps[c] = flange.read(flangeBase + sweep * flangeSweep);
+        }
+    }
+    // The two wet taps share one mono feedback history.
+    flange.push(flangeInput + .5f * (flangeTaps[0] + flangeTaps[1]) * flangeLoop);
     for (int c = 0; c < 2; ++c)
     {
         auto& x = *channels[c];
-        if (settings[flangeOn] || flangeWet > .0001f)
-        {
-            const auto sweep = static_cast<float>(.5 + .5 * std::sin((flangePhase + .25 * c) * tau));
-            const auto tap = flange[c].read(flangeBase + sweep * flangeSweep);
-            flange[c].push(flangeInput + tap * flangeLoop);
-            x = interpolate(x, tap, .5f * flangeWet);
-        }
-        else
-        {
-            // Keep dry history available when the module is switched back on.
-            flange[c].push(flangeInput);
-        }
+        if (flangeAudible)
+            x = interpolate(x, flangeTaps[c], .5f * flangeWet);
 
         if (settings[delayOn])
         {
@@ -561,7 +574,7 @@ void Engine::process(float& left, float& right)
     if (settings[reverbOn])
         processReverb(left, right);
 
-    flangePhase = wrap(flangePhase + settings[flangeRate] / rate);
+    flangePhase = wrap(flangePhase + flangePhaseIncrement);
     beat += beatIncrement;
     mix += coefficient * (settings[masterMix] * .01f - mix);
     gain += coefficient * (targetGain - gain);

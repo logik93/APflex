@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.15
+
+- Match the shared stereo flanger feedback path and calibrate its sweep against reference renders.
+- Correct deterministic Auto Pan waveform phase and polarity. Restore the Stereo Delay cutoff minimum of 80 Hz.
+- Open APflex presets, APflex banks, and CamelSpace FXP/FXB files by dragging them onto the editor.
+- Remember the last preset and bank folders independently. Reuse the last editor size for new instances and retain project-specific sizes.
+- Compact the header and align the preset, bank, search, settings, and about controls.
+
 ## v0.1.14
 
 - Fix the Windows editor build for typed knob values and use conforming C++17 lambda handling on MSVC. This release includes the long reverb, XY import and interface updates from v0.1.13.

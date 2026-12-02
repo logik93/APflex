@@ -75,9 +75,11 @@ void guiTest(const clap_plugin_t* plugin, Display* display, const std::vector<po
 
     require(gui->create(plugin, CLAP_WINDOW_API_X11, false), "Unable to create the editor");
     uint32_t width = 0, height = 0;
-    require(gui->get_size(plugin, &width, &height) && width == 684 && height == 600, "New editors use the compact 60% layout");
-    auto resizedWidth = width * 5 / 6;
-    auto resizedHeight = height * 5 / 6;
+    require(gui->get_size(plugin, &width, &height) && width >= 570 && width <= 1710
+            && std::abs(static_cast<double>(height) - width * 5.0 / 6.0) <= 1.0,
+            "The editor uses the compact aspect ratio at the remembered width");
+    uint32_t resizedWidth = width == 798 ? 684 : 798;
+    uint32_t resizedHeight = resizedWidth * 5 / 6;
     require(gui->adjust_size(plugin, &resizedWidth, &resizedHeight)
             && gui->set_size(plugin, resizedWidth, resizedHeight), "Resize the embedded editor");
     // Save the resized instance, replace its size, then reload into a new editor.

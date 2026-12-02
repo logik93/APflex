@@ -70,7 +70,16 @@ public:
     int midiController(Param) const;
     Param axis(int i) const;
     void setAxis(int i, Param p);
-    int editorWidth() const { return savedEditorWidth.load(); }
+    int editorWidth(int fallback = 684) const
+    {
+        const auto width = savedEditorWidth.load();
+        return width == 0 ? fallback : width;
+    }
+    void initialiseEditorWidth(int width)
+    {
+        int unset = 0;
+        savedEditorWidth.compare_exchange_strong(unset, width);
+    }
     void setEditorWidth(int);
     bool circularKnobs() const { return circular.load(); }
     void setCircularKnobs(bool enabled);
@@ -110,7 +119,7 @@ private:
     std::array<std::atomic<int>, 128> midiMap;
     std::array<std::atomic<int>, paramCount> pendingCc;
     std::array<std::atomic<int>, 2> axes;
-    std::atomic<int> learning {-1}, presetSlot {-1}, savedEditorWidth {684};
+    std::atomic<int> learning {-1}, presetSlot {-1}, savedEditorWidth {0};
     std::atomic<bool> circular {false}, learnedMapping {false};
     std::array<std::atomic<float>, 2> peaks {};
     std::array<std::atomic<int>, destinationCount> currentPattern {}, currentStep {};

@@ -16,7 +16,30 @@ namespace
 {
 using namespace juce;
 using namespace ui;
-constexpr int width = 1140, height = 1000;
+constexpr int width = 1140, height = 950;
+juce::File preferencesFolder()
+{
+    auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+   #if JUCE_LINUX
+    const auto xdg = juce::SystemStats::getEnvironmentVariable("XDG_CONFIG_HOME", {});
+    if (juce::File::isAbsolutePath(xdg)) root = juce::File(xdg);
+   #endif
+    return root.getChildFile("APflex");
+}
+
+juce::PropertiesFile::Options preferenceOptions()
+{
+    juce::PropertiesFile::Options options;
+    options.millisecondsBeforeSaving = -1;
+    return options;
+}
+
+juce::PropertiesFile preferences()
+{
+    const auto file = preferencesFolder().getChildFile("Editor.settings");
+    return juce::PropertiesFile(file, preferenceOptions());
+}
+
 template <typename Widget>
 class ContextWidget : public Widget
 {
@@ -786,11 +809,11 @@ public:
         initButton(previous, "<", {726, 124, 22, 24}, [this] { stepPreset(-1); });
         initButton(next, ">", {726, 150, 22, 24}, [this] { stepPreset(1); });
         initButton(preset, processor.presetName(), {398, 124, 322, 50}, [this] { presetMenu(); });
-        initButton(banksButton, "Banks", {650, 44, 88, 36}, [this] { bankMenu(); });
-        initButton(searchButton, "Search", {746, 44, 88, 36}, [this] { searchPresets(); });
-        initButton(shuffle, "Randomize", {520, 44, 100, 42}, [this] { processor.randomize(selection); });
-        initButton(settings, "Settings", {900, 44, 100, 36}, [this] { settingsMenu(); });
-        initButton(about, "About", {1008, 44, 96, 36}, [this] { aboutDialog(); });
+        initButton(banksButton, "Banks", {650, 14, 88, 36}, [this] { bankMenu(); });
+        initButton(searchButton, "Search", {746, 14, 88, 36}, [this] { searchPresets(); });
+        initButton(shuffle, "Randomize", {520, 14, 110, 36}, [this] { processor.randomize(selection); });
+        initButton(settings, "Settings", {900, 14, 100, 36}, [this] { settingsMenu(); });
+        initButton(about, "About", {1008, 14, 96, 36}, [this] { aboutDialog(); });
 
 
         for (int i = 0; i < patternCount; ++i)
@@ -873,6 +896,11 @@ public:
         };
 
         modules();
+        for (auto* child : getChildren())
+            if (child->getY() >= 114)
+                child->setTopLeftPosition(child->getX(), child->getY() - 50);
+        preset.setTooltip("Open presets or drop an APflex preset or CamelSpace FXP file");
+        banksButton.setTooltip("Open banks or drop an APflex bank or CamelSpace FXB file");
         refresh();
         startTimerHz(30);
     }
@@ -890,7 +918,7 @@ public:
         g.setGradientFill(juce::ColourGradient(skin.background.interpolatedWith(skin.violet, .19f), 1130.f, 0.f, skin.background, 730.f, 430.f, true));
         g.fillRect(getLocalBounds());
         g.setColour(skin.line);
-        g.drawHorizontalLine(104, 24, 1116);
+        g.drawHorizontalLine(58, 24, 1116);
         juce::Path logo;
         logo.startNewSubPath(102, 101);
         for (auto point : std::array<juce::Point<float>, 13> {{{760, 101}, {760, 260}, {994, 260},
@@ -907,30 +935,64 @@ public:
         logo.addRectangle(371, 371, 128, 207);
         logo.addRectangle(758, 371, 127, 207);
         logo.setUsingNonZeroWinding(false);
-        logo.applyTransform(logo.getTransformToScaleToFit(32, 20, 72, 72, true));
+        logo.applyTransform(logo.getTransformToScaleToFit(32, 10, 44, 44, true));
         g.setColour(skin.text);
         g.fillPath(logo);
-        skin.caption(g, "flex", {116, 21, 152, 72}, 64.f, skin.text, Justification::centredLeft);
-        skin.box(g, {382, 114, 376, 370});
-        skin.caption(g, "Step Sequencer", {352, 486, 430, 24}, 17.f, skin.text, Justification::centred, true);
+        skin.caption(g, "flex", {84, 9, 130, 44}, 42.f, skin.text, Justification::centredLeft);
+        skin.box(g, {382, 64, 376, 370});
+        skin.caption(g, "Step Sequencer", {352, 436, 430, 24}, 17.f, skin.text, Justification::centred, true);
         for (std::size_t i = 0; i < cards.size(); ++i)
         {
-            const auto r = card(static_cast<int>(i));
+            const auto r = card(static_cast<int>(i)).translated(0, -50);
             skin.box(g, r);
             const auto heading = i >= 6 ? r.withTrimmedTop(34).removeFromTop(26)
                                         : r.withTrimmedLeft(48).withTrimmedRight(38).removeFromTop(30);
             skin.caption(g, cards[i], heading, 15.f, skin.text,
                     juce::Justification::centred, true);
         }
-        skin.caption(g, "Shape", {260, 254, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
-        skin.caption(g, "Shape", {260, 666, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
+        skin.caption(g, "Shape", {260, 204, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
+        skin.caption(g, "Shape", {260, 616, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
         g.setColour(skin.line);
-        g.drawHorizontalLine(982, 24, 1116);
+        g.drawHorizontalLine(932, 24, 1116);
         const auto target = processor.learningTarget();
         const auto status = target >= 0 ? "Move a MIDI CC to map " + juce::String(specs[static_cast<std::size_t>(target)].name)
                                        : footer;
-        skin.caption(g, status, {24, 983, 1000, 17}, 11.f, target >= 0 ? skin.cyan : skin.muted);
-        skin.caption(g, "v" APFLEX_RELEASE_VERSION, {1055, 983, 61, 17}, 11.f, skin.muted, juce::Justification::centredRight);
+        skin.caption(g, status, {24, 933, 1000, 17}, 11.f, target >= 0 ? skin.cyan : skin.muted);
+        skin.caption(g, "v" APFLEX_RELEASE_VERSION, {1055, 933, 61, 17}, 11.f, skin.muted, juce::Justification::centredRight);
+    }
+
+    void loadDroppedFile(const juce::File& file)
+    {
+        if (file.hasFileExtension("fxb"))
+        {
+            juce::PopupMenu menu;
+            menu.addItem(1, "Import into Bank A");
+            menu.addItem(2, "Import into Bank B");
+            show(menu, banksButton, [this, file](int result)
+            {
+                if (result > 0) completeFile(file, false, processor.importBank(file, result - 1), "bankFolder");
+            });
+            return;
+        }
+
+        const bool bank = file.hasFileExtension("apflexbank");
+        completeFile(file, false, bank ? processor.loadBank(file) : processor.loadPreset(file),
+                     bank ? "bankFolder" : "presetFolder");
+    }
+
+    void setDropHighlight(bool active)
+    {
+        showingDropTarget = active;
+        repaint();
+    }
+
+    void paintOverChildren(juce::Graphics& g) override
+    {
+        if (showingDropTarget)
+        {
+            g.setColour(theme.cyan);
+            g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(3.f), 8.f, 3.f);
+        }
     }
 
     bool keyPressed(const juce::KeyPress& key) override
@@ -1109,7 +1171,7 @@ private:
         const auto index = processor.currentSlot();
         if (index < 0 && libraryProgram.existsAsFile() && processor.presetName() == libraryProgramName)
         {
-            auto programs = libraryProgram.getParentDirectory().findChildFiles(juce::File::findFiles, false, "*.apflexpreset");
+            auto programs = libraryProgram.getParentDirectory().findChildFiles(juce::File::findFiles, false, "*.apflexpreset;*.fxp");
             programs.sort();
             const auto current = programs.indexOf(libraryProgram);
             if (current >= 0)
@@ -1194,7 +1256,7 @@ private:
         banks.sort();
         for (const auto& bank : banks)
         {
-            auto programs = bank.findChildFiles(juce::File::findFiles, false, "*.apflexpreset");
+            auto programs = bank.findChildFiles(juce::File::findFiles, false, "*.apflexpreset;*.fxp");
             programs.sort();
             juce::PopupMenu group;
             for (const auto& file : programs)
@@ -1220,26 +1282,49 @@ private:
         });
     }
 
+    void completeFile(const juce::File& file, bool save, bool success, const juce::String& folderKey)
+    {
+        if (success && folderKey.isNotEmpty())
+        {
+            auto prefs = preferences();
+            prefs.setValue(folderKey, file.getParentDirectory().getFullPathName());
+            prefs.saveIfNeeded();
+            if (!save)
+                libraryProgram = folderKey == "presetFolder" ? file : juce::File();
+            if (!save && folderKey == "presetFolder")
+                libraryProgramName = processor.presetName();
+        }
+        footer = success ? (save ? "Saved " : "Loaded ") + file.getFileName()
+                         : "Could not " + juce::String(save ? "save " : "load ") + file.getFileName();
+        refresh();
+    }
+
     void chooseFile(bool save, const juce::String& title, const juce::String& extension,
                     std::function<bool(const juce::File&)> operation)
     {
         auto start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+        const juce::String folderKey = extension.startsWith(".apflexpreset") ? "presetFolder"
+            : extension == ".fxb" || extension == ".apflexbank" ? "bankFolder" : "";
+        if (folderKey.isNotEmpty())
+        {
+            const auto directory = preferences().getValue(folderKey);
+            if (juce::File::isAbsolutePath(directory) && juce::File(directory).isDirectory())
+                start = juce::File(directory);
+        }
         if (!save && extension.startsWith(".apflexpattern") && libraryFolder("Patterns").isDirectory())
             start = libraryFolder("Patterns");
         chooser = std::make_unique<juce::FileChooser>(title, start, "*" + extension);
         const int flags = juce::FileBrowserComponent::canSelectFiles | (save
             ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
             : juce::FileBrowserComponent::openMode);
-        chooser->launchAsync(flags, [safe = juce::Component::SafePointer<Surface>(this), save, extension,
+        chooser->launchAsync(flags, [safe = juce::Component::SafePointer<Surface>(this), save, extension, folderKey,
                                      operation = std::move(operation)](const juce::FileChooser& dialog)
         {
             if (!safe || dialog.getResult() == juce::File())
                 return;
             auto file = dialog.getResult();
             if (save && !file.hasFileExtension(extension)) file = file.withFileExtension(extension);
-            safe->footer = operation(file) ? (save ? "Saved " : "Loaded ") + file.getFileName()
-                                          : "Could not " + juce::String(save ? "save " : "load ") + file.getFileName();
-            safe->refresh();
+            safe->completeFile(file, save, operation(file), folderKey);
         });
     }
 
@@ -1273,12 +1358,7 @@ private:
 
     static juce::File themePreference()
     {
-        auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
-       #if JUCE_LINUX
-        const auto xdg = juce::SystemStats::getEnvironmentVariable("XDG_CONFIG_HOME", {});
-        if (juce::File::isAbsolutePath(xdg)) root = juce::File(xdg);
-       #endif
-        return root.getChildFile("APflex").getChildFile("Appearance.apflextheme");
+        return preferencesFolder().getChildFile("Appearance.apflextheme");
     }
 
     void applyTheme(const Palette& nextTheme)
@@ -1466,7 +1546,7 @@ private:
         grid.repaint();
         xy.repaint();
         meter.repaint();
-        repaint(24, 983, 1000, 17);
+        repaint(24, 933, 1000, 17);
     }
 
     void timerCallback() override { refresh(); }
@@ -1493,7 +1573,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     std::unique_ptr<juce::AlertWindow> aboutWindow;
     juce::String footer;
-    bool useCircularKnobs = false;
+    bool useCircularKnobs = false, showingDropTarget = false;
 };
 
 Editor::Editor(Processor& p) : juce::AudioProcessorEditor(p), processor(p), surface(std::make_unique<Surface>(p))
@@ -1501,26 +1581,68 @@ Editor::Editor(Processor& p) : juce::AudioProcessorEditor(p), processor(p), surf
     setLookAndFeel(&surface->getLookAndFeel());
     addAndMakeVisible(*surface);
     setResizable(true, true);
-    setResizeLimits(570, 500, 1710, 1500);
+    setResizeLimits(width / 2, height / 2, width * 3 / 2, height * 3 / 2);
     getConstrainer()->setFixedAspectRatio(static_cast<double>(width) / height);
-    setSize(processor.editorWidth(), juce::roundToInt(processor.editorWidth() * static_cast<double>(height) / width));
+    const int initialWidth = processor.editorWidth(juce::jlimit(570, 1710, preferences().getIntValue("editorWidth", 684)));
+    processor.initialiseEditorWidth(initialWidth);
+    setSize(initialWidth, juce::roundToInt(initialWidth * static_cast<double>(height) / width));
     ready = true;
     startTimerHz(15);
 }
 
-Editor::~Editor() { setLookAndFeel(nullptr); }
+Editor::~Editor()
+{
+    saveSizePreference();
+    setLookAndFeel(nullptr);
+}
+
+bool Editor::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    return files.size() == 1 && juce::File::isAbsolutePath(files[0])
+        && juce::File(files[0]).hasFileExtension("apflexpreset;fxp;apflexbank;fxb");
+}
+
+void Editor::fileDragEnter(const juce::StringArray&, int, int) { surface->setDropHighlight(true); }
+void Editor::fileDragExit(const juce::StringArray&) { surface->setDropHighlight(false); }
+
+void Editor::filesDropped(const juce::StringArray& files, int, int)
+{
+    surface->setDropHighlight(false);
+    if (isInterestedInFileDrag(files))
+        surface->loadDroppedFile(juce::File(files[0]));
+}
+
+void Editor::saveSizePreference()
+{
+    if (pendingWidth == 0) return;
+    auto prefs = preferences();
+    prefs.setValue("editorWidth", pendingWidth);
+    prefs.saveIfNeeded();
+    pendingWidth = 0;
+}
 
 void Editor::timerCallback()
 {
     const auto remembered = processor.editorWidth();
     if (remembered != getWidth() && !juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
+    {
+        ready = false;
         setSize(remembered, juce::roundToInt(remembered * static_cast<double>(height) / width));
+        ready = true;
+    }
+    if (pendingWidth != 0 && juce::Time::getMillisecondCounter() - lastResize >= 450)
+        saveSizePreference();
 }
 
 void Editor::resized()
 {
     const auto scale = std::min(getWidth() / static_cast<float>(width), getHeight() / static_cast<float>(height));
     surface->setTransform(juce::AffineTransform::scale(scale));
-    if (ready) processor.setEditorWidth(getWidth());
+    if (ready && getWidth() != processor.editorWidth())
+    {
+        processor.setEditorWidth(getWidth());
+        pendingWidth = processor.editorWidth();
+        lastResize = juce::Time::getMillisecondCounter();
+    }
 }
 }

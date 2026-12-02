@@ -85,6 +85,8 @@ To save a custom bank slot, select a preset slot, edit the sound, and choose **F
 
 CamelSpace FXP files open through **preset readout → Files → Load preset**. Use the **preset readout → Files → Import CamelSpace bank into A** or **B** for a 64-program FXB bank. The import replaces the selected bank. Export the current bank first to retain its custom slots. Select imported programs with the preset menu or previous/next buttons, and export converted banks as .apflexbank.
 
+Drop one `.apflexpreset`, `.fxp`, `.apflexbank`, or `.fxb` file onto the editor to open it. For a CamelSpace bank, choose **Bank A** or **Bank B** to replace those slots. Preset and bank dialogs remember their most recent successful load or save folders separately, including files opened by dropping them.
+
 Use **Steps → Load Preset** for CamelSpace CSP files. The import preserves the selected pattern's destination assignments. Converted programs retain their original names and all eight step patterns. Imported names are saved with presets and DAW project state.
 
 Filter names follow the reference menu while preserving the selector values found in legacy banks. These modes use calibrated responses and original DSP implementations. Some extended modes and interpolated reverb settings still differ from CamelSpace. The imported bank settings provide the basis for further comparisons.
@@ -97,9 +99,9 @@ The reverb uses 24 measured room sizes. Sustained instruments use responses meas
 
 ## Settings, About, and window size
 
-Drag the lower-right corner to resize the complete interface. APflex remembers the size when the editor is closed and reopened. Save the DAW project to retain that size after reloading the project. Each instance remembers its own size. Loading a sound preset does not replace the window size.
+Drag the lower-right corner to resize the interface. New instances use the most recently chosen width on this computer, starting at 684 × 570 pixels. An instance saved in a DAW project reopens at its saved width. Sound presets and banks carry sound settings.
 
-**Settings** offers interface sizes from 50% to 150%, with new instances opening at 60% (684 × 600 pixels), and linear or circular knob dragging. **About** shows the version, author wavelogik, feature description, supported platforms, project address, and open-source license.
+**Settings** offers interface sizes from 50% to 150% and linear or circular knob dragging. **About** shows the version, author wavelogik, feature description, supported platforms, project address, and open-source license.
 
 ## Reference control ranges
 

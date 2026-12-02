@@ -66,12 +66,14 @@ private:
 
     double rate = 48000.0, beat = 0.0, beatIncrement = 0.0;
     double beatsPerPattern = 4.0, bpm = 120.0;
+    double panPhaseLead = 0.0, flangePhaseIncrement = 0.0;
     double panPhase = 0.0, modPhase = 0.0, flangePhase = 0.0, ringPhase = 0.0;
     bool wasPositioned = false;
     Settings settings = defaults();
     Playheads playheads;
     std::array<Route, destinationCount> routes;
-    std::array<DelayLine, 2> flange, delay, comb;
+    DelayLine flange;
+    std::array<DelayLine, 2> delay, comb;
     MeasuredReverb room;
     float configuredRoomSize = -1.f;
     std::array<Filter, 2> filters, secondaryFilters, echoLowFilters, echoHighFilters;
