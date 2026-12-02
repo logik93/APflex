@@ -133,6 +133,7 @@ void Engine::reset()
     filters = secondaryFilters = echoLowFilters = echoHighFilters = {};
     exciterLow = combDC = echoOffset = {};
     active = gateGain = mix = gain = 1.f;
+    initialiseMaster = true;
     panPosition = panBlend = modValue = 0.f;
     combOffset = previousCombOffset = targetCombOffset = 0.f;
     combFadeRemaining = 0;
@@ -200,6 +201,13 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         flangeSweep = flangeTargetSweep;
     }
     targetGain = settings[output] <= -220.f ? 0.f : std::pow(10.f, settings[output] / 20.f);
+    if (initialiseMaster)
+    {
+        gain = targetGain;
+        mix = settings[masterMix] * .01f;
+        active = 1.f - settings[bypass];
+        initialiseMaster = false;
+    }
     const auto echoCutoff = std::min(static_cast<double>(settings[delayCutoff]), rate * .44);
     echoLowPass = static_cast<float>(std::tan(tau * .5 * echoCutoff / rate));
     echoDamping = .984f + 1.2975f * echoLowPass;

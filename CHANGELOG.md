@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.16
+
+- Apply saved Master output, mix, and bypass settings from the first audio sample after preparation or reset. Keep smoothing changes made during playback.
+
 ## v0.1.15
 
 - Match the shared stereo flanger feedback path and calibrate its sweep against reference renders.

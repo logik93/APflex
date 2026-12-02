@@ -532,6 +532,26 @@ void testLegacyBandpass()
     }
 }
 
+void testMasterInitialGain()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0;
+    s.values[output] = -12;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {});
+    require(std::abs(processConstant(e, 1, .5f) - .5f * std::pow(10.f, -.6f)) < 1.e-6f,
+            "The first sample uses the saved output gain");
+    s.values[output] = 0;
+    e.beginBlock(s, {});
+    require(processConstant(e, 1, .5f) < .13f, "Live output gain changes are smoothed");
+    s.values[bypass] = 1;
+    s.values[output] = -12;
+    e.reset();
+    e.beginBlock(s, {});
+    require(processConstant(e, 1, .5f) == .5f, "A saved bypass applies to the first sample");
+}
+
 void testModesAndBypass()
 {
     Engine e;
@@ -627,6 +647,7 @@ int main()
     testDrivenRoomDecay();
     testPrimaryFilters();
     testLegacyBandpass();
+    testMasterInitialGain();
     testModesAndBypass();
     testInvertedLfos();
     testFactory();

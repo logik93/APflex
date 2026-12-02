@@ -196,3 +196,7 @@ The editor accepts one supported local file per drop and dispatches to the same 
 ## Modulation calibration in v0.1.15
 
 Auto Pan uses the measured polarity for the sine and ramp shapes and the measured starting phase for triangular shapes. The LFO phase advances by the equivalent of 3.2 ms in the evaluation path. Pan driven by the sequencer retains its existing orientation. The flanger uses a calibrated positive-rate sweep and combines both wet taps before applying feedback. Wet level and feedback still ramp when the effect is switched. The Stereo Delay cutoff accepts the original 80 Hz minimum. The expanded cutoff range may affect automation lanes stored by a host as normalized positions.
+
+## Master startup in v0.1.16
+
+The first processing block after preparation or reset initialises Master output, mix and bypass from the saved parameters. Subsequent blocks smooth live changes with the existing time constant.
