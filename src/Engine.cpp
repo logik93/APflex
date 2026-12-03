@@ -349,10 +349,10 @@ float Engine::sequence(Destination destination, double position)
     return level(step) * std::max(0.f, 1.f - elapsed / d);
 }
 
-double Engine::lfoPhase(double& phase, Param sync, Param division, Param feel, Param speed)
+double Engine::lfoPhase(double& phase, Param sync, Param division, Param feel, double frequency)
 {
     const auto free = phase;
-    phase += settings[speed] / rate;
+    phase += frequency / rate;
     if (phase >= 1048576.0)
         phase -= 1048576.0;
     return settings[sync]
@@ -362,7 +362,11 @@ double Engine::lfoPhase(double& phase, Param sync, Param division, Param feel, P
 
 float Engine::cutoffFrequency() const
 {
-    const auto distance = std::max(std::min(.0001f, cutoffControlDistance), cutoffControlDistance - .5f * modValue);
+    // Modulation stops at the reference dial's 80 Hz floor. Native values below
+    // 80 Hz can still be set directly and can be modulated upwards.
+    const auto distance = std::clamp(cutoffControlDistance - .5f * modValue,
+                                     std::min(.0001f, cutoffControlDistance),
+                                     std::max(1.f, cutoffControlDistance));
     const auto frequency = 80.f - 3980.f * std::log10(distance);
     return std::clamp(frequency, 20.f, static_cast<float>(std::min(20000.0, rate * .45)));
 }
@@ -379,6 +383,15 @@ void Engine::updateControl()
     const auto resonanceAmount = settings[resonance] * .01f;
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
     const auto type = static_cast<int>(settings[filterType]);
+    if (type == 15 || type == 16)
+    {
+        // These low-pass modes use one stable pair of poles. Calibrate the
+        // resonant response independently of the reference's low-level noise.
+        const auto corner = type == 15 ? .79f * modulated : modulated;
+        filterCoefficient = static_cast<float>(std::tan(tau * .5 * corner / rate));
+        bandDamping = 2.f * (1.f - std::min(.85f, resonanceAmount));
+        return;
+    }
     if (type >= 12 && type <= 14)
     {
         const auto position = std::clamp(1.f - cutoffControlDistance + .5f * modValue, 0.f, 1.f);
@@ -423,9 +436,14 @@ float Engine::processFilter(float input, int channel, int type)
     auto& first = filters[channel];
     auto& second = secondaryFilters[channel];
     const auto g = filterCoefficient;
-    if (type >= 15 && type <= 32)
+    if (type == 15 || type == 16)
     {
-        const auto& points = extendedFilterCalibration[type - 15];
+        const auto low = first.process(input, g, bandDamping, 0);
+        return type == 15 ? low : -low;
+    }
+    if (type >= 17 && type <= 32)
+    {
+        const auto& points = extendedFilterCalibration[type - 17];
         const auto resonanceAmount = std::clamp(settings[resonance] * .01f, 0.f, .85f);
         const int lower = resonanceAmount < .5f ? 0 : 1;
         const auto fraction = (resonanceAmount - (lower == 0 ? 0.f : .5f)) / (lower == 0 ? .5f : .35f);
@@ -509,8 +527,9 @@ void Engine::process(float& left, float& right)
     const auto selectedType = static_cast<int>(settings[filterType]);
     const auto type = selectedType == 10 ? 8 : selectedType == 11 ? 9 : selectedType;
 
-    const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, panRate);
-    const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, modRate);
+    const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, settings[panRate]);
+    const auto modFrequency = .0202 + .99744 * settings[modRate];
+    const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, modFrequency);
     const auto panAmount = settings[panOn] * settings[panDepth] * .01f;
     const auto panShapeIndex = static_cast<int>(settings[panShape]);
     const bool triangle = panShapeIndex == 1 || panShapeIndex == 8;
@@ -519,8 +538,11 @@ void Engine::process(float& left, float& right)
     const auto panWave = waveform(panLfo + (triangle ? .25 : 0.0) + panPhaseLead, panShapeIndex);
     const auto panTarget = panAmount
         * (settings[panSource] ? 1.f - 2.f * panStep : (reverse ? -panWave : panWave));
+    const auto modShapeIndex = static_cast<int>(settings[modShape]);
+    const auto modPhaseOffset = modShapeIndex == 1 || modShapeIndex == 8 ? .25
+        : modShapeIndex == 4 || modShapeIndex == 9 ? .5 : 0.0;
     const auto modTarget = settings[filterModOn] * settings[modDepth] * .01f * (settings[modSource] == 2.f ? 2.f * filterStep - 1.f
-        : settings[modSource] == 1.f ? waveform(modLfo, static_cast<int>(settings[modShape])) : 0.f);
+        : settings[modSource] == 1.f ? waveform(modLfo + modPhaseOffset, modShapeIndex) : 0.f);
     gateGain += gateCoefficient * ((settings[gateOn] ? gateStep : 1.f) - gateGain);
     panBlend += coefficient * (panAmount - panBlend);
     panPosition += std::clamp(panTarget - panPosition, -panSlew, panSlew);

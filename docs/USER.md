@@ -94,6 +94,8 @@ Use **Steps → Load Preset** for CamelSpace CSP files. The import preserves the
 
 Filter names follow the reference menu while preserving the selector values found in legacy banks. These modes use calibrated responses and original DSP implementations. Some extended modes and interpolated reverb settings still differ from CamelSpace. The imported bank settings provide the basis for further comparisons.
 
+In v0.2.3, Filter Mod follows the reference dial's 80 Hz lower limit. Existing APflex presets that set Cutoff below 80 Hz keep their saved setting. LP2 SVF HQ and LP2 K20 HQ use recalibrated responses, which can change the level and tone of projects that use those modes. Settings and imported bank slots carry over automatically.
+
 The editor uses an original dark, cyan, and violet design. The panner and filter modules occupy the left column, XY and the sequencer occupy the center, and flanger, delay, reverb, and master occupy the right. Reverb and Master are next to each other below the delay. Filter mode and LFO shape selectors include previous/next buttons.
 
 The header uses the supplied wavelogik AP mark with a flex wordmark on a transparent background. The editor follows the reference control positions and proportions in a 1140 × 1000 layout. On and Sync are buttons. LFO and SEQ are separate source buttons. Rate and Length remain rotary controls when synchronized, with triplet and dotted divisions included in their travel. Parameter values appear in the shared readout when a control is under the pointer. Open the readout menu for presets and file operations. The Filter Mod On button retains the selected source while the module is off.

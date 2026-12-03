@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.3
+
+- Constrain Filter Mod to the reference cutoff range while preserving lower cutoff values already stored in APflex projects.
+- Match the measured free-running Filter Mod rate and the triangle and square start phases.
+- Recalibrate LP2 SVF HQ and LP2 K20 HQ to remove excess gain at intermediate resonance settings.
+- Compare the supplied CamelSpace library against the original DLL and document the per-preset waveform and level measurements.
+
 ## v0.2.2
 
 - Match the Xcita envelope target and its level-dependent release through silent passages. Preserve the reference clipping threshold on its processed branch.

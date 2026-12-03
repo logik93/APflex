@@ -58,7 +58,7 @@ private:
     };
 
     float sequence(Destination, double position);
-    double lfoPhase(double& freePhase, Param sync, Param division, Param feel, Param rate);
+    double lfoPhase(double& freePhase, Param sync, Param division, Param feel, double frequency);
     void updateControl();
     float cutoffFrequency() const;
     float processFilter(float input, int channel, int type);

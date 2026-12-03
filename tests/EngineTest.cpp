@@ -532,6 +532,43 @@ void testLegacyBandpass()
     }
 }
 
+void testHqLowPassGain()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    constexpr std::array<std::array<float, 5>, 2> cases {{
+        {15.f, 1278.1f, 32.5f, 220.f, .9238f},
+        {16.f, 962.9351f, 80.5f, 220.f, -1.0634f}
+    }};
+    for (const auto& test : cases)
+    {
+        const auto [mode, cutoffHz, resonancePercent, inputHz, referenceGain] = test;
+        settings.values[filterType] = mode;
+        settings.values[cutoff] = cutoffHz;
+        settings.values[resonance] = resonancePercent;
+        engine.reset();
+        engine.beginBlock(settings, {});
+        double inputEnergy = 0.0, inPhase = 0.0;
+        for (int n = 0; n < 9600; ++n)
+        {
+            const auto input = .08f * static_cast<float>(std::sin(6.283185307179586 * inputHz * n / rate));
+            float left = input, right = input;
+            engine.process(left, right);
+            if (n >= 4800)
+            {
+                inputEnergy += input * input;
+                inPhase += left * input;
+            }
+        }
+        require(std::abs(inPhase / inputEnergy - referenceGain) < .07,
+                "HQ low-pass gain and polarity agree with the reference at intermediate resonance");
+    }
+}
+
 void testEnhancer()
 {
     auto settings = defaults();
@@ -669,6 +706,44 @@ void testInvertedLfos()
     }
 }
 
+void testFilterModCutoffFloor()
+{
+    Engine stationary, modulated;
+    stationary.prepare(rate);
+    modulated.prepare(rate);
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 0.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[modSource] = 2.f;
+    settings.values[modDepth] = 100.f;
+    settings.values[attack] = 0.f;
+    settings.values[sustain] = 100.f;
+    settings.patterns[0].routes[filter] = true;
+    settings.patterns[0].levels.fill(0.f);
+    for (const float frequency : {80.f, 40.f})
+    {
+        stationary.reset();
+        modulated.reset();
+        settings.values[cutoff] = frequency;
+        settings.values[filterModOn] = 0.f;
+        stationary.beginBlock(settings, {});
+        settings.values[filterModOn] = 1.f;
+        modulated.beginBlock(settings, {});
+        for (int n = 0; n < 8000; ++n)
+        {
+            const auto input = .2f * std::sin(static_cast<float>(n) * .029f);
+            float left = input, right = input;
+            float modLeft = input, modRight = input;
+            stationary.process(left, right);
+            modulated.process(modLeft, modRight);
+            require(std::abs(left - modLeft) < 1.e-6f && std::abs(right - modRight) < 1.e-6f,
+                    "Negative Filter Mod stops at the reference dial floor or an existing lower cutoff");
+        }
+    }
+}
+
 void testFactory()
 {
     for (int i = 0; i < factoryCount; ++i)
@@ -701,10 +776,12 @@ int main()
     testDrivenRoomDecay();
     testPrimaryFilters();
     testLegacyBandpass();
+    testHqLowPassGain();
     testEnhancer();
     testMasterInitialGain();
     testModesAndBypass();
     testInvertedLfos();
+    testFilterModCutoffFloor();
     testFactory();
     std::cout << "Sequencer, MIDI, panning, echoes, flanger, filter modes, tails, bypass and all 128 factory presets passed.\n";
 }
