@@ -110,10 +110,11 @@ void testSwingAndRelease()
     require(firstBeat(.33f) == 1, "Swing delays the second step without shifting the next pair");
     require(firstBeat(.50f) == 2, "Swing preserves the duration of the step pair");
 
-    // At 120 BPM the first swung step is 7500 samples, with 1875 held and 375 released.
+    // The 7500-sample first step has 375 samples of attack, 1875 of sustain, and 375 of release.
     e.reset();
     e.beginBlock(s, {120, 4, 0, true, true});
-    require(processConstant(e, 1980) > .7f, "Zero Decay still provides a short fade at the end of sustain");
+    const auto fade = processConstant(e, 2355);
+    require(fade > .65f && fade < .85f, "Zero Decay still provides a short fade at the end of sustain");
     require(processConstant(e, 1200) < .001f, "The minimum release ends before the next step");
 
     s.values[swing] = 100.f;
@@ -137,6 +138,18 @@ void testSequenceEditingAndEnvelope()
     e.beginBlock(s, {120, 4, .2167, true, true});
     const auto release = processConstant(e, 500);
     require(release > .01f && release < .08f, "An overlong envelope reaches the release before the next step");
+
+    e.reset();
+    s.values[attack] = 0.f;
+    s.values[sustain] = 30.f;
+    s.values[decay] = 0.f;
+    s.patterns[0].levels[0] = 0.f;
+    s.patterns[0].levels[1] = 1.f;
+    e.beginBlock(s, {120, 4, 0, true, true});
+    processConstant(e, 3000);
+    e.beginBlock(s, {120, 4, .25, true, true});
+    const auto onset = processConstant(e, 30);
+    require(onset > .04f && onset < .22f, "The zero Attack setting retains the measured onset ramp");
 }
 
 void testPanLaws()

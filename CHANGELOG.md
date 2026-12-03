@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.5
+
+- Preserve the measured sequencer onset at zero Attack.
+- Align square and ramp Auto Pan transitions with the reference slew.
+- Raise the median waveform score across the supplied legacy programs to 86.2% on the two comparison fixtures.
+
 ## v0.2.4
 
 - Preserve stored step levels in either VOL editing mode. Normalize overlong step envelopes, restore full Shuffle, and preserve the legacy timing choice at exact divisions.

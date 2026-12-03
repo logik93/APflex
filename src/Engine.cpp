@@ -247,6 +247,11 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
 
     const auto samplesPerMs = static_cast<float>(rate * .001);
     flangePhaseIncrement = freeModulationRate(settings[flangeRate]) / rate;
+    const auto panFrequency = settings[panSync]
+        ? bpm / (60.0 * noteBeats(static_cast<int>(settings[panDivision]), static_cast<int>(settings[panFeel])))
+        : freeModulationRate(settings[panRate]);
+    const auto panAmount = settings[panOn] * settings[panDepth] * .01f;
+    panEdgeLead = (.0005 + .005 * panAmount) * panFrequency;
     const auto flangeSeconds = static_cast<float>(settings[flangeDelay] * .001);
     flangeTargetBase = static_cast<float>(std::max(1.0, std::floor(flangeSeconds * rate)));
     flangeTargetSweep = settings[flangeDepth] * .0099992f * samplesPerMs;
@@ -346,7 +351,7 @@ float Engine::sequence(Destination destination, double position)
     const auto previous = (step + stepCount - 1) % stepCount;
     const bool continues = pattern.ties[previous];
     const bool extends = pattern.ties[step];
-    const float attackTime = settings[attack] * .01f;
+    const float attackTime = std::max(.05f, settings[attack] * .01f);
     const float sustainTime = settings[sustain] * .01f;
     const float decayTime = std::max(.05f, settings[decay] * .01f);
     const float scale = 1.f / std::max(1.f, attackTime + sustainTime + decayTime);
@@ -555,7 +560,13 @@ void Engine::process(float& left, float& right)
     const bool triangle = panShapeIndex == 1 || panShapeIndex == 8;
     const bool reverse = triangle || panShapeIndex == 0 || panShapeIndex == 7
         || panShapeIndex == 2 || panShapeIndex == 3;
-    const auto panWave = waveform(panLfo + (triangle ? .25 : 0.0), panShapeIndex, 4096);
+    auto panEvaluationPhase = panLfo + (triangle ? .25 : 0.0);
+    const bool square = panShapeIndex == 4 || panShapeIndex == 9;
+    const bool ramp = panShapeIndex == 2 || panShapeIndex == 3;
+    const auto earlyPhase = panEvaluationPhase + panEdgeLead;
+    if (square || (ramp && std::floor(earlyPhase) != std::floor(panEvaluationPhase)))
+        panEvaluationPhase = earlyPhase;
+    const auto panWave = waveform(panEvaluationPhase, panShapeIndex, 4096);
     const auto panTarget = panAmount
         * (settings[panSource] ? 1.f - 2.f * panStep : (reverse ? -panWave : panWave));
     const auto modShapeIndex = static_cast<int>(settings[modShape]);

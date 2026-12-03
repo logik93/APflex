@@ -66,7 +66,7 @@ private:
 
     double rate = 48000.0, beat = 0.0, beatIncrement = 0.0;
     double beatsPerPattern = 4.0, bpm = 120.0;
-    double flangePhaseIncrement = 0.0;
+    double flangePhaseIncrement = 0.0, panEdgeLead = 0.0;
     double panPhase = 0.0, modPhase = 0.0, flangePhase = 0.0, ringPhase = 0.0;
     bool wasPositioned = false;
     Settings settings = defaults();

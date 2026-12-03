@@ -165,3 +165,7 @@ Under **Settings → Appearance**, choose **AP Midnight**, **Studio Amber** or *
 The sequencer now fits Attack, Sustain, and Decay proportionally into each step when their total exceeds its duration. Full Shuffle gives the second step of each pair zero duration. Auto Pan and Filter Mod update Random Square and Random Triangle at every half cycle. They start at the center when playback begins at beat zero.
 
 Enhancer processes the output of the Multimode Filter. Flanger and synchronized Stereo Delay follow the measured delay timing. Stereo Delay Damping follows the updated low-pass response. These changes apply to loaded APflex projects and presets as well as new imports. Reimport a CamelSpace bank or FXP to refresh timing divisions that were converted exactly at a legacy dial boundary.
+
+## Playback changes in v0.2.5
+
+Zero Attack retains the short onset ramp measured in CamelSpace. The step's Attack is at least 5% of its duration before fitting the full envelope into the step. Square and ramp Auto Pan transitions follow the reference more closely at waveform edges.
