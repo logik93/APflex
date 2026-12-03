@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1
+
+- Match the measured Xcita filter, linked stereo envelope and Softsat transfer. Verify both controls alone and together on sine and square inputs.
+
 ## v0.2
 
 - Start new instances and Initialize with all effects and pattern routes off.

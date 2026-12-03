@@ -17,7 +17,7 @@ VST3 supports mono and stereo tracks. CLAP exposes stereo ports in this version.
 ## Make a rhythm
 
 1. Insert APflex on a stereo track and start playback. **Init** starts with every effect and route off. To make a rhythm from Init, turn on **Master** and **Trance Gate**. The first gate activation assigns the selected pattern.
-2. Select **Steps → Every 4 steps**. With a 4/4 project and **Bars = 1**, the gate opens on each quarter note.
+2. Select **Steps → Vol Every 4**. With a 4/4 project and **Bars = 1**, the gate opens on each quarter note.
 3. Drag over the columns to change step levels. Right-click a column to clear it. Click the button under a column to tie the step to the next one.
 4. Shorten **Sustain** for a tighter pulse or increase **Decay** for a softer close. Turn down **Global Mix** to bring some of the input back into the blend.
 5. Browse the 128 factory presets with the arrows beside the preset name in the top bar. Click the name to open the category menu or select **Initialize**.

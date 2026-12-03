@@ -532,6 +532,38 @@ void testLegacyBandpass()
     }
 }
 
+void testEnhancer()
+{
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[colorOn] = 1.f;
+    settings.values[excite] = 0.f;
+    settings.values[saturation] = 50.f;
+    Engine engine;
+    engine.prepare(48000);
+    engine.beginBlock(settings, {});
+    float left = .1f, right = -.8f;
+    engine.process(left, right);
+    require(std::abs(left - .3f) < 1.e-6f && std::abs(right + .975f) < 1.e-6f,
+            "Softsat applies the measured linear gain and compression knee");
+
+    settings.values[excite] = 100.f;
+    settings.values[saturation] = 0.f;
+    engine.reset();
+    engine.beginBlock(settings, {});
+    left = .1f;
+    right = -.1f;
+    engine.process(left, right);
+    require(left == .1f && right == -.1f, "Opposite stereo transients cancel in the Xcita detector");
+
+    engine.reset();
+    engine.beginBlock(settings, {});
+    left = right = .1f;
+    engine.process(left, right);
+    require(std::abs(left - .10113732f) < 1.e-6f && left == right,
+            "A cold Xcita instance ramps the reference high-pass contribution");
+}
+
 void testMasterInitialGain()
 {
     auto s = defaults();
@@ -647,6 +679,7 @@ int main()
     testDrivenRoomDecay();
     testPrimaryFilters();
     testLegacyBandpass();
+    testEnhancer();
     testMasterInitialGain();
     testModesAndBypass();
     testInvertedLfos();

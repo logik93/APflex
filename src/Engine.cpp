@@ -33,6 +33,16 @@ float compressFatFilter(float sample)
     return std::copysign(.7f + .183f * excess / (1.f + .18f * excess), sample);
 }
 
+float softSaturate(float sample, float gain)
+{
+    constexpr float knee = .6f;
+    const auto driven = std::abs(sample) * gain;
+    if (driven <= knee)
+        return sample * gain;
+    const auto amount = std::min(1.f, (driven - knee) / (gain - knee));
+    return std::copysign(knee + (1.f - knee) * amount * (2.f - amount), sample);
+}
+
 float smoothCoefficient(double seconds, double sampleRate)
 {
     return static_cast<float>(1.0 - std::exp(-1.0 / (seconds * sampleRate)));
@@ -133,7 +143,11 @@ void Engine::prepare(double sampleRate)
     echoHighPass = static_cast<float>(std::tan(tau * .5 * 300.0 / rate));
     panSlew = static_cast<float>(2.0 / (.010 * rate));
     combFadeSamples = std::max(1, static_cast<int>(std::round(.010 * rate)));
-    highPassCoefficient = smoothCoefficient(1.0 / (tau * 2400.0), rate);
+    const auto exciterAngle = tau * std::min(7000.0 / rate, .45);
+    exciterCoefficient = static_cast<float>(std::tan(.5 * exciterAngle));
+    exciterDamping = static_cast<float>(2.0 * std::sinh(.5 * std::log(2.0) * exciterAngle / std::sin(exciterAngle)));
+    exciterAttack = static_cast<float>(300.0 / rate);
+    exciterRelease = static_cast<float>(1.0 / (.03 * rate));
     reset();
 }
 
@@ -148,8 +162,9 @@ void Engine::reset()
     initialiseRing = true;
     wasPositioned = false;
     routes = {};
-    filters = secondaryFilters = echoLowFilters = echoHighFilters = {};
-    exciterLow = combDC = echoOffset = {};
+    filters = secondaryFilters = echoLowFilters = echoHighFilters = exciterFilters = {};
+    combDC = echoOffset = {};
+    exciterEnvelope = 0.f;
     active = gateGain = mix = gain = 1.f;
     initialiseMaster = true;
     panPosition = panBlend = modValue = 0.f;
@@ -176,6 +191,11 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         for (auto& line : delay) line.clear();
         echoLowFilters = echoHighFilters = {};
         echoOffset = {};
+    }
+    if (!settings[colorOn] && newSettings[colorOn])
+    {
+        exciterFilters = {};
+        exciterEnvelope = 0.f;
     }
     if (!settings[reverbOn] && newSettings[reverbOn])
     {
@@ -512,16 +532,25 @@ void Engine::process(float& left, float& right)
     if (settings[colorOn])
     {
         const auto presence = settings[excite] * .01f;
-        const auto drive = 1.f + settings[saturation] * .045f;
+        const auto drive = 1.f + settings[saturation] * .04f;
+        const std::array<float, 2> band {
+            3.f * exciterFilters[0].process(left, exciterCoefficient, exciterDamping, 2),
+            3.f * exciterFilters[1].process(right, exciterCoefficient, exciterDamping, 2)
+        };
+        // One detector controls both channels. The envelope can hold above unity while the wet gain is capped.
+        const auto threshold = std::max(1.e-7f, .006f * exciterEnvelope);
+        const bool aboveThreshold = std::abs(band[0] + band[1]) > threshold;
+        exciterEnvelope = std::clamp(exciterEnvelope + (aboveThreshold ? exciterAttack : -exciterRelease),
+                                     0.f, 2960.f / 1440.f);
+        const auto wetGain = std::min(1.f, exciterEnvelope);
         float* channels[] {&left, &right};
         for (int c = 0; c < 2; ++c)
         {
             auto& x = *channels[c];
-            exciterLow[c] += highPassCoefficient * (x - exciterLow[c]);
-            const auto high = x - exciterLow[c];
-            x += presence * (std::tanh(3.f * high) - high * .8f) * .48f;
+            const auto limited = std::clamp(x + wetGain * band[c], -.999f, .999f);
+            x = interpolate(x, limited, presence);
             if (drive > 1.f)
-                x = interpolate(x, std::tanh(x * drive) / std::tanh(drive), settings[saturation] * .01f);
+                x = softSaturate(x, drive);
         }
     }
 
