@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.8
+
+- Make PDF generation reproducible across checkout paths so the manual can be verified and published on GitHub Actions.
+
 ## v0.2.7
 
 - Add an illustrated English user and engineering manual as a PDF, with code links pinned to the release tag.

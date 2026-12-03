@@ -124,9 +124,10 @@ def section_contents(tokens, source_base):
                 path = (ROOT / "docs" / picture.attrGet("src")).resolve()
                 if not path.is_relative_to(ROOT / "docs"):
                     raise ValueError(f"Image must be in docs: {path}")
-                image_width, image_height = ImageReader(str(path)).getSize()
+                image_data = path.read_bytes()
+                image_width, image_height = ImageReader(BytesIO(image_data)).getSize()
                 width = WIDTH - 2 * MARGIN - 12
-                story.append(Image(str(path), width, width * image_height / image_width))
+                story.append(Image(BytesIO(image_data), width, width * image_height / image_width))
                 story.append(Paragraph(escape(picture.content), CAPTION))
             else:
                 story.append(Paragraph(inline_markup(content, source_base), BODY))
