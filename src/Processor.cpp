@@ -107,15 +107,18 @@ void Processor::Control::write(float natural) const
 juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
-    const auto addEffectParameter = [&layout](const Spec& spec, int version)
+    const auto initial = initPreset();
+    const auto addEffectParameter = [&layout, &initial](Param parameter, int version)
     {
+        const auto& spec = specs[parameter];
+        const auto start = initial[parameter];
         const juce::ParameterID id {spec.id, version};
         if (spec.choices == "Off|On")
-            layout.add(std::make_unique<juce::AudioParameterBool>(id, spec.name, spec.initial != 0.f));
+            layout.add(std::make_unique<juce::AudioParameterBool>(id, spec.name, start != 0.f));
         else if (!spec.choices.empty())
         {
             const auto choices = juce::StringArray::fromTokens(juce::String(spec.choices.data()), "|", "");
-            layout.add(std::make_unique<juce::AudioParameterChoice>(id, spec.name, choices, static_cast<int>(spec.initial)));
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, spec.name, choices, static_cast<int>(start)));
         }
         else
         {
@@ -141,13 +144,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
                 {
                     return outputLevel && text.trimStart().startsWithIgnoreCase("-inf") ? -220.f : text.getFloatValue();
                 });
-            layout.add(std::make_unique<juce::AudioParameterFloat>(id, spec.name, range, spec.initial, attributes));
+            layout.add(std::make_unique<juce::AudioParameterFloat>(id, spec.name, range, start, attributes));
         }
     };
     for (std::size_t i = 0; i < delayRightFeel; ++i)
-        addEffectParameter(specs[i], 1);
+        addEffectParameter(static_cast<Param>(i), 1);
 
-    const auto initial = defaults();
     for (int p = 0; p < patternCount; ++p)
     {
         const auto title = "Pattern " + juce::String(p + 1) + " ";
@@ -169,8 +171,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
             juce::ParameterID {patternID(p, "velocity"), 1}, "Variable Levels", true));
         layout.add(std::move(group));
     }
-    addEffectParameter(specs[delayRightFeel], 2);
-    addEffectParameter(specs[filterModOn], 3);
+    addEffectParameter(delayRightFeel, 2);
+    addEffectParameter(filterModOn, 3);
     return layout;
 }
 
@@ -381,7 +383,7 @@ juce::String Processor::presetName() const
     const juce::ScopedLock lock(presetNameLock);
     if (importedName.isNotEmpty())
         return importedName;
-    return slot >= 0 ? slotName(slot) : "Init / Pulse";
+    return slot >= 0 ? slotName(slot) : "Init";
 }
 
 juce::String Processor::slotName(int slot) const
@@ -391,7 +393,7 @@ juce::String Processor::slotName(int slot) const
         const auto name = userSlots[slot].getProperty("name", "").toString();
         return name.isNotEmpty() ? name : "User / " + juce::String(slot + 1);
     }
-    return slot >= 0 ? factoryName(slot) : "Init / Pulse";
+    return slot >= 0 ? factoryName(slot) : "Init";
 }
 
 void Processor::selectFactory(int index)
@@ -410,7 +412,7 @@ void Processor::selectFactory(int index)
 
 void Processor::clearPreset()
 {
-    applySettings(defaults());
+    applySettings(initPreset());
     {
         const juce::ScopedLock lock(presetNameLock);
         importedName.clear();

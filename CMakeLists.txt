@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(APflex VERSION 0.1.16 LANGUAGES C CXX)
+project(APflex VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -44,8 +44,8 @@ endif()
 
 target_sources(APflex PRIVATE src/Engine.cpp src/Processor.cpp src/Editor.cpp src/LegacyPreset.cpp src/MeasuredReverb.cpp)
 set(APFLEX_RELEASE_VERSION "${PROJECT_VERSION}")
-if(PROJECT_VERSION VERSION_EQUAL "0.1.0")
-    set(APFLEX_RELEASE_VERSION "0.1")
+if(PROJECT_VERSION_PATCH EQUAL 0)
+    set(APFLEX_RELEASE_VERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 endif()
 target_compile_definitions(APflex PRIVATE APFLEX_RELEASE_VERSION="${APFLEX_RELEASE_VERSION}")
 target_compile_definitions(APflex PUBLIC

@@ -80,7 +80,8 @@ private:
     std::array<float, 2> exciterLow {}, combDC {}, echoOffset {};
     float gateGain = 1, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
-    bool initialiseMaster = true;
+    bool initialiseMaster = true, initialiseRing = true;
+    float bitRedSteps = 1.f, driveGain = 1.f, driveSlope = 1.f, driveKnee = 1.f;
     float filterCoefficient = 0, damping = 1, peakDamping = 1, bandDamping = 1;
     float cutoffControlDistance = 1, legacyBandGain = 0;
     float peakBoost = 0, notchDamping = 1, highPassCoefficient = 0;

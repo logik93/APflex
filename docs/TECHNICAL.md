@@ -121,7 +121,7 @@ The room response Size positions are 0, 0.125, 0.235, 0.25, 0.34, 0.375, 0.5, 0.
 
 ## Editor state
 
-The processor stores a bounded editor width of 570–1710 pixels. Height follows the fixed 1140:950 aspect ratio. Host state includes the `editorWidth` property with a default of 684 when the field is absent. Sound presets and bank snapshots omit this property. The editor reads its remembered size on creation and observes state restores while open. Size changes notify the host that non-parameter state changed. Settings size presets use the same editor resizing path as the host. GUI format tests save a resized instance, replace its size, reload state, and reopen the editor twice to verify persistence.
+The processor stores a bounded editor width of 570–1710 pixels. Height follows the fixed 1140:910 aspect ratio. Host state includes the `editorWidth` property with a default of 684 when the field is absent. Sound presets and bank snapshots omit this property. The editor reads its remembered size on creation and observes state restores while open. Size changes notify the host that non-parameter state changed. Settings size presets use the same editor resizing path as the host. GUI format tests save a resized instance, replace its size, reload state, and reopen the editor twice to verify persistence.
 
 ### Reverb level comparison
 
@@ -200,3 +200,29 @@ Auto Pan uses the measured polarity for the sine and ramp shapes and the measure
 ## Master startup in v0.1.16
 
 The first processing block after preparation or reset initialises Master output, mix and bypass from the saved parameters. Subsequent blocks smooth live changes with the existing time constant.
+
+
+## Init and preset navigation in v0.2
+
+The initial host parameter layout and Initialize use the same preset. The Master is bypassed, each effect switch is off, and each sequence route is cleared. Factory programs retain their own routes and module settings. The editor uses a horizontal preset selector in its header and keeps the width-based preferences and project state.
+
+
+## Filter validation in v0.2
+
+The isolated comparison used the 32-bit CamelSpace DLL through its VST2 interface and the APflex processor at 48 kHz with 256-frame stereo blocks. All 34 stored filter modes were tested at legacy Cutoff positions 25%, 38%, and 70%, with Resonance at 50% and Mix at 100%. The input alternated 220 and 997 Hz stereo sines with 110 and 440 Hz stereo square waves. Each channel peaked at 0.25. Analysis used absolute frames 2048–10239 for the sine and 14336–22527 for the square wave, after their onsets.
+
+The three Fat modes use a measured soft knee above a wet magnitude of 0.7. RingMod and Formant divide the sample rate by a half-sample-quantized carrier period and use a calibrated starting phase. Tube and Mech interpolate the linear gain, knee and post-knee slope from the three cutoff positions. Bit Red applies cutoff-dependent sample quantization. Extended HQ responses continue to use their existing fitted sections.
+
+Median waveform residual relative to CamelSpace, across both inputs and all three cutoff settings:
+
+| Filter | v0.1.16 | v0.2 |
+|---|---:|---:|
+| LP2 Fat | −23.5 dB | −88.8 dB |
+| BP2 Fat | −21.8 dB | −88.0 dB |
+| HP2 Fat | −88.8 dB | −91.5 dB |
+| RingMod and Formant | +2.8 dB | −41.8 dB |
+| Tube | −22.6 dB | −79.6 dB |
+| Mech | −4.0 dB | −94.4 dB |
+| Bit Red | −32.6 dB | Identical on all six windows |
+
+The largest remaining median error on this fixture belongs to LP2 K20 HQ at −7.3 dB. The measurements cover static controls and steady-state output at the stated sample rate and input level.

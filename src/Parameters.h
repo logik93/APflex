@@ -123,4 +123,16 @@ inline Settings defaults()
         result.patterns[p].levels.fill(1.f);
     return result;
 }
+
+inline Settings initPreset()
+{
+    auto result = defaults();
+    result.values[bypass] = 1.f;
+    result.values[gateOn] = 0.f;
+    result.values[filterModOn] = 0.f;
+    result.patterns[0].routes[gate] = false;
+    result.patterns[0].levels.fill(1.f);
+    return result;
+}
+
 }

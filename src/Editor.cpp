@@ -16,7 +16,8 @@ namespace
 {
 using namespace juce;
 using namespace ui;
-constexpr int width = 1140, height = 950;
+constexpr int width = 1140, height = 910;
+constexpr int contentOffset = -90;
 juce::File preferencesFolder()
 {
     auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
@@ -806,15 +807,14 @@ public:
         rightClock.setBounds(934, 590, 56, 82);
         patternClock.setBounds(366, 710, 92, 106);
 
-        initButton(previous, "<", {726, 124, 22, 24}, [this] { stepPreset(-1); });
-        initButton(next, ">", {726, 150, 22, 24}, [this] { stepPreset(1); });
-        initButton(preset, processor.presetName(), {398, 124, 322, 50}, [this] { presetMenu(); });
-        initButton(banksButton, "Banks", {650, 14, 88, 36}, [this] { bankMenu(); });
-        initButton(searchButton, "Search", {746, 14, 88, 36}, [this] { searchPresets(); });
-        initButton(shuffle, "Randomize", {520, 14, 110, 36}, [this] { processor.randomize(selection); });
-        initButton(settings, "Settings", {900, 14, 100, 36}, [this] { settingsMenu(); });
-        initButton(about, "About", {1008, 14, 96, 36}, [this] { aboutDialog(); });
-
+        initButton(banksButton, "Banks", {204, 14, 76, 36}, [this] { bankMenu(); });
+        initButton(searchButton, "Search", {288, 14, 78, 36}, [this] { searchPresets(); });
+        initButton(previous, "<", {386, 14, 36, 36}, [this] { stepPreset(-1); });
+        initButton(preset, processor.presetName(), {426, 14, 288, 36}, [this] { presetMenu(); });
+        initButton(next, ">", {718, 14, 36, 36}, [this] { stepPreset(1); });
+        initButton(shuffle, "Randomize", {784, 14, 112, 36}, [this] { processor.randomize(selection); });
+        initButton(settings, "Settings", {918, 14, 90, 36}, [this] { settingsMenu(); });
+        initButton(about, "About", {1016, 14, 88, 36}, [this] { aboutDialog(); });
 
         for (int i = 0; i < patternCount; ++i)
         {
@@ -898,7 +898,7 @@ public:
         modules();
         for (auto* child : getChildren())
             if (child->getY() >= 114)
-                child->setTopLeftPosition(child->getX(), child->getY() - 50);
+                child->setTopLeftPosition(child->getX(), child->getY() + contentOffset);
         preset.setTooltip("Open presets or drop an APflex preset or CamelSpace FXP file");
         banksButton.setTooltip("Open banks or drop an APflex bank or CamelSpace FXB file");
         refresh();
@@ -939,26 +939,26 @@ public:
         g.setColour(skin.text);
         g.fillPath(logo);
         skin.caption(g, "flex", {84, 9, 130, 44}, 42.f, skin.text, Justification::centredLeft);
-        skin.box(g, {382, 64, 376, 370});
-        skin.caption(g, "Step Sequencer", {352, 436, 430, 24}, 17.f, skin.text, Justification::centred, true);
+        skin.box(g, {382, 164 + contentOffset, 376, 320});
+        skin.caption(g, "Step Sequencer", {352, 486 + contentOffset, 430, 24}, 17.f, skin.text, Justification::centred, true);
         for (std::size_t i = 0; i < cards.size(); ++i)
         {
-            const auto r = card(static_cast<int>(i)).translated(0, -50);
+            const auto r = card(static_cast<int>(i)).translated(0, contentOffset);
             skin.box(g, r);
             const auto heading = i >= 6 ? r.withTrimmedTop(34).removeFromTop(26)
                                         : r.withTrimmedLeft(48).withTrimmedRight(38).removeFromTop(30);
             skin.caption(g, cards[i], heading, 15.f, skin.text,
                     juce::Justification::centred, true);
         }
-        skin.caption(g, "Shape", {260, 204, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
-        skin.caption(g, "Shape", {260, 616, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
+        skin.caption(g, "Shape", {260, 254 + contentOffset, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
+        skin.caption(g, "Shape", {260, 666 + contentOffset, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
         g.setColour(skin.line);
-        g.drawHorizontalLine(932, 24, 1116);
+        g.drawHorizontalLine(height - 18, 24, 1116);
         const auto target = processor.learningTarget();
         const auto status = target >= 0 ? "Move a MIDI CC to map " + juce::String(specs[static_cast<std::size_t>(target)].name)
                                        : footer;
-        skin.caption(g, status, {24, 933, 1000, 17}, 11.f, target >= 0 ? skin.cyan : skin.muted);
-        skin.caption(g, "v" APFLEX_RELEASE_VERSION, {1055, 933, 61, 17}, 11.f, skin.muted, juce::Justification::centredRight);
+        skin.caption(g, status, {24, height - 17, 1000, 17}, 11.f, target >= 0 ? skin.cyan : skin.muted);
+        skin.caption(g, "v" APFLEX_RELEASE_VERSION, {1033, height - 17, 61, 17}, 11.f, skin.muted, juce::Justification::centredRight);
     }
 
     void loadDroppedFile(const juce::File& file)
@@ -1546,7 +1546,7 @@ private:
         grid.repaint();
         xy.repaint();
         meter.repaint();
-        repaint(24, 933, 1000, 17);
+        repaint(24, height - 17, 1000, 17);
     }
 
     void timerCallback() override { refresh(); }

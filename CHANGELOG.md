@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2
+
+- Start new instances and Initialize with all effects and pattern routes off.
+- Place the preset name between horizontal navigation arrows in the header and compact the editor.
+- Match measured Fat filter compression, RingMod and Formant carrier timing, Tube and Mech drive, and Bit Red quantization. Compare all 34 filter slots with sine and square inputs.
+
 ## v0.1.16
 
 - Apply saved Master output, mix, and bypass settings from the first audio sample after preparation or reset. Keep smoothing changes made during playback.

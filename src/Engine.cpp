@@ -16,6 +16,23 @@ constexpr std::array<float, 3> timing {1.f, 2.f / 3.f, 1.5f};
 float interpolate(float a, float b, float t) { return a + (b - a) * t; }
 double wrap(double x) { return x - std::floor(x); }
 
+// Calibration positions use the legacy cutoff dial, which has a logarithmic taper.
+float filterCalibration(float position, const std::array<float, 3>& values)
+{
+    if (position < .38f)
+        return interpolate(values[0], values[1], std::clamp((position - .25f) / .13f, 0.f, 1.f));
+    return interpolate(values[1], values[2], std::clamp((position - .38f) / .32f, 0.f, 1.f));
+}
+
+float compressFatFilter(float sample)
+{
+    const auto magnitude = std::abs(sample);
+    const auto excess = magnitude - .7f;
+    if (excess <= 0.f)
+        return sample;
+    return std::copysign(.7f + .183f * excess / (1.f + .18f * excess), sample);
+}
+
 float smoothCoefficient(double seconds, double sampleRate)
 {
     return static_cast<float>(1.0 - std::exp(-1.0 / (seconds * sampleRate)));
@@ -128,6 +145,7 @@ void Engine::reset()
     room.reset();
     configuredRoomSize = -1.f;
     beat = panPhase = modPhase = flangePhase = ringPhase = 0.0;
+    initialiseRing = true;
     wasPositioned = false;
     routes = {};
     filters = secondaryFilters = echoLowFilters = echoHighFilters = {};
@@ -147,6 +165,7 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     if (!settings[filterOn] || settings[filterType] != newSettings[filterType])
     {
         filters = secondaryFilters = {};
+        initialiseRing = true;
         combDC = {};
         combOffset = 0.f;
         combFadeRemaining = 0;
@@ -337,6 +356,28 @@ void Engine::updateControl()
     };
     const auto resonanceAmount = settings[resonance] * .01f;
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
+    const auto type = static_cast<int>(settings[filterType]);
+    if (type >= 12 && type <= 14)
+    {
+        const auto position = std::clamp(1.f - cutoffControlDistance + .5f * modValue, 0.f, 1.f);
+        if (type == 14)
+        {
+            bitRedSteps = std::ldexp(1.f, std::clamp(static_cast<int>(std::round(12.f - 8.f * position)), 4, 12));
+        }
+        else if (type == 12)
+        {
+            driveGain = filterCalibration(position, {2.7225f, 2.91386f, 3.22588f});
+            driveSlope = filterCalibration(position, {1.14319f, 1.01523f, .84537f});
+            driveKnee = filterCalibration(position, {.24078f, .21194f, .17231f});
+        }
+        else
+        {
+            driveGain = filterCalibration(position, {5.16750f, 5.74157f, 6.67769f});
+            driveSlope = filterCalibration(position, {.32459f, .29710f, .25797f});
+            driveKnee = filterCalibration(position, {.15856f, .13438f, .10386f});
+        }
+        return;
+    }
     if (settings[filterType] == 33.f)
     {
         bandDamping = band(200.f * resonanceAmount / modulated);
@@ -384,12 +425,14 @@ float Engine::processFilter(float input, int channel, int type)
         };
         return value(0) * input + section(first, 1) + section(second, 5);
     }
-    if (type >= 12 && type <= 14)
+    if (type == 14)
+        return 1.5f * std::floor(input * bitRedSteps + .5f) / bitRedSteps;
+    if (type == 12 || type == 13)
     {
-        const auto frequency = std::atan(g) * static_cast<float>(rate / (tau * .5));
-        const auto gain = type == 14 ? 1.465f : type == 12 ? 2.48f + .000445f * frequency
-                                                                      : 4.45f + .00132f * frequency;
-        return std::clamp(gain * input, -2.f, 2.f);
+        const auto magnitude = std::abs(input);
+        const auto driven = std::min(magnitude, driveKnee) * driveGain
+            + std::max(0.f, magnitude - driveKnee) * driveSlope;
+        return std::copysign(driven, input);
     }
     if (type == 33)
     {
@@ -409,13 +452,14 @@ float Engine::processFilter(float input, int channel, int type)
             return bandDamping * second.process(peak, g, bandDamping, 1);
         }
         case 2: return first.process(input, g, damping, 2);
-        case 3: return second.process(first.process(input, g, .76536686f * damping, 0), g, 1.84775907f * damping, 0);
+        case 3: return compressFatFilter(second.process(first.process(input, g, .76536686f * damping, 0),
+                                                       g, 1.84775907f * damping, 0));
         case 4:
         {
             const auto peak = input + fatPeakBoost * first.process(input, g, fatPeakDamping, 1);
-            return fatBandDamping * second.process(peak, g, fatBandDamping, 1);
+            return compressFatFilter(fatBandDamping * second.process(peak, g, fatBandDamping, 1));
         }
-        case 5: return first.process(input, g, damping / 3.f, 2);
+        case 5: return compressFatFilter(first.process(input, g, damping / 3.f, 2));
         case 6: return input + peakBoost * first.process(input, g, peakDamping, 1);
         case 7: return input - notchDamping * first.process(input, g, notchDamping, 1);
         default: return input;
@@ -507,9 +551,15 @@ void Engine::process(float& left, float& right)
     }
     if (settings[filterOn] && type == 9)
     {
-        const auto hz = cutoffFrequency();
-        ringPhase = wrap(ringPhase + hz / rate);
+        const auto period = .5 * std::ceil(2.0 * rate / cutoffFrequency());
+        if (initialiseRing)
+        {
+            const auto delay = filterCalibration(1.f - cutoffControlDistance, {51.58f, 53.73f, 54.11f});
+            ringPhase = wrap(-delay * rate / (48000.0 * period));
+            initialiseRing = false;
+        }
         ring = static_cast<float>(std::sin(tau * ringPhase));
+        ringPhase = wrap(ringPhase + 1.0 / period);
     }
 
     const float wetTarget = settings[flangeOn] ? settings[flangeMix] * .01f : 0.f;

@@ -16,11 +16,11 @@ VST3 supports mono and stereo tracks. CLAP exposes stereo ports in this version.
 
 ## Make a rhythm
 
-1. Insert APflex on a stereo track and start playback. **Init / Pulse** enables the gate on pattern 1.
+1. Insert APflex on a stereo track and start playback. **Init** starts with every effect and route off. To make a rhythm from Init, turn on **Master** and **Trance Gate**. The first gate activation assigns the selected pattern.
 2. Select **Steps → Every 4 steps**. With a 4/4 project and **Bars = 1**, the gate opens on each quarter note.
 3. Drag over the columns to change step levels. Right-click a column to clear it. Click the button under a column to tie the step to the next one.
 4. Shorten **Sustain** for a tighter pulse or increase **Decay** for a softer close. Turn down **Global Mix** to bring some of the input back into the blend.
-5. Browse the 128 factory presets with the arrow buttons or the category menu under the current preset name.
+5. Browse the 128 factory presets with the arrows beside the preset name in the top bar. Click the name to open the category menu or select **Initialize**.
 
 ## Step sequencer
 
@@ -99,7 +99,7 @@ The reverb uses 24 measured room sizes. Sustained instruments use responses meas
 
 ## Settings, About, and window size
 
-Drag the lower-right corner to resize the interface. New instances use the most recently chosen width on this computer, starting at 684 × 570 pixels. An instance saved in a DAW project reopens at its saved width. Sound presets and banks carry sound settings.
+Drag the lower-right corner to resize the interface. New instances use the most recently chosen width on this computer, starting at 684 × 546 pixels. An instance saved in a DAW project reopens at its saved width. Sound presets and banks carry sound settings.
 
 **Settings** offers interface sizes from 50% to 150% and linear or circular knob dragging. **About** shows the version, author wavelogik, feature description, supported platforms, project address, and open-source license.
 

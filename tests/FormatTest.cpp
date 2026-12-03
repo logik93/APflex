@@ -54,13 +54,13 @@ struct Audio
     std::array<float*, 2> channels {l.data(), r.data()};
 };
 
-void checkGate(const Audio& audio, int block)
+void checkDry(const Audio& audio, bool mono)
 {
-    require(std::isfinite(audio.l.back()) && std::isfinite(audio.r.back()), "Non-finite plug-in output");
-    if (block == 7)
-        require(audio.l.back() > .38f && audio.r.back() < -.28f, "Expected an open gate");
-    if (block == 39)
-        require(std::abs(audio.l.back()) < .001f && std::abs(audio.r.back()) < .001f, "Expected a closed gate");
+    require(std::all_of(audio.l.begin(), audio.l.end(), [](float sample) { return sample == .4f; }),
+            "Init leaves the left input dry");
+    if (!mono)
+        require(std::all_of(audio.r.begin(), audio.r.end(), [](float sample) { return sample == -.3f; }),
+                "Init leaves the right input dry");
 }
 
 void guiTest(const clap_plugin_t* plugin, Display* display, const std::vector<pollfd>& fds, int hold)
@@ -76,10 +76,10 @@ void guiTest(const clap_plugin_t* plugin, Display* display, const std::vector<po
     require(gui->create(plugin, CLAP_WINDOW_API_X11, false), "Unable to create the editor");
     uint32_t width = 0, height = 0;
     require(gui->get_size(plugin, &width, &height) && width >= 570 && width <= 1710
-            && std::abs(static_cast<double>(height) - width * 5.0 / 6.0) <= 1.0,
+            && std::abs(static_cast<double>(height) - width * 910.0 / 1140.0) <= 1.0,
             "The editor uses the compact aspect ratio at the remembered width");
     uint32_t resizedWidth = width == 798 ? 684 : 798;
-    uint32_t resizedHeight = resizedWidth * 5 / 6;
+    uint32_t resizedHeight = static_cast<uint32_t>(std::lround(resizedWidth * 910.0 / 1140.0));
     require(gui->adjust_size(plugin, &resizedWidth, &resizedHeight)
             && gui->set_size(plugin, resizedWidth, resizedHeight), "Resize the embedded editor");
     // Save the resized instance, replace its size, then reload into a new editor.
@@ -240,7 +240,7 @@ void clapTest(const char* path, bool gui, int hold)
     clap_event_param_value_t bypass {};
     bypass.header = {sizeof(bypass), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0};
     bypass.param_id = bypassInfo.id;
-    bypass.value = 1;
+    bypass.value = 0;
     bypass.note_id = bypass.port_index = bypass.channel = bypass.key = -1;
     clap_input_events_t events {};
     events.ctx = &bypass;
@@ -252,7 +252,7 @@ void clapTest(const char* path, bool gui, int hold)
     const clap_output_events_t outputEvents {nullptr, [](const auto*, const auto*) { return true; }};
     params->flush(plugin, &events, &outputEvents);
     double value = 0;
-    require(params->get_value(plugin, bypassInfo.id, &value) && value == 1, "CLAP bypass receives host automation");
+    require(params->get_value(plugin, bypassInfo.id, &value) && value == 0, "CLAP bypass receives host automation");
 
     struct Reader { const std::vector<std::uint8_t>& storage; std::size_t offset = 0; } reader {bytes};
     clap_istream_t input {};
@@ -266,7 +266,7 @@ void clapTest(const char* path, bool gui, int hold)
         return static_cast<int64_t>(length);
     };
     require(state->load(plugin, &input)
-            && params->get_value(plugin, bypassInfo.id, &value) && value == 0., "CLAP state restores bypass");
+            && params->get_value(plugin, bypassInfo.id, &value) && value == 1., "CLAP state restores bypass");
 
     if (gui) guiTest(plugin, display, fds, hold);
     require(plugin->activate(plugin, sampleRate, 1, blockSize), "Activate CLAP");
@@ -293,7 +293,7 @@ void clapTest(const char* path, bool gui, int hold)
         process.steady_time = i * blockSize;
         clock.song_pos_beats = static_cast<clap_beattime>(i * blockSize * bpm / (60.0 * sampleRate) * CLAP_BEATTIME_FACTOR);
         require(plugin->process(plugin, &process) != CLAP_PROCESS_ERROR, "CLAP processing");
-        checkGate(audio, i);
+        checkDry(audio, false);
     }
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
@@ -352,14 +352,7 @@ void vstTest(const char* path, bool mono)
         clock.projectTimeSamples = i * blockSize;
         clock.projectTimeMusic = i * blockSize * bpm / (60.0 * sampleRate);
         require(processor->process(process) == kResultOk, "VST3 processing");
-        if (!mono)
-            checkGate(audio, i);
-        else
-        {
-            require(std::isfinite(audio.l.back()), "Non-finite VST3 mono output");
-            if (i == 7) require(audio.l.back() > .38f, "Expected an open mono gate");
-            if (i == 39) require(std::abs(audio.l.back()) < .001f, "Expected a closed mono gate");
-        }
+        checkDry(audio, mono);
     }
 
     processor->setProcessing(false);
