@@ -42,7 +42,7 @@ The XY pad and output meter are above the sequencer. Auto Pan, Multimode Filter,
 | Module | Controls and behavior |
 | --- | --- |
 | Trance Gate | Changes the signal level with the sequencer. The on/off switch is beside the step editing tools. |
-| Enhancer | Exciter adds upper harmonics. Saturation softly shapes signal peaks. |
+| Enhancer | Xcita blends a processed high-frequency contribution, followed by Softsat gain and compression. |
 | Auto Pan | Depth sets the range of motion and blends the input toward mono. At full depth the panner moves the combined signal between the channels. Choose an LFO with one of ten shapes or use Steps. With Steps, a full step pans toward the left and a zero step pans toward the right. |
 | Multimode Filter | Select the original named BQ, Fat, HQ, CombP, CombM, RingMod, Formant, Tube, Mech, or Bit Red modes. Cutoff sets the frequency, Resonance sets the emphasis or feedback, and Mix blends the output. Comb uses a short feedback delay that replaces the input at full Mix. |
 | Filter Mod | Modulates Cutoff using an LFO or Steps. Depth sets the modulation range. Start around the middle of the cutoff control for a wide bidirectional sweep. |
@@ -52,6 +52,9 @@ The XY pad and output meter are above the sequencer. Auto Pan, Multimode Filter,
 | Master | Global Mix blends the input and processed signal. Output changes their combined level. Bypass crossfades to the original input. The two meters next to XY show output peaks. |
 
 For Auto Pan, Filter Mod, and Stereo Delay, enable **Sync** for note divisions with straight, triplet, or dotted timing. **Free** uses Hz for LFO rates and milliseconds for delay times. Click a knob, type its value in the displayed unit, and press Enter. Escape cancels. A synced timing dial accepts its note label, including T for triplets or * for dotted notes. Drag to adjust continuously. Double-click a continuous knob to restore its default. Use the knob's context menu to switch between linear and circular dragging.
+
+
+At full Xcita, its output is limited to ±0.999 before Softsat. Lower Xcita settings blend that signal with the input and can retain peaks above unity. With Softsat active, the transfer peaks at unit input magnitude and descends beyond it. Driving the input well above unity can reverse polarity and produce peaks above 0 dBFS in the floating-point signal path.
 
 ## XY pad and MIDI
 

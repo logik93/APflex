@@ -547,6 +547,12 @@ void testEnhancer()
     require(std::abs(left - .3f) < 1.e-6f && std::abs(right + .975f) < 1.e-6f,
             "Softsat applies the measured linear gain and compression knee");
 
+    left = 4.f;
+    right = -4.f;
+    engine.process(left, right);
+    require(std::abs(left + 4.625f) < 1.e-5f && std::abs(right - 4.625f) < 1.e-5f,
+            "Softsat continues its descending curve above unit input");
+
     settings.values[excite] = 100.f;
     settings.values[saturation] = 0.f;
     engine.reset();
@@ -562,6 +568,22 @@ void testEnhancer()
     engine.process(left, right);
     require(std::abs(left - .10113732f) < 1.e-6f && left == right,
             "A cold Xcita instance ramps the reference high-pass contribution");
+
+    engine.reset();
+    engine.beginBlock(settings, {});
+    left = 2.f;
+    right = -2.f;
+    engine.process(left, right);
+    require(left == .999f && right == -.999f, "Full Xcita limits the processed path exactly");
+
+    settings.values[excite] = 50.f;
+    engine.reset();
+    engine.beginBlock(settings, {});
+    left = 2.f;
+    right = -2.f;
+    engine.process(left, right);
+    require(std::abs(left - 1.4995f) < 1.e-6f && right == -left,
+            "Partial Xcita retains input headroom through its dry contribution");
 }
 
 void testMasterInitialGain()

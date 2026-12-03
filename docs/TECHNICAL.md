@@ -235,3 +235,10 @@ The Xcita contribution uses a one-octave high-pass with bilinear bandwidth corre
 Softsat follows Xcita. With Softsat above zero, positive magnitude is amplified by 1 + 4 × the normalized setting. The transfer is linear below 0.6 after drive and follows a parabola above the knee to an output of unity at unit input magnitude. Negative values follow the same curve with reversed sign.
 
 The reference comparison uses both controls at six positions each. Sine and square waves span seven input peaks from 0.005 to 0.7. Impulses and noise test envelope startup and release. A subset of settings is checked at 44.1 and 96 kHz in addition to the complete 48 kHz sweep.
+
+
+## Enhancer headroom and envelope in v0.2.2
+
+The Xcita envelope moves toward the absolute sum of both amplified high-pass channels divided by 0.006. The attack and release increments stop at the current target. The wet multiplier is capped at unity. The envelope state tracks higher targets, so its time above unity depends on the preceding signal level. The ±0.999 limit applies to the processed branch before the dry blend.
+
+Softsat retains the descending portion of its parabola above unit input magnitude. A positive input of 4.0 at 50% Softsat and zero Xcita measures approximately −4.625 at the output, with unity Master gain. The transfer is odd about zero. The headroom tests use float audio, including sine and square peaks from 0.0005 through 4.0, an opposed stereo ramp, impulses and broadband input. A separate burst and silence test measures the Xcita release at multiple drive levels.

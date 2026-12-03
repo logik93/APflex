@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.2
+
+- Match the Xcita envelope target and its level-dependent release through silent passages. Preserve the reference clipping threshold on its processed branch.
+- Continue the Softsat transfer above unity, including its measured polarity reversal at high input levels.
+
 ## v0.2.1
 
 - Match the measured Xcita filter, linked stereo envelope and Softsat transfer. Verify both controls alone and together on sine and square inputs.

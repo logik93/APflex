@@ -39,8 +39,10 @@ float softSaturate(float sample, float gain)
     const auto driven = std::abs(sample) * gain;
     if (driven <= knee)
         return sample * gain;
-    const auto amount = std::min(1.f, (driven - knee) / (gain - knee));
-    return std::copysign(knee + (1.f - knee) * amount * (2.f - amount), sample);
+    // Continue the measured parabola above unity. Its descending branch can cross zero.
+    const auto amount = (driven - knee) / (gain - knee);
+    const auto shaped = knee + (1.f - knee) * amount * (2.f - amount);
+    return sample < 0.f ? -shaped : shaped;
 }
 
 float smoothCoefficient(double seconds, double sampleRate)
@@ -531,24 +533,23 @@ void Engine::process(float& left, float& right)
 
     if (settings[colorOn])
     {
-        const auto presence = settings[excite] * .01f;
+        const auto presence = static_cast<double>(settings[excite]) * .01;
         const auto drive = 1.f + settings[saturation] * .04f;
         const std::array<float, 2> band {
             3.f * exciterFilters[0].process(left, exciterCoefficient, exciterDamping, 2),
             3.f * exciterFilters[1].process(right, exciterCoefficient, exciterDamping, 2)
         };
-        // One detector controls both channels. The envelope can hold above unity while the wet gain is capped.
-        const auto threshold = std::max(1.e-7f, .006f * exciterEnvelope);
-        const bool aboveThreshold = std::abs(band[0] + band[1]) > threshold;
-        exciterEnvelope = std::clamp(exciterEnvelope + (aboveThreshold ? exciterAttack : -exciterRelease),
-                                     0.f, 2960.f / 1440.f);
+        // A shared detector follows its target without overshooting on either slope.
+        const auto envelopeTarget = std::abs(band[0] + band[1]) / .006f;
+        exciterEnvelope = std::clamp(envelopeTarget, exciterEnvelope - exciterRelease,
+                                     exciterEnvelope + exciterAttack);
         const auto wetGain = std::min(1.f, exciterEnvelope);
         float* channels[] {&left, &right};
         for (int c = 0; c < 2; ++c)
         {
             auto& x = *channels[c];
             const auto limited = std::clamp(x + wetGain * band[c], -.999f, .999f);
-            x = interpolate(x, limited, presence);
+            x = static_cast<float>(x + presence * (static_cast<double>(limited) - x));
             if (drive > 1.f)
                 x = softSaturate(x, drive);
         }
@@ -666,7 +667,15 @@ void Engine::process(float& left, float& right)
     mix += coefficient * (settings[masterMix] * .01f - mix);
     gain += coefficient * (targetGain - gain);
     active += coefficient * ((1.f - settings[bypass]) - active);
-    left = interpolate(dryL, gain * interpolate(dryL, left, mix), active);
-    right = interpolate(dryR, gain * interpolate(dryR, right, mix), active);
+    if (mix == 1.f && active == 1.f)
+    {
+        left *= gain;
+        right *= gain;
+    }
+    else
+    {
+        left = interpolate(dryL, gain * interpolate(dryL, left, mix), active);
+        right = interpolate(dryR, gain * interpolate(dryR, right, mix), active);
+    }
 }
 }
