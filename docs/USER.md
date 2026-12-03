@@ -1,5 +1,7 @@
 # APflex User Guide
 
+For an illustrated walkthrough and engineering reference, see the [APflex manual (PDF)](APflex-Manual.pdf).
+
 APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
 ## Install

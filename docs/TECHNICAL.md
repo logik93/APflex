@@ -83,7 +83,9 @@ On Linux, `apflex_format_test` loads the compiled CLAP and VST3 libraries, creat
 1. Increment `project(APflex VERSION …)` in CMake and update the documentation and `CHANGELOG.md`.
 2. Build both formats and run CTest before committing. A push to `master` runs the three-platform build matrix.
 3. Tag and push the release commit. The initial Git tag is `v0.1` for CMake version `0.1.0`. Patch releases use the full version, for example `v0.1.1`.
-4. After all tag jobs pass, the workflow publishes a GitHub Release with three archives and a SHA-256 checksum file. Each archive includes VST3, CLAP, the guides, and license notices.
+4. After all tag jobs pass, the workflow publishes a GitHub Release with three archives, a standalone PDF manual, and a SHA-256 checksum file. Each archive includes VST3, CLAP, the guides, and license notices.
+
+Update `docs/MANUAL.md` alongside feature changes. Run `python scripts/build-manual.py` after updating the CMake version and commit the regenerated [PDF](APflex-Manual.pdf). The Linux workflow checks it with `--check`. Source links use the release tag and source line ranges resolved during generation.
 
 The release targets are Windows x64, Linux x86-64, and universal macOS. The workflow produces archives without installer, signing-certificate, or notarization steps. Each binary package corresponds to its tag and pinned dependency revisions.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.7
+
+- Add an illustrated English user and engineering manual as a PDF, with code links pinned to the release tag.
+- Verify the versioned manual in CI and publish it as a download and in each platform archive.
+
 ## v0.2.6
 
 - Match the measured 64-sample sequencer timing for Trance Gate, Auto Pan and Filter Mod. Ignore ties into and out of muted steps.

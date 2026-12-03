@@ -2,6 +2,7 @@
 
 APflex is a rhythmic audio effect available as **VST3** and **CLAP**. It applies independent patterns to signal level, panning, and filter cutoff, with LFO modulation, an enhancer, flanger, stereo delay, and reverb. APflex is created by **wavelogik**.
 
+- [User & Engineering Manual (PDF)](docs/APflex-Manual.pdf)
 - [User guide](docs/USER.md)
 - [Technical documentation](docs/TECHNICAL.md)
 - [Changelog](CHANGELOG.md)
@@ -24,6 +25,16 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 Find the plug-ins under `build/APflex_artefacts/Release/VST3` and `build/APflex_artefacts/Release/CLAP`.
+
+## Update the manual
+
+Edit [the manual source](docs/MANUAL.md) and regenerate the PDF after changing the project version. The generator resolves code links from the checkout and uses the release tag in the PDF. GitHub Actions checks that the committed PDF is current. Each release includes a separate PDF download and a copy in every platform archive.
+
+```sh
+python -m pip install -r scripts/manual-requirements.txt
+python scripts/build-manual.py
+python scripts/build-manual.py --check
+```
 
 ## License
 
