@@ -61,7 +61,19 @@ float hashNoise(double cycle)
     return static_cast<float>(seed >> 8) / 8388607.5f - 1.f;
 }
 
-float waveform(double phase, int shape)
+float randomModulation(double phase, bool interpolateLevels, int seed)
+{
+    const auto segment = std::floor(2.0 * phase);
+    if (segment == 0.0)
+        return 0.f;
+    const auto next = hashNoise(segment + seed);
+    if (!interpolateLevels)
+        return next;
+    const auto previous = segment == 1.0 ? 0.f : hashNoise(segment - 1.0 + seed);
+    return interpolate(previous, next, static_cast<float>(2.0 * phase - segment));
+}
+
+float waveform(double phase, int shape, int randomSeed)
 {
     const auto t = static_cast<float>(wrap(phase));
     switch (shape)
@@ -70,9 +82,8 @@ float waveform(double phase, int shape)
         case 2: return 2.f * t - 1.f;
         case 3: return 1.f - 2.f * t;
         case 4: return t < .5f ? 1.f : -1.f;
-        case 5: return hashNoise(std::floor(phase));
-        case 6: return interpolate(hashNoise(std::floor(phase)), hashNoise(std::floor(phase) + 1.0),
-                                   t);
+        case 5: return randomModulation(phase, false, randomSeed);
+        case 6: return randomModulation(phase, true, randomSeed);
         case 7: return -static_cast<float>(std::sin(phase * tau));
         case 8: return 4.f * std::abs(t - .5f) - 1.f;
         case 9: return t < .5f ? -1.f : 1.f;
@@ -83,6 +94,11 @@ float waveform(double phase, int shape)
 double noteBeats(int division, int feel)
 {
     return std::ldexp(1.0 / 16.0, division) * timing[feel];
+}
+
+double freeModulationRate(float rateHz)
+{
+    return .02 + .9975 * rateHz;
 }
 }
 
@@ -140,7 +156,9 @@ void Engine::prepare(double sampleRate)
     for (auto& line : comb) line.prepare(static_cast<std::size_t>(rate * .055));
     room.prepare(rate);
     coefficient = smoothCoefficient(.008, rate);
-    gateCoefficient = smoothCoefficient(.001, rate);
+    gateCoefficient = smoothCoefficient(.00069, rate);
+    modCoefficient = smoothCoefficient(.001, rate);
+    ringModCoefficient = smoothCoefficient(.00018, rate);
     combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
     echoHighPass = static_cast<float>(std::tan(tau * .5 * 300.0 / rate));
     panSlew = static_cast<float>(2.0 / (.010 * rate));
@@ -228,14 +246,10 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     }
 
     const auto samplesPerMs = static_cast<float>(rate * .001);
-    const auto flangeFrequency = settings[flangeRate];
-    flangePhaseIncrement = flangeFrequency > 0.f ? (.01885 + .99778 * flangeFrequency) / rate : 0.0;
-    const auto panFrequency = settings[panSync]
-        ? bpm / (60.0 * noteBeats(static_cast<int>(settings[panDivision]), static_cast<int>(settings[panFeel])))
-        : settings[panRate];
-    panPhaseLead = .0032 * panFrequency;
-    flangeTargetBase = std::round(settings[flangeDelay] * samplesPerMs);
-    flangeTargetSweep = settings[flangeDepth] * .01f * samplesPerMs;
+    flangePhaseIncrement = freeModulationRate(settings[flangeRate]) / rate;
+    const auto flangeSeconds = static_cast<float>(settings[flangeDelay] * .001);
+    flangeTargetBase = static_cast<float>(std::max(1.0, std::floor(flangeSeconds * rate)));
+    flangeTargetSweep = settings[flangeDepth] * .0099992f * samplesPerMs;
     if (flangeBase == 0.f)
     {
         flangeBase = flangeTargetBase;
@@ -250,8 +264,9 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         initialiseMaster = false;
     }
     const auto echoCutoff = std::min(static_cast<double>(settings[delayCutoff]), rate * .44);
-    echoLowPass = static_cast<float>(std::tan(tau * .5 * echoCutoff / rate));
-    echoDamping = .984f + 1.2975f * echoLowPass;
+    const auto echoAngle = tau * echoCutoff / rate;
+    echoLowPass = static_cast<float>(std::tan(.5 * echoAngle));
+    echoDamping = static_cast<float>(2.0 * std::sinh(.75 * std::log(2.0) * echoAngle / std::sin(echoAngle)));
     const auto q = settings[resonance] * .01f;
     damping = 1.f / (1.f + 6.f * q);
     cutoffControlDistance = std::pow(10.f, (80.f - settings[cutoff]) / 3980.f);
@@ -264,7 +279,14 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
             ? noteBeats(static_cast<int>(settings[ch == 0 ? delayLeftDivision : delayRightDivision]),
                         feel) * 60.0 / bpm
             : settings[ch == 0 ? delayLeft : delayRight] * .001;
-        targetEcho[ch] = static_cast<float>(seconds * rate);
+        auto samples = seconds * rate;
+        if (settings[delaySync])
+        {
+            if (feel == 2)
+                samples = std::nextafter(samples, 0.0);
+            samples = std::floor(samples);
+        }
+        targetEcho[ch] = static_cast<float>(samples);
         if (echoOffset[ch] == 0.f)
             echoOffset[ch] = targetEcho[ch];
     }
@@ -314,8 +336,8 @@ float Engine::sequence(Destination destination, double position)
     const auto cursor = static_cast<float>(wrap(position) * stepCount);
     const auto pair = std::min(7, static_cast<int>(cursor) / 2);
     const auto local = cursor - 2.f * static_cast<float>(pair);
-    const auto split = 1.f + std::min(.9f, .01f * settings[swing]);
-    const bool second = local >= split;
+    const auto split = 1.f + .01f * settings[swing];
+    const bool second = split < 2.f && local >= split;
     const auto fraction = second ? (local - split) / (2.f - split) : local / split;
     const int step = pair * 2 + (second ? 1 : 0);
     visibleStep = step;
@@ -324,29 +346,28 @@ float Engine::sequence(Destination destination, double position)
     const auto previous = (step + stepCount - 1) % stepCount;
     const bool continues = pattern.ties[previous];
     const bool extends = pattern.ties[step];
-    const float a = settings[attack] * .01f;
-    const float h = settings[sustain] * .01f;
-    const float d = std::max(.05f, settings[decay] * .01f);
-    const float release = std::min(1.f, a + h);
+    const float attackTime = settings[attack] * .01f;
+    const float sustainTime = settings[sustain] * .01f;
+    const float decayTime = std::max(.05f, settings[decay] * .01f);
+    const float scale = 1.f / std::max(1.f, attackTime + sustainTime + decayTime);
+    const float a = attackTime * scale;
+    const float d = decayTime * scale;
+    const float release = (attackTime + sustainTime) * scale;
     const float tieLead = 1.f - release;
-    const auto level = [&pattern](int at)
-    {
-        const auto value = pattern.levels[at];
-        return pattern.velocity ? value : (value > 0.f ? 1.f : 0.f);
-    };
+    const auto& level = pattern.levels;
 
     if (fraction < a)
     {
         if (continues)
-            return interpolate(level(previous), level(step), (tieLead + fraction) / (tieLead + a));
-        return level(step) * fraction / a;
+            return interpolate(level[previous], level[step], (tieLead + fraction) / (tieLead + a));
+        return level[step] * fraction / a;
     }
     if (fraction <= release)
-        return level(step);
+        return level[step];
     const auto elapsed = fraction - release;
     if (extends)
-        return interpolate(level(step), level((step + 1) % stepCount), elapsed / (tieLead + a));
-    return level(step) * std::max(0.f, 1.f - elapsed / d);
+        return interpolate(level[step], level[(step + 1) % stepCount], elapsed / (tieLead + a));
+    return level[step] * std::max(0.f, 1.f - elapsed / d);
 }
 
 double Engine::lfoPhase(double& phase, Param sync, Param division, Param feel, double frequency)
@@ -521,61 +542,38 @@ void Engine::process(float& left, float& right)
     {
         return (beat - (routes[d].triggered < 0 ? 0.0 : routes[d].origin)) / beatsPerPattern;
     };
-    const auto gateStep = sequence(gate, position(gate));
+    const auto gateStep = sequence(gate, position(gate) + .00056 * bpm / (60.0 * beatsPerPattern));
     const auto panStep = sequence(pan, position(pan));
     const auto filterStep = sequence(filter, position(filter));
     const auto selectedType = static_cast<int>(settings[filterType]);
     const auto type = selectedType == 10 ? 8 : selectedType == 11 ? 9 : selectedType;
 
-    const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, settings[panRate]);
-    const auto modFrequency = .0202 + .99744 * settings[modRate];
-    const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, modFrequency);
+    const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, freeModulationRate(settings[panRate]));
+    const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, freeModulationRate(settings[modRate]));
     const auto panAmount = settings[panOn] * settings[panDepth] * .01f;
     const auto panShapeIndex = static_cast<int>(settings[panShape]);
     const bool triangle = panShapeIndex == 1 || panShapeIndex == 8;
     const bool reverse = triangle || panShapeIndex == 0 || panShapeIndex == 7
         || panShapeIndex == 2 || panShapeIndex == 3;
-    const auto panWave = waveform(panLfo + (triangle ? .25 : 0.0) + panPhaseLead, panShapeIndex);
+    const auto panWave = waveform(panLfo + (triangle ? .25 : 0.0), panShapeIndex, 4096);
     const auto panTarget = panAmount
         * (settings[panSource] ? 1.f - 2.f * panStep : (reverse ? -panWave : panWave));
     const auto modShapeIndex = static_cast<int>(settings[modShape]);
+    const bool smoothRingLfo = type == 9 && settings[modSource] == 1.f
+        && (modShapeIndex == 0 || modShapeIndex == 1 || modShapeIndex == 7 || modShapeIndex == 8);
     const auto modPhaseOffset = modShapeIndex == 1 || modShapeIndex == 8 ? .25
         : modShapeIndex == 4 || modShapeIndex == 9 ? .5 : 0.0;
     const auto modTarget = settings[filterModOn] * settings[modDepth] * .01f * (settings[modSource] == 2.f ? 2.f * filterStep - 1.f
-        : settings[modSource] == 1.f ? waveform(modLfo + modPhaseOffset, modShapeIndex) : 0.f);
+        : settings[modSource] == 1.f ? waveform(modLfo + modPhaseOffset, modShapeIndex, 0) : 0.f);
     gateGain += gateCoefficient * ((settings[gateOn] ? gateStep : 1.f) - gateGain);
     panBlend += coefficient * (panAmount - panBlend);
     panPosition += std::clamp(panTarget - panPosition, -panSlew, panSlew);
     if (settings[filterOn] && type == 8 && combOffset == 0.f)
         modValue = modTarget;
     else
-        modValue += gateCoefficient * (modTarget - modValue);
+        modValue += (smoothRingLfo ? ringModCoefficient : modCoefficient) * (modTarget - modValue);
     left *= gateGain;
     right *= gateGain;
-
-    if (settings[colorOn])
-    {
-        const auto presence = static_cast<double>(settings[excite]) * .01;
-        const auto drive = 1.f + settings[saturation] * .04f;
-        const std::array<float, 2> band {
-            3.f * exciterFilters[0].process(left, exciterCoefficient, exciterDamping, 2),
-            3.f * exciterFilters[1].process(right, exciterCoefficient, exciterDamping, 2)
-        };
-        // A shared detector follows its target without overshooting on either slope.
-        const auto envelopeTarget = std::abs(band[0] + band[1]) / .006f;
-        exciterEnvelope = std::clamp(envelopeTarget, exciterEnvelope - exciterRelease,
-                                     exciterEnvelope + exciterAttack);
-        const auto wetGain = std::min(1.f, exciterEnvelope);
-        float* channels[] {&left, &right};
-        for (int c = 0; c < 2; ++c)
-        {
-            auto& x = *channels[c];
-            const auto limited = std::clamp(x + wetGain * band[c], -.999f, .999f);
-            x = static_cast<float>(x + presence * (static_cast<double>(limited) - x));
-            if (drive > 1.f)
-                x = softSaturate(x, drive);
-        }
-    }
 
     const auto panCenter = .5f * (left + right);
     left = interpolate(left, panCenter, panBlend) * (1.f - panPosition);
@@ -606,7 +604,9 @@ void Engine::process(float& left, float& right)
         const auto period = .5 * std::ceil(2.0 * rate / cutoffFrequency());
         if (initialiseRing)
         {
-            const auto delay = filterCalibration(1.f - cutoffControlDistance, {51.58f, 53.73f, 54.11f});
+            const auto position = std::clamp(40.f * (1.f - cutoffControlDistance), 0.f, 39.f);
+            const auto lower = std::min(static_cast<int>(position), 38);
+            const auto delay = interpolate(ringStartDelay[lower], ringStartDelay[lower + 1], position - lower);
             ringPhase = wrap(-delay * rate / (48000.0 * period));
             initialiseRing = false;
         }
@@ -650,6 +650,30 @@ void Engine::process(float& left, float& right)
     }
     if (combFadeRemaining > 0)
         --combFadeRemaining;
+
+    if (settings[colorOn])
+    {
+        const auto presence = static_cast<double>(settings[excite]) * .01;
+        const auto drive = 1.f + settings[saturation] * .04f;
+        const std::array<float, 2> band {
+            3.f * exciterFilters[0].process(left, exciterCoefficient, exciterDamping, 2),
+            3.f * exciterFilters[1].process(right, exciterCoefficient, exciterDamping, 2)
+        };
+        // A shared detector follows its target without overshooting on either slope.
+        const auto envelopeTarget = std::abs(band[0] + band[1]) / .006f;
+        exciterEnvelope = std::clamp(envelopeTarget, exciterEnvelope - exciterRelease,
+                                     exciterEnvelope + exciterAttack);
+        const auto wetGain = std::min(1.f, exciterEnvelope);
+        float* channels[] {&left, &right};
+        for (int c = 0; c < 2; ++c)
+        {
+            auto& x = *channels[c];
+            const auto limited = std::clamp(x + wetGain * band[c], -.999f, .999f);
+            x = static_cast<float>(x + presence * (static_cast<double>(limited) - x));
+            if (drive > 1.f)
+                x = softSaturate(x, drive);
+        }
+    }
 
     const auto flangeInput = .5f * (left + right);
     const bool flangeAudible = settings[flangeOn] || flangeWet > .0001f;

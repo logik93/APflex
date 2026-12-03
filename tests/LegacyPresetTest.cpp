@@ -23,7 +23,7 @@ void text(juce::MemoryOutputStream& out, std::string_view value)
     out.write(value.data(), value.size());
 }
 
-void writeProgram(juce::MemoryOutputStream& out)
+void writeProgram(juce::MemoryOutputStream& out, float patternLength)
 {
     out.writeFloat(1.f);
     out.writeString("Triplet");
@@ -42,18 +42,18 @@ void writeProgram(juce::MemoryOutputStream& out)
     values[39] = .50385f;
     values[40] = .01f;
     values[41] = 0.f;
-    values[46] = .615f;
+    values[46] = patternLength;
     values[52] = .25f;
     values[68] = values[315] = values[326] = 1;
     for (auto v : values)
         out.writeFloat(v);
 }
 
-void writeFile(const juce::File& file, bool bank)
+void writeFile(const juce::File& file, bool bank, float patternLength = .615f)
 {
     juce::MemoryOutputStream chunk;
     for (int i = 0; i < (bank ? 64 : 1); ++i)
-        writeProgram(chunk);
+        writeProgram(chunk, patternLength);
 
     juce::MemoryOutputStream out;
     text(out, "CcnK");
@@ -101,6 +101,10 @@ int main()
     require(s[filterModOn] == 0 && s[modSource] == 1, "Preserve the source while legacy filter modulation is disabled");
     require(s.patterns[0].levels[0] == .25f && s.patterns[0].ties[0]
             && s.patterns[0].routes[filter] && s.patterns[3].routes[pan], "Restore levels, ties and routes");
+    writeFile(fxp.getFile(), false, .5f);
+    const auto boundary = legacy::readPreset(fxp.getFile());
+    require(boundary && boundary->settings[length] == 5.f && boundary->settings[lengthFeel] == 1.f,
+            "The midpoint belongs to the four-bar triplet division");
 
     const juce::TemporaryFile fxb(".fxb");
     writeFile(fxb.getFile(), true);

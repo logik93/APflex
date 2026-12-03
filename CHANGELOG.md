@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.4
+
+- Preserve stored step levels in either VOL editing mode. Normalize overlong step envelopes, restore full Shuffle, and preserve the legacy timing choice at exact divisions.
+- Process Enhancer after Auto Pan and Multimode Filter, following the measured signal path.
+- Calibrate the free modulation clocks and the half-cycle timing of random modulation. Improve the RingMod carrier phase and smoothing.
+- Match the measured synchronized Stereo Delay sample offsets and Damping response. Refine the Flanger delay and modulation clock.
+
 ## v0.2.3
 
 - Constrain Filter Mod to the reference cutoff range while preserving lower cutoff values already stored in APflex projects.

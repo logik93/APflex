@@ -539,7 +539,7 @@ public:
                     g.fillRect(x + 2.f + route * (blockWidth - 4.f) / 3.f, top, (blockWidth - 7.f) / 3.f, 2.f);
                 }
 
-            const auto level = current.velocity ? current.levels[step] : (current.levels[step] > 0.f ? 1.f : 0.f);
+            const auto level = current.levels[step];
             for (float y = top + 1.f; y < bottom; y += 4.f)
             {
                 g.setColour(y >= bottom - level * (bottom - top) ? skin.violet : skin.line.withAlpha(.45f));

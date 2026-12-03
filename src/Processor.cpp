@@ -168,7 +168,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
             group->addChild(std::make_unique<juce::AudioParameterBool>(
                 juce::ParameterID {patternID(p, routeIDs[d]), 1}, routeNames[d], initial.patterns[p].routes[d]));
         group->addChild(std::make_unique<juce::AudioParameterBool>(
-            juce::ParameterID {patternID(p, "velocity"), 1}, "Variable Levels", true));
+            juce::ParameterID {patternID(p, "velocity"), 1}, "Variable Level Editing", true));
         layout.add(std::move(group));
     }
     addEffectParameter(delayRightFeel, 2);

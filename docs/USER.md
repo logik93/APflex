@@ -1,4 +1,4 @@
-# APflex v0.1.12 User Guide
+# APflex User Guide
 
 APflex adds rhythm and movement to incoming audio. Insert it on a synth, guitar, drum loop, or bus in your DAW. Use a stereo track to hear the full panning range and separate left and right echoes.
 
@@ -24,7 +24,7 @@ VST3 supports mono and stereo tracks. CLAP exposes stereo ports in this version.
 
 ## Step sequencer
 
-The eight tabs select a pattern for editing. Each pattern has 16 steps. With **VOL** enabled, each column can have any level from 0% to 100%. With **VOL** disabled, steps are either off or full.
+The eight tabs select a pattern for editing. Each pattern has 16 steps. With **VOL** enabled, drag a column to set any level from 0% to 100%. With **VOL** disabled, editing toggles steps between off and full. Switching **VOL** preserves the stored levels and their playback.
 
 **GATE**, **PAN**, and **FILTER** assign the selected pattern to a destination. Assigning a destination enables its module and selects **Steps** for Auto Pan or Filter Mod where applicable. Each destination loops through its routed patterns in ascending order. The colored marks at the top of each column show the current step for each destination. The gate can alternate between patterns 1 and 2 while the filter loops pattern 3.
 
@@ -159,3 +159,9 @@ Click **Search** and type any part of a preset or bank name, such as `Bank B` or
 The XY labels follow the CamelSpace selector names. For example, the original `1234.fxp` opens with **MmFilterCutoff** on X and **MmFilterMix** on Y. The dot follows the dial positions, so 623 Hz lies about 27% across this pad and 74% filter mix lies about three quarters of the way up. In this preset the original Reverb switch is off.
 
 Under **Settings → Appearance**, choose **AP Midnight**, **Studio Amber** or **Glacier**. **Edit colours and typeface...** accepts six-digit RGB colours and installed typefaces. Click **Apply theme** to use the design and remember it for future editors. **Save custom theme...** exports a portable `.apflextheme` file. **Load custom theme...** opens it on another installation. Install the same typeface on both systems to match lettering. Both output meter channels use the same accent and overload colour.
+
+## Playback changes in v0.2.4
+
+The sequencer now fits Attack, Sustain, and Decay proportionally into each step when their total exceeds its duration. Full Shuffle gives the second step of each pair zero duration. Auto Pan and Filter Mod update Random Square and Random Triangle at every half cycle. They start at the center when playback begins at beat zero.
+
+Enhancer processes the output of the Multimode Filter. Flanger and synchronized Stereo Delay follow the measured delay timing. Stereo Delay Damping follows the updated low-pass response. These changes apply to loaded APflex projects and presets as well as new imports. Reimport a CamelSpace bank or FXP to refresh timing divisions that were converted exactly at a legacy dial boundary.

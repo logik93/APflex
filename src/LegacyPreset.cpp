@@ -98,7 +98,7 @@ int choice(float value) { return static_cast<int>(std::round(100.f * unit(value)
 void setClock(Settings& settings, Param division, Param feel, float value, int longest, int divisions)
 {
     const auto count = divisions * 3;
-    const auto index = std::min(count - 1, static_cast<int>(unit(value) * static_cast<float>(count)));
+    const auto index = std::max(0, static_cast<int>(std::ceil(unit(value) * static_cast<float>(count))) - 1);
     constexpr std::array<int, 3> feels {2, 0, 1};
     settings.values[division] = static_cast<float>(longest - index / 3);
     settings.values[feel] = static_cast<float>(feels[index % 3] + (feel == delayRightFeel ? 1 : 0));

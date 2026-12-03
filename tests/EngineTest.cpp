@@ -115,6 +115,28 @@ void testSwingAndRelease()
     e.beginBlock(s, {120, 4, 0, true, true});
     require(processConstant(e, 1980) > .7f, "Zero Decay still provides a short fade at the end of sustain");
     require(processConstant(e, 1200) < .001f, "The minimum release ends before the next step");
+
+    s.values[swing] = 100.f;
+    require(firstBeat(.49f) == 0 && firstBeat(.50f) == 2,
+            "Full swing gives the second step of each pair zero duration");
+}
+
+void testSequenceEditingAndEnvelope()
+{
+    auto s = defaults();
+    s.values[gateOn] = 1.f;
+    s.values[attack] = s.values[sustain] = s.values[decay] = 100.f;
+    s.patterns[0].routes[gate] = true;
+    s.patterns[0].levels.fill(.25f);
+    s.patterns[0].velocity = false;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {120, 4, .125, true, true});
+    require(std::abs(processConstant(e, 500) - .25f) < .001f,
+            "The binary editor retains stored levels and the normalized attack reaches its plateau");
+    e.beginBlock(s, {120, 4, .2167, true, true});
+    const auto release = processConstant(e, 500);
+    require(release > .01f && release < .08f, "An overlong envelope reaches the release before the next step");
 }
 
 void testPanLaws()
@@ -219,7 +241,7 @@ void testEchoAndReset()
         return first;
     };
     require(firstEcho(0) == std::array<int, 2>{8000, 8000}, "Existing delay timing applies to both channels by default");
-    require(firstEcho(3) == std::array<int, 2>{8000, 18000}, "Left triplet and right dotted echo run independently");
+    require(firstEcho(3) == std::array<int, 2>{8000, 17999}, "Left triplet and right dotted echo run independently");
 }
 
 void testEchoDamping()
@@ -349,14 +371,14 @@ void testFlangerSpread()
                 require(std::abs(l - .5f) < .001f && r == 0.f, "Maximum flanger mix retains half the dry signal");
             if (n > 0 && firstLeft < 0 && l > .0001f) firstLeft = n;
             if (firstRight < 0 && r > .0001f) firstRight = n;
-            if (depth == 0.f && n == 240)
+            if (depth == 0.f && n == 239)
                 require(std::abs(l - .25f) < .001f && std::abs(r - .25f) < .001f,
                         "A left-only impulse feeds both wet flanger taps at quarter gain");
         }
         if (depth == 0.f)
-            require(firstLeft == 240 && firstRight == 240, "Both flat flanger taps match the nominal delay");
+            require(firstLeft == 239 && firstRight == 239, "Both flat flanger taps use the truncated delay");
         else
-            require(firstLeft >= 264 && firstLeft <= 265 && firstRight >= 287 && firstRight <= 288,
+            require(firstLeft == 263 && firstRight == 286,
                     "A full-depth flanger sweeps over one millisecond with offset stereo phases");
     }
 }
@@ -375,12 +397,12 @@ void testFlangerFeedback()
     e.beginBlock(s, {});
     processConstant(e, 6000, 0.f);
     float first = 0.f;
-    for (int n = 0; n <= 480; ++n)
+    for (int n = 0; n <= 478; ++n)
     {
         float l = n == 0 ? .02f : 0.f, r = 0.f;
         e.process(l, r);
-        if (n == 240) first = l;
-        if (n == 480)
+        if (n == 239) first = l;
+        if (n == 478)
             require(std::abs(first - .005f) < 1.e-6f && std::abs(l / first - .475f) < .00001f,
                     "Flanger feedback retains first-tap gain and repeats at the measured 0.475 coefficient");
     }
@@ -389,14 +411,20 @@ void testFlangerFeedback()
     e.reset();
     e.beginBlock(s, {});
     processConstant(e, 6000, 0.f);
-    for (int n = 0; n <= 552; ++n)
+    float crossRepeatLeft = 0.f, crossRepeatRight = 0.f;
+    for (int n = 0; n <= 556; ++n)
     {
         float l = n == 0 ? .02f : 0.f, r = 0.f;
         e.process(l, r);
-        if (n == 552)
-            require(std::abs(l - .0011875f) < 1.e-6f && std::abs(r - l) < 1.e-6f,
-                    "The second wet tap feeds back into the opposite channel");
+        if (n >= 543)
+        {
+            crossRepeatLeft += l;
+            crossRepeatRight += r;
+        }
     }
+    require(std::abs(crossRepeatLeft - .0011875f) < 1.e-5f
+            && std::abs(crossRepeatRight - .0011875f) < 1.e-5f,
+            "The interpolated wet taps feed back into the opposite channel");
 }
 
 void testReverbResponse()
@@ -623,6 +651,36 @@ void testEnhancer()
             "Partial Xcita retains input headroom through its dry contribution");
 }
 
+void testFilterBeforeEnhancer()
+{
+    Engine combined, filterOnly, enhancerOnly;
+    combined.prepare(rate);
+    filterOnly.prepare(rate);
+    enhancerOnly.prepare(rate);
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[colorOn] = 1.f;
+    settings.values[saturation] = 80.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 2.f;
+    combined.beginBlock(settings, {});
+    settings.values[colorOn] = 0.f;
+    filterOnly.beginBlock(settings, {});
+    settings.values[colorOn] = 1.f;
+    settings.values[filterOn] = 0.f;
+    enhancerOnly.beginBlock(settings, {});
+    for (int n = 0; n < 1280; ++n)
+    {
+        float left = .3f * std::sin(.025f * n), right = .25f * std::cos(.028f * n);
+        float stagedLeft = left, stagedRight = right;
+        combined.process(left, right);
+        filterOnly.process(stagedLeft, stagedRight);
+        enhancerOnly.process(stagedLeft, stagedRight);
+        require(std::abs(left - stagedLeft) < 1.e-6f && std::abs(right - stagedRight) < 1.e-6f,
+                "The enhancer takes the output of the multimode filter");
+    }
+}
+
 void testMasterInitialGain()
 {
     auto s = defaults();
@@ -764,6 +822,7 @@ int main()
 {
     testSequence();
     testSwingAndRelease();
+    testSequenceEditingAndEnvelope();
     testPanLaws();
     testEchoAndReset();
     testEchoDamping();
@@ -778,6 +837,7 @@ int main()
     testLegacyBandpass();
     testHqLowPassGain();
     testEnhancer();
+    testFilterBeforeEnhancer();
     testMasterInitialGain();
     testModesAndBypass();
     testInvertedLfos();

@@ -66,7 +66,7 @@ private:
 
     double rate = 48000.0, beat = 0.0, beatIncrement = 0.0;
     double beatsPerPattern = 4.0, bpm = 120.0;
-    double panPhaseLead = 0.0, flangePhaseIncrement = 0.0;
+    double flangePhaseIncrement = 0.0;
     double panPhase = 0.0, modPhase = 0.0, flangePhase = 0.0, ringPhase = 0.0;
     bool wasPositioned = false;
     Settings settings = defaults();
@@ -94,7 +94,7 @@ private:
     float targetEcho[2] {};
     float flangeWet = 0.f, flangeLoop = 0.f, flangeBase = 0.f, flangeSweep = 0.f;
     float flangeTargetBase = 0.f, flangeTargetSweep = 0.f;
-    float coefficient = 0, gateCoefficient = 0, panSlew = 0;
+    float coefficient = 0, gateCoefficient = 0, modCoefficient = 0, ringModCoefficient = 0, panSlew = 0;
     int controlCountdown = 0;
 };
 }

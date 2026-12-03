@@ -1,4 +1,4 @@
-# APflex v0.1.12 Technical Documentation
+# APflex Technical Documentation
 
 Project author **wavelogik**.
 
@@ -16,10 +16,10 @@ Project author **wavelogik**.
 ```mermaid
 flowchart LR
     IN[Mono or stereo input] --> G[Gate]
-    G --> E[Enhancer]
-    E --> P[Auto Pan]
+    G --> P[Auto Pan]
     P --> F[Multimode Filter]
-    F --> FL[Flanger]
+    F --> E[Enhancer]
+    E --> FL[Flanger]
     FL --> D[Stereo Delay]
     D --> R[Reverb]
     R --> M[Global Mix and Output]
@@ -36,13 +36,13 @@ flowchart LR
 - **Filter.** A topology-preserving state variable filter provides low-pass, band-pass, high-pass, Peak, and Notch outputs. Fat modes add calibrated response sections. Comb returns a stereo feedback delay with a period based on Cutoff. The target period updates every 16 samples and rounds to a whole-sample tap. The engine takes 10 ms to crossfade between the old and new taps. Resonance sets the repeat gain up to 94%. A first-order DC blocker filters the wet output. Ring multiplies the input by a sinusoid. Modulation moves the normalized Cutoff control before converting it to a physical frequency. Its sweep stops at 80 Hz or at the existing cutoff when it is below 80 Hz. The filter frequency is capped at 45% of the sample rate. The SVF coefficient updates every eight samples.
 - **Delays.** Flanger and Stereo Delay use circular buffers and linear interpolation. Stereo Delay allocates up to 36 seconds per channel to cover a dotted whole note at 20 BPM. Its feedback coefficient is 0.8 times Feedback, and the repeat passes through two-pole low-pass and 300 Hz high-pass filters. The low-pass corner follows Damping with a sample-rate ceiling and frequency-dependent Q. At full Mix, half of the filtered echo is added to full-level dry audio. The right timing feel may follow or override the left, with Follow Left as the default for older states. Reset invalidates the written span of each circular buffer. The flanger feeds both taps from a shared mono history. The history receives the average wet tap multiplied by Feedback, plus the stereo input average. Full Depth sweeps one millisecond with a quarter-cycle offset between taps. Its full Mix averages the dry and wet paths. It keeps input history while disabled and smooths wet level, base delay, sweep depth, and feedback with an 8 ms time constant. Its reference feedback loop retains first-tap gain; its sustained gain increases with feedback. The visible Feedback dial maps to a coefficient of 0–0.95.
 - **Reverb.** The convolution backend sums the stereo input and applies separate left and right measured responses. It adds the wet output while retaining half of the dry signal at full Mix. The FFT head partitions exploit the measured onset delay, preserving the response timing without adding plug-in latency. Buffers and kernel spectra are allocated during prepare. Tail products are spread across incoming samples to reduce work at FFT boundaries.
-- **Master.** Global Mix, Output, and Bypass use 8 ms smoothing. Gate and modulation use 1 ms smoothing. The plug-in reports zero latency and a settings-dependent tail. The output is unbounded by a limiter.
+- **Master.** Global Mix, Output, and Bypass use 8 ms smoothing. Gate smoothing uses a 0.69 ms time constant with a 0.56 ms envelope lead. Filter Mod generally uses 1 ms smoothing. RingMod and Formant use 0.18 ms smoothing for sine and triangle LFO shapes, including their inverted variants. The plug-in reports zero latency and a settings-dependent tail. The output is unbounded by a limiter.
 
 ## Timing and events
 
 The processor reads quarter-note position (PPQ), tempo, time signature, and playing status from `AudioPlayHead`. During playback with valid PPQ, each block starts at the host's reported position. Each sample advances the internal position by `BPM / (60 × sampleRate)`. The engine clamps tempo to 20–400 BPM and uses 120 BPM when the host gives none. With no position, or while the host is stopped, the engine advances an internal clock. Pattern length is measured in host bars. A 6/8 bar spans three quarter notes. LFO and delay divisions are note values relative to a quarter note.
 
-Each destination has its own ordered list of patterns. The absolute pattern-cycle index selects a pattern modulo the list length. Positive swing postpones the second step in each pair by its setting times the unswung step duration, up to 90%. Decay spans at least 5% of the current step. A tied transition interpolates between levels in step-relative time, from the end of Sustain on the current step to the end of Attack on the next. A tie on the last step joins it to the first step of the same pattern, including when a destination cycles through several patterns.
+Each destination has its own ordered list of patterns. The absolute pattern-cycle index selects a pattern modulo the list length. Positive swing postpones the second step in each pair by its setting times the unswung step duration. At 100% it skips the second step. Decay has a 5% minimum before proportionally scaling Attack, Sustain, and Decay to fit each step. The stored step levels drive playback in both edit modes. A tied transition interpolates between levels in step-relative time, from the end of Sustain on the current step to the end of Attack on the next. A tie on the last step joins it to the first step of the same pattern, including when a destination cycles through several patterns.
 
 MIDI notes reach the sequencer at their sample offset within the block. Triggering a pattern sets a temporary pattern selection and phase for one destination. A seek larger than 0.25 quarter notes, or re-anchoring to a playing transport, clears the temporary selection. MIDI CC values are staged in atomic slots and forwarded to the host on a 60 Hz message-thread timer. This gives seven-bit CC resolution and latency determined by message-thread scheduling. The engine snapshots host parameters at the start of each block. As a result, large edits from the GUI may take more than one block to apply completely.
 
@@ -254,3 +254,15 @@ A constant-step sweep in the LP2 BQ mode showed that the reference keeps the 80 
 The prior LP2 SVF HQ and LP2 K20 HQ fits used parallel sections whose gains could reinforce between calibration points. The replacement models use the measured resonant response of each mode and preserve the K20 output polarity. On the earlier full-rate sine and square sweep at 50% Resonance and legacy Cutoff positions 25%, 38%, and 70%, the residual across the six LP2 SVF HQ cases ranged from −43.7 to −37.3 dB. LP2 K20 HQ ranged from −34.1 to −25.5 dB. The same isolated sweep reproduced the v0.2 output of the other 32 stored filter selectors sample for sample.
 
 Presets that use random Filter Mod still show some of the largest deviations. The reference random trajectory and APflex's seeded waveform can diverge. The preset measurements also include the effects of timing, envelope, and downstream signal processing.
+
+## Preset comparison in v0.2.4
+
+Reference tests compared the combined DSP path with both possible cascades for each of the 21 effect pairs. The correct cascade reproduced every combined result sample for sample. The confirmed order is Gate, Auto Pan, Multimode Filter, Enhancer, Flanger, Stereo Delay, and Reverb.
+
+The public FXP probe selected the longer division at shared legacy dial boundaries. The importer now keeps that choice for exact boundaries. In the DSP, synchronized echoes use the earlier whole sample. The dotted offset uses the preceding sample at exact integer boundaries. The impulse tests compared 15 left and right timing positions at both 97 BPM and 120 BPM. Free-delay timing retains the existing controls.
+
+The Stereo Delay low-pass section uses a 1.5-octave bandwidth with bilinear bandwidth correction. The high-pass remains fixed at 300 Hz. Flanger truncates the base delay to whole samples, then interpolates the stereo swept taps. The free modulation clocks use an effective rate of `0.02 + 0.9975 × rateHz`. In synchronized modes the host position still determines LFO phase.
+
+Random Square changes its held value every half cycle. Random Triangle interpolates from the previous value in the same interval. Both begin with a neutral half cycle at beat zero. Reference runs produced different subsequent random values between runs. APflex produces repeatable, independent streams for its panner and filter.
+
+Across the same 542 distinct legacy programs as v0.2.3, the median of each program's two waveform scores rose from 62.4% to 76.4%. The separate 120 BPM triangle and transient fixture rose from 67.7% to 81.7%. The 97 BPM tone and noise fixture rose from 57.7% to 75.1%. Across both fixtures, 252 programs scored at least 80% in v0.2.4. The combined score remains below the 80% target. Random modulation and some combinations of filter modulation and downstream effects retain substantial waveform differences.
