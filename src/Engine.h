@@ -30,7 +30,7 @@ public:
     void beginBlock(const Settings&, Transport);
     void trigger(int midiNote);
     void process(float& left, float& right);
-    Playheads getPlayheads() const { return playheads; }
+    Playheads getPlayheads() const;
 
 private:
     struct DelayLine
@@ -49,6 +49,23 @@ private:
         float process(float input, float coefficient, float damping, int type);
     };
 
+    struct Biquad
+    {
+        struct Coefficients
+        {
+            double b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+        };
+        static Coefficients coefficients(double g, double damping, int response);
+        float process(float input, const Coefficients&);
+        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    };
+
+    struct Ladder
+    {
+        float process(float input, double coefficient, double feedback, bool bandPass);
+        std::array<double, 4> states {};
+    };
+
     struct Route
     {
         std::array<int, patternCount> patterns {};
@@ -57,7 +74,10 @@ private:
         double origin = 0.0;
     };
 
-    float sequence(Destination, double position);
+    static constexpr int stepControlFrames = 64;
+    double sequencePosition(Destination, double atBeat) const;
+    float sequence(Destination, double position, Playheads* = nullptr) const;
+    void updateStepControl();
     double lfoPhase(double& freePhase, Param sync, Param division, Param feel, double frequency);
     void updateControl();
     float cutoffFrequency() const;
@@ -70,15 +90,20 @@ private:
     double panPhase = 0.0, modPhase = 0.0, flangePhase = 0.0, ringPhase = 0.0;
     bool wasPositioned = false;
     Settings settings = defaults();
-    Playheads playheads;
     std::array<Route, destinationCount> routes;
+    std::array<float, destinationCount> stepStart {}, stepEnd {};
+    int stepControlFrame = 0;
+    bool stepControlDirty = true;
     DelayLine flange;
     std::array<DelayLine, 2> delay, comb;
     MeasuredReverb room;
     float configuredRoomSize = -1.f;
     std::array<Filter, 2> filters, secondaryFilters, echoLowFilters, echoHighFilters, exciterFilters;
+    std::array<Biquad, 2> primaryBiquads, secondaryBiquads;
+    std::array<Ladder, 2> ladders;
+    Biquad::Coefficients primaryCoefficients, secondaryCoefficients;
     std::array<float, 2> combDC {}, echoOffset {};
-    float gateGain = 1, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
+    float gateMix = 0, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
     bool initialiseMaster = true, initialiseRing = true;
     float bitRedSteps = 1.f, driveGain = 1.f, driveSlope = 1.f, driveKnee = 1.f;
@@ -94,7 +119,7 @@ private:
     float targetEcho[2] {};
     float flangeWet = 0.f, flangeLoop = 0.f, flangeBase = 0.f, flangeSweep = 0.f;
     float flangeTargetBase = 0.f, flangeTargetSweep = 0.f;
-    float coefficient = 0, gateCoefficient = 0, modCoefficient = 0, ringModCoefficient = 0, panSlew = 0;
+    float coefficient = 0, modCoefficient = 0, ringModCoefficient = 0, panSlew = 0;
     int controlCountdown = 0;
 };
 }

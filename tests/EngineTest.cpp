@@ -206,6 +206,42 @@ void testPanLaws()
     require(jump > .00103f && jump < .00105f, "Square panning slews across its full range in 10 ms");
 }
 
+void testSequencerControlGrid()
+{
+    auto settings = defaults();
+    settings.values[attack] = settings.values[decay] = 0.f;
+    settings.values[sustain] = 30.f;
+    settings.patterns[0].levels = {};
+    settings.patterns[0].levels[1] = 1.f;
+    Engine engine;
+    engine.prepare(rate);
+    constexpr int sample = 5984;
+    const auto render = [&](int blockSize)
+    {
+        engine.reset();
+        float output = 0.f;
+        for (int offset = 0; offset <= sample; offset += blockSize)
+        {
+            engine.beginBlock(settings, {120, 4, offset / 24000., true, true});
+            output = processConstant(engine, std::min(blockSize, sample + 1 - offset));
+        }
+        return output;
+    };
+    // At 5952 the step is still muted. At 6016 the 300-sample attack
+    // has advanced 16 samples. Frame 5984 lies halfway between them.
+    constexpr float midpoint = 8.f / 300.f;
+    require(std::abs(render(256) - midpoint) < 2.e-6f
+                && std::abs(render(173) - midpoint) < 2.e-6f,
+            "The 64-sample gate interpolation is independent of host block boundaries");
+
+    settings.patterns[0].levels[0] = .8f;
+    settings.patterns[0].levels[1] = 0.f;
+    settings.patterns[0].ties[0] = true;
+    engine.reset();
+    engine.beginBlock(settings, {120, 4, 0, true, true});
+    require(processConstant(engine, 5000) == 0.f, "A tie to a muted step does not extend the preceding step");
+}
+
 void testEchoAndReset()
 {
     auto s = defaults();
@@ -836,6 +872,7 @@ int main()
     testSequence();
     testSwingAndRelease();
     testSequenceEditingAndEnvelope();
+    testSequencerControlGrid();
     testPanLaws();
     testEchoAndReset();
     testEchoDamping();

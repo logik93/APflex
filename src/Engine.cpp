@@ -148,6 +148,44 @@ float Engine::Filter::process(float input, float g, float k, int type)
     }
 }
 
+Engine::Biquad::Coefficients Engine::Biquad::coefficients(double g, double damping, int response)
+{
+    const auto square = g * g;
+    const auto dampingTerm = g * damping;
+    const auto norm = 1.0 / (1.0 + square + dampingTerm);
+    const auto b0 = (response == 0 ? square : response == 1 ? g : 1.0) * norm;
+    const auto b1 = response == 0 ? 2.0 * b0 : response == 1 ? 0.0 : -2.0 * b0;
+    const auto b2 = response == 1 ? -b0 : b0;
+    return {b0, b1, b2, 2.0 * (square - 1.0) * norm, (1.0 + square - dampingTerm) * norm};
+}
+
+float Engine::Biquad::process(float input, const Coefficients& c)
+{
+    const auto output = c.b0 * input + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+    x2 = x1;
+    x1 = input;
+    y2 = y1;
+    y1 = std::clamp(output, -1.0e6, 1.0e6);
+    return static_cast<float>(y1);
+}
+
+float Engine::Ladder::process(float input, double coefficient, double feedback, bool bandPass)
+{
+    const auto loss = 1.0 - coefficient;
+    const auto last = loss * (states[3] + coefficient * (states[2] + coefficient
+        * (states[1] + coefficient * states[0])));
+    const auto square = coefficient * coefficient;
+    auto signal = (input - feedback * last) / (1.0 + feedback * square * square);
+    std::array<double, 4> taps;
+    for (std::size_t i = 0; i < states.size(); ++i)
+    {
+        signal = coefficient * signal + loss * states[i];
+        states[i] = 2.0 * signal - states[i];
+        taps[i] = signal;
+    }
+    return static_cast<float>(bandPass ? 3.0 * (taps[1] - 2.0 * taps[2] + taps[3]) : taps[3]);
+}
+
 void Engine::prepare(double sampleRate)
 {
     rate = sampleRate;
@@ -156,7 +194,6 @@ void Engine::prepare(double sampleRate)
     for (auto& line : comb) line.prepare(static_cast<std::size_t>(rate * .055));
     room.prepare(rate);
     coefficient = smoothCoefficient(.008, rate);
-    gateCoefficient = smoothCoefficient(.00069, rate);
     modCoefficient = smoothCoefficient(.001, rate);
     ringModCoefficient = smoothCoefficient(.00018, rate);
     combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
@@ -183,9 +220,14 @@ void Engine::reset()
     wasPositioned = false;
     routes = {};
     filters = secondaryFilters = echoLowFilters = echoHighFilters = exciterFilters = {};
+    primaryBiquads = secondaryBiquads = {};
+    ladders = {};
     combDC = echoOffset = {};
     exciterEnvelope = 0.f;
-    active = gateGain = mix = gain = 1.f;
+    active = mix = gain = 1.f;
+    gateMix = 0.f;
+    stepControlFrame = 0;
+    stepControlDirty = true;
     initialiseMaster = true;
     panPosition = panBlend = modValue = 0.f;
     combOffset = previousCombOffset = targetCombOffset = 0.f;
@@ -200,7 +242,10 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     if (!settings[filterOn] || settings[filterType] != newSettings[filterType])
     {
         filters = secondaryFilters = {};
+        primaryBiquads = secondaryBiquads = {};
+        ladders = {};
         initialiseRing = true;
+        controlCountdown = 0;
         combDC = {};
         combOffset = 0.f;
         combFadeRemaining = 0;
@@ -233,6 +278,12 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     if (positioned)
         beat = time.beat;
     wasPositioned = positioned;
+    if (seek)
+    {
+        stepControlFrame = 0;
+        controlCountdown = 0;
+    }
+    stepControlDirty = true;
 
     for (int d = 0; d < destinationCount; ++d)
     {
@@ -263,6 +314,7 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     targetGain = settings[output] <= -220.f ? 0.f : std::pow(10.f, settings[output] / 20.f);
     if (initialiseMaster)
     {
+        gateMix = settings[gateOn];
         gain = targetGain;
         mix = settings[masterMix] * .01f;
         active = 1.f - settings[bypass];
@@ -302,7 +354,6 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         const float size = configuredRoomSize * .01f;
         room.configure(size);
     }
-    controlCountdown = 0;
 }
 
 void Engine::trigger(int note)
@@ -318,24 +369,60 @@ void Engine::trigger(int note)
         {
             routes[d].triggered = pattern;
             routes[d].origin = beat;
+            stepControlDirty = true;
         }
     }
 }
 
-float Engine::sequence(Destination destination, double position)
+double Engine::sequencePosition(Destination destination, double atBeat) const
 {
     const auto& route = routes[destination];
-    auto& visiblePattern = playheads.patterns[destination];
-    auto& visibleStep = playheads.steps[destination];
+    return (atBeat - (route.triggered < 0 ? 0.0 : route.origin)) / beatsPerPattern;
+}
+
+Playheads Engine::getPlayheads() const
+{
+    Playheads heads;
+    for (int d = 0; d < destinationCount; ++d)
+    {
+        const auto destination = static_cast<Destination>(d);
+        sequence(destination, sequencePosition(destination, beat - beatIncrement), &heads);
+    }
+    return heads;
+}
+
+void Engine::updateStepControl()
+{
+    const auto firstBeat = beat - stepControlFrame * beatIncrement;
+    const auto lastBeat = firstBeat + stepControlFrames * beatIncrement;
+    for (int d = 0; d < destinationCount; ++d)
+    {
+        const auto destination = static_cast<Destination>(d);
+        const auto& route = routes[d];
+        const auto start = route.triggered < 0 ? firstBeat : std::clamp(route.origin, firstBeat, beat);
+        const auto first = sequence(destination, sequencePosition(destination, start));
+        const auto last = sequence(destination, sequencePosition(destination, lastBeat));
+        // After a MIDI trigger inside a control interval, begin its ramp at the note.
+        const auto offset = start > firstBeat ? static_cast<float>((start - firstBeat) / (lastBeat - start)) : 0.f;
+        stepStart[d] = first + (first - last) * offset;
+        stepEnd[d] = last;
+    }
+    stepControlDirty = false;
+}
+
+float Engine::sequence(Destination destination, double position, Playheads* heads) const
+{
+    const auto& route = routes[destination];
     if (route.triggered < 0 && route.count == 0)
     {
-        visiblePattern = visibleStep = -1;
+        if (heads != nullptr)
+            heads->patterns[destination] = heads->steps[destination] = -1;
         return destination == gate ? 1.f : .5f;
     }
 
     const auto cycle = std::floor(position);
     const auto index = static_cast<int>(std::fmod(cycle, std::max(1, route.count)));
-    visiblePattern = route.triggered >= 0 ? route.triggered
+    const auto actualPattern = route.triggered >= 0 ? route.triggered
         : route.patterns[(index + route.count) % route.count];
 
     const auto cursor = static_cast<float>(wrap(position) * stepCount);
@@ -345,12 +432,18 @@ float Engine::sequence(Destination destination, double position)
     const bool second = split < 2.f && local >= split;
     const auto fraction = second ? (local - split) / (2.f - split) : local / split;
     const int step = pair * 2 + (second ? 1 : 0);
-    visibleStep = step;
+    if (heads != nullptr)
+    {
+        heads->patterns[destination] = actualPattern;
+        heads->steps[destination] = step;
+    }
 
-    const auto& pattern = settings.patterns[visiblePattern];
+    const auto& pattern = settings.patterns[actualPattern];
     const auto previous = (step + stepCount - 1) % stepCount;
-    const bool continues = pattern.ties[previous];
-    const bool extends = pattern.ties[step];
+    const auto next = (step + 1) % stepCount;
+    const auto& level = pattern.levels;
+    const bool continues = pattern.ties[previous] && level[previous] > 0.f && level[step] > 0.f;
+    const bool extends = pattern.ties[step] && level[step] > 0.f && level[next] > 0.f;
     const float attackTime = std::max(.05f, settings[attack] * .01f);
     const float sustainTime = settings[sustain] * .01f;
     const float decayTime = std::max(.05f, settings[decay] * .01f);
@@ -359,7 +452,6 @@ float Engine::sequence(Destination destination, double position)
     const float d = decayTime * scale;
     const float release = (attackTime + sustainTime) * scale;
     const float tieLead = 1.f - release;
-    const auto& level = pattern.levels;
 
     if (fraction < a)
     {
@@ -371,7 +463,7 @@ float Engine::sequence(Destination destination, double position)
         return level[step];
     const auto elapsed = fraction - release;
     if (extends)
-        return interpolate(level[step], level[(step + 1) % stepCount], elapsed / (tieLead + a));
+        return interpolate(level[step], level[next], elapsed / (tieLead + a));
     return level[step] * std::max(0.f, 1.f - elapsed / d);
 }
 
@@ -443,6 +535,7 @@ void Engine::updateControl()
     {
         bandDamping = band(200.f * resonanceAmount / modulated);
         legacyBandGain = 2.f * resonanceAmount * bandDamping;
+        primaryCoefficients = Biquad::coefficients(filterCoefficient, bandDamping, 1);
         return;
     }
     const auto baseDamping = band(1.f);
@@ -455,6 +548,28 @@ void Engine::updateControl()
     fatPeakDamping = baseDamping / fatAmplitude;
     fatPeakBoost = baseDamping * (fatAmplitude - 1.f / fatAmplitude);
     fatBandDamping = band(3.f + 18.f * resonanceAmount);
+    const auto g = filterCoefficient;
+    switch (type)
+    {
+        case 0: primaryCoefficients = Biquad::coefficients(g, damping, 0); break;
+        case 1:
+            primaryCoefficients = Biquad::coefficients(g, peakDamping, 1);
+            secondaryCoefficients = Biquad::coefficients(g, bandDamping, 1);
+            break;
+        case 2: primaryCoefficients = Biquad::coefficients(g, damping, 2); break;
+        case 3:
+            primaryCoefficients = Biquad::coefficients(g, .76536686f * damping, 0);
+            secondaryCoefficients = Biquad::coefficients(g, 1.84775907f * damping, 0);
+            break;
+        case 4:
+            primaryCoefficients = Biquad::coefficients(g, fatPeakDamping, 1);
+            secondaryCoefficients = Biquad::coefficients(g, fatBandDamping, 1);
+            break;
+        case 5: primaryCoefficients = Biquad::coefficients(g, damping / 3.f, 2); break;
+        case 6: primaryCoefficients = Biquad::coefficients(g, peakDamping, 1); break;
+        case 7: primaryCoefficients = Biquad::coefficients(g, notchDamping, 1); break;
+        default: break;
+    }
 }
 
 float Engine::processFilter(float input, int channel, int type)
@@ -467,9 +582,17 @@ float Engine::processFilter(float input, int channel, int type)
         const auto low = first.process(input, g, bandDamping, 0);
         return type == 15 ? low : -low;
     }
+    if (type == 19 || type == 20 || type == 25 || type == 26)
+    {
+        const auto angle = .9965 * static_cast<double>(g);
+        const auto feedback = .0396 * settings[resonance];
+        const auto output = ladders[channel].process(input, angle / (1.0 + angle), feedback, type >= 25);
+        return static_cast<float>(output * ((type == 19 || type == 25) ? 1.0 + 2.0 * feedback : 1.0));
+    }
     if (type >= 17 && type <= 32)
     {
-        const auto& points = extendedFilterCalibration[type - 17];
+        const auto index = type - 17 - (type > 20 ? 2 : 0) - (type > 26 ? 2 : 0);
+        const auto& points = extendedFilterCalibration[index];
         const auto resonanceAmount = std::clamp(settings[resonance] * .01f, 0.f, .85f);
         const int lower = resonanceAmount < .5f ? 0 : 1;
         const auto fraction = (resonanceAmount - (lower == 0 ? 0.f : .5f)) / (lower == 0 ? .5f : .35f);
@@ -504,30 +627,30 @@ float Engine::processFilter(float input, int channel, int type)
     {
         if (legacyBandGain == 0.f)
         {
-            first = {};
+            primaryBiquads[channel] = {};
             return 0.f;
         }
-        return legacyBandGain * first.process(input, g, bandDamping, 1);
+        return legacyBandGain * primaryBiquads[channel].process(input, primaryCoefficients);
     }
+    const auto primary = primaryBiquads[channel].process(input, primaryCoefficients);
     switch (type)
     {
-        case 0: return first.process(input, g, damping, 0);
+        case 0: return primary;
         case 1:
         {
-            const auto peak = input + peakBoost * first.process(input, g, peakDamping, 1);
-            return bandDamping * second.process(peak, g, bandDamping, 1);
+            const auto peak = input + peakBoost * primary;
+            return bandDamping * secondaryBiquads[channel].process(peak, secondaryCoefficients);
         }
-        case 2: return first.process(input, g, damping, 2);
-        case 3: return compressFatFilter(second.process(first.process(input, g, .76536686f * damping, 0),
-                                                       g, 1.84775907f * damping, 0));
+        case 2: return primary;
+        case 3: return compressFatFilter(secondaryBiquads[channel].process(primary, secondaryCoefficients));
         case 4:
         {
-            const auto peak = input + fatPeakBoost * first.process(input, g, fatPeakDamping, 1);
-            return compressFatFilter(fatBandDamping * second.process(peak, g, fatBandDamping, 1));
+            const auto peak = input + fatPeakBoost * primary;
+            return compressFatFilter(fatBandDamping * secondaryBiquads[channel].process(peak, secondaryCoefficients));
         }
-        case 5: return compressFatFilter(first.process(input, g, damping / 3.f, 2));
-        case 6: return input + peakBoost * first.process(input, g, peakDamping, 1);
-        case 7: return input - notchDamping * first.process(input, g, notchDamping, 1);
+        case 5: return compressFatFilter(primary);
+        case 6: return input + peakBoost * primary;
+        case 7: return input - notchDamping * primary;
         default: return input;
     }
 }
@@ -543,13 +666,18 @@ void Engine::processReverb(float& left, float& right)
 void Engine::process(float& left, float& right)
 {
     const float dryL = left, dryR = right;
-    const auto position = [this](Destination d)
+    if (stepControlDirty || stepControlFrame == 0)
+        updateStepControl();
+    const auto stepFraction = static_cast<float>(stepControlFrame) / stepControlFrames;
+    const auto stepValue = [this, stepFraction](Destination d)
     {
-        return (beat - (routes[d].triggered < 0 ? 0.0 : routes[d].origin)) / beatsPerPattern;
+        return interpolate(stepStart[d], stepEnd[d], stepFraction);
     };
-    const auto gateStep = sequence(gate, position(gate) + .00056 * bpm / (60.0 * beatsPerPattern));
-    const auto panStep = sequence(pan, position(pan));
-    const auto filterStep = sequence(filter, position(filter));
+    const auto gateStep = stepValue(gate);
+    const auto panStep = stepValue(pan);
+    const auto filterStep = stepValue(filter);
+    const auto controlFrame = stepControlFrame;
+    stepControlFrame = (stepControlFrame + 1) % stepControlFrames;
     const auto selectedType = static_cast<int>(settings[filterType]);
     const auto type = selectedType == 10 ? 8 : selectedType == 11 ? 9 : selectedType;
 
@@ -574,15 +702,33 @@ void Engine::process(float& left, float& right)
         && (modShapeIndex == 0 || modShapeIndex == 1 || modShapeIndex == 7 || modShapeIndex == 8);
     const auto modPhaseOffset = modShapeIndex == 1 || modShapeIndex == 8 ? .25
         : modShapeIndex == 4 || modShapeIndex == 9 ? .5 : 0.0;
-    const auto modTarget = settings[filterModOn] * settings[modDepth] * .01f * (settings[modSource] == 2.f ? 2.f * filterStep - 1.f
-        : settings[modSource] == 1.f ? waveform(modLfo + modPhaseOffset, modShapeIndex, 0) : 0.f);
-    gateGain += gateCoefficient * ((settings[gateOn] ? gateStep : 1.f) - gateGain);
+    const bool stepModulation = settings[modSource] == 2.f;
+    const bool lfoModulation = settings[modSource] == 1.f;
+    const bool sampledLfo = lfoModulation && type != 8 && type != 9
+        && (modShapeIndex == 0 || modShapeIndex == 1 || modShapeIndex == 7 || modShapeIndex == 8);
+    auto modulation = stepModulation ? 2.f * filterStep - 1.f
+        : lfoModulation ? waveform(modLfo + modPhaseOffset, modShapeIndex, 0) : 0.f;
+    if (sampledLfo)
+    {
+        const auto increment = settings[modSync]
+            ? beatIncrement / noteBeats(static_cast<int>(settings[modDivision]), static_cast<int>(settings[modFeel]))
+            : freeModulationRate(settings[modRate]) / rate;
+        const auto start = modLfo - controlFrame * increment + modPhaseOffset;
+        const auto end = start + stepControlFrames * increment;
+        modulation = interpolate(waveform(start, modShapeIndex, 0), waveform(end, modShapeIndex, 0), stepFraction);
+    }
+    const auto modTarget = settings[filterModOn] * settings[modDepth] * .01f * modulation;
+    gateMix += coefficient * (settings[gateOn] - gateMix);
     panBlend += coefficient * (panAmount - panBlend);
-    panPosition += std::clamp(panTarget - panPosition, -panSlew, panSlew);
-    if (settings[filterOn] && type == 8 && combOffset == 0.f)
+    if (settings[panSource])
+        panPosition = panTarget;
+    else
+        panPosition += std::clamp(panTarget - panPosition, -panSlew, panSlew);
+    if ((stepModulation && type != 8) || sampledLfo || (settings[filterOn] && type == 8 && combOffset == 0.f))
         modValue = modTarget;
     else
         modValue += (smoothRingLfo ? ringModCoefficient : modCoefficient) * (modTarget - modValue);
+    const auto gateGain = interpolate(1.f, gateStep, gateMix);
     left *= gateGain;
     right *= gateGain;
 
@@ -600,7 +746,7 @@ void Engine::process(float& left, float& right)
         }
         else if (settings[filterOn] && type != 9)
             updateControl();
-        controlCountdown = type == 8 ? 15 : 7;
+        controlCountdown = (type <= 8 || type == 33) ? 15 : 7;
     }
 
     float ring = 0.f;
@@ -612,17 +758,42 @@ void Engine::process(float& left, float& right)
     }
     if (settings[filterOn] && type == 9)
     {
-        const auto period = .5 * std::ceil(2.0 * rate / cutoffFrequency());
+        const bool modulatedCarrier = settings[filterModOn] && settings[modDepth] > 0.f
+            && (lfoModulation || (stepModulation && (routes[filter].count > 0 || routes[filter].triggered >= 0)));
+        const auto frequency = static_cast<double>(cutoffFrequency());
+        // The fixed carrier averages two oscillator samples and restarts each
+        // cycle at zero. The top of the legacy Cutoff dial is just below 16 kHz.
+        const auto halfIncrement = (frequency == 16000.0 && !modulatedCarrier ? 15999.999 : frequency) / (2.0 * rate);
+        const auto halfPeriod = std::ceil(1.0 / halfIncrement - 1.e-9);
         if (initialiseRing)
         {
             const auto position = std::clamp(40.f * (1.f - cutoffControlDistance), 0.f, 39.f);
             const auto lower = std::min(static_cast<int>(position), 38);
             const auto delay = interpolate(ringStartDelay[lower], ringStartDelay[lower + 1], position - lower);
-            ringPhase = wrap(-delay * rate / (48000.0 * period));
+            if (modulatedCarrier)
+                ringPhase = wrap(-2.0 * delay * rate / (48000.0 * halfPeriod));
+            else
+            {
+                const auto offset = std::round(-2.0 * delay * rate / 48000.0 - .5);
+                ringPhase = wrap(offset / halfPeriod) * halfPeriod * halfIncrement;
+            }
             initialiseRing = false;
         }
-        ring = static_cast<float>(std::sin(tau * ringPhase));
-        ringPhase = wrap(ringPhase + 1.0 / period);
+        if (modulatedCarrier)
+        {
+            ring = static_cast<float>(std::sin(tau * ringPhase));
+            ringPhase = wrap(ringPhase + 2.0 / halfPeriod);
+        }
+        else
+        {
+            for (int subSample = 0; subSample < 2; ++subSample)
+            {
+                ring += static_cast<float>(std::sin(tau * ringPhase)) * .5f;
+                ringPhase += halfIncrement;
+                if (ringPhase >= 1.0 - 1.e-10)
+                    ringPhase = 0.0;
+            }
+        }
     }
 
     const float wetTarget = settings[flangeOn] ? settings[flangeMix] * .01f : 0.f;

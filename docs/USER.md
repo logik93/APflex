@@ -169,3 +169,7 @@ Enhancer processes the output of the Multimode Filter. Flanger and synchronized 
 ## Playback changes in v0.2.5
 
 Zero Attack retains the short onset ramp measured in CamelSpace. The step's Attack is at least 5% of its duration before fitting the full envelope into the step. Square and ramp Auto Pan transitions follow the reference more closely at waveform edges.
+
+## Playback changes in v0.2.6
+
+Trance Gate, step-driven Auto Pan, and Filter Mod follow the measured CamelSpace step timing more closely. A tie only connects steps with a nonzero level on both sides. The LP4 and BP4 XP/MG HQ modes have revised resonance behavior. These changes apply when opening existing projects and presets as well as importing CamelSpace FXP and FXB files.

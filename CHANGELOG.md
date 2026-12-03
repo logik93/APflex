@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.6
+
+- Match the measured 64-sample sequencer timing for Trance Gate, Auto Pan and Filter Mod. Ignore ties into and out of muted steps.
+- Refine the conventional filter coefficient timing and the fixed RingMod carrier.
+- Reduce excess gain in the LP4 and BP4 XP/MG HQ modes between calibration points.
+- Raise the median waveform score across 542 distinct legacy programs from 86.2% to 91.2% on the same two fixtures.
+
 ## v0.2.5
 
 - Preserve the measured sequencer onset at zero Attack.
