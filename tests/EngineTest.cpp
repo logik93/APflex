@@ -423,6 +423,36 @@ void testCombResponse()
     }
 }
 
+void testModulatedCombCrossfade()
+{
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 8.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 623.9751f;
+    settings.values[resonance] = 0.f;
+    settings.values[filterModOn] = 1.f;
+    settings.values[modSource] = 1.f;
+    settings.values[modShape] = 0.f;
+    settings.values[modRate] = 5.04f;
+    settings.values[modDepth] = 12.f;
+    settings.values[modSync] = 0.f;
+
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(settings, {});
+    for (int n = 0; n <= 1668; ++n)
+    {
+        float l = n == 1600 ? 1.f : 0.f, r = 0.f;
+        e.process(l, r);
+        if (n == 1665)
+            require(std::abs(l - .46875f) < .001f, "The new comb tap enters at the measured crossfade weight");
+        if (n == 1668)
+            require(std::abs(l - .525f) < .001f, "The previous comb tap leaves at the measured crossfade weight");
+    }
+}
+
 void testFlangerContinuity()
 {
     auto s = defaults();
@@ -1013,6 +1043,7 @@ int main()
     testEchoAndReset();
     testEchoDamping();
     testCombResponse();
+    testModulatedCombCrossfade();
     testFlangerContinuity();
     testFlangerSpread();
     testFlangerBaseQuantization();

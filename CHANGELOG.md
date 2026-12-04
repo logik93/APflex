@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.11
+
+- Schedule CombP and CombM crossfades from the unrounded target period and use the sequencer envelope directly.
+- Raise median waveform fidelity from 95.7% to 96.7% across 542 distinct legacy programs. The supplied 1234 preset reaches 99.93%.
+- Update the English user and engineering manual and PDF.
+
 ## v0.2.10
 
 - Match the measured Flanger tap rounding, one-millisecond sweep span, and interpolated stereo oscillator.

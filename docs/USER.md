@@ -184,3 +184,8 @@ The deterministic Auto Pan and Filter Mod waveforms now follow the measured refe
 ## Playback changes in v0.2.10
 
 Flanger delay and depth interact as they do in the measured reference. Stereo Delay in Free mode uses a more precise timing curve when importing a CamelSpace preset or turning the dial. Saved APflex delay times are still stored in milliseconds. Random Square and Random Triangle use the measured transition timing with repeatable random sequences.
+
+
+## Playback changes in v0.2.11
+
+CombP and CombM follow the sequencer envelope and crossfade between delay taps at the measured timing. This affects both opened projects and imported presets that modulate Comb Cutoff. The supplied 1234 preset scores 99.93% across the two reference fixtures.

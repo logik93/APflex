@@ -133,7 +133,8 @@ private:
     float exciterAttack = 0, exciterRelease = 0;
     float fatPeakDamping = 1, fatPeakBoost = 0, fatBandDamping = 1;
     float combDCCoefficient = 0, echoLowPass = 0, echoHighPass = 0, echoDamping = 1;
-    float combOffset = 0, previousCombOffset = 0, targetCombOffset = 0;
+    float combOffset = 0.f, previousCombOffset = 0.f;
+    float combTargetPeriod = 0.f, activeCombPeriod = 0.f;
     int combFadeSamples = 1, combFadeRemaining = 0;
     float targetEcho[2] {};
     float flangeWet = 0.f, flangeLoop = 0.f, flangeBase = 0.f, flangeSweep = 0.f;

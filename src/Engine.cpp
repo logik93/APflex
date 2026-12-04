@@ -319,7 +319,7 @@ void Engine::reset()
     stepControlDirty = true;
     initialiseMaster = true;
     panPosition = panBlend = modValue = 0.f;
-    combOffset = previousCombOffset = targetCombOffset = 0.f;
+    combOffset = previousCombOffset = combTargetPeriod = activeCombPeriod = 0.f;
     combFadeRemaining = 0;
     flangeWet = flangeLoop = flangeBase = flangeSweep = 0.f;
     controlCountdown = 0;
@@ -817,7 +817,7 @@ void Engine::process(float& left, float& right)
         modTarget = modAmount * (2.f * filterStep - 1.f);
     gateMix += coefficient * (settings[gateOn] - gateMix);
     panBlend += coefficient * (panAmount - panBlend);
-    if ((stepModulation && type != 8) || lfoModulation || (settings[filterOn] && type == 8 && combOffset == 0.f))
+    if (stepModulation || lfoModulation || (settings[filterOn] && type == 8 && combOffset == 0.f))
         modValue = modTarget;
     else
         modValue += modCoefficient * (modTarget - modValue);
@@ -835,9 +835,13 @@ void Engine::process(float& left, float& right)
     {
         if (settings[filterOn] && type == 8)
         {
-            targetCombOffset = static_cast<float>(std::round(rate / cutoffFrequency()));
+            combTargetPeriod = static_cast<float>(rate / cutoffFrequency());
             if (combOffset == 0.f)
-                combOffset = targetCombOffset;
+            {
+                activeCombPeriod = combTargetPeriod;
+                combOffset = previousCombOffset = std::round(activeCombPeriod);
+                combFadeRemaining = combFadeSamples;
+            }
         }
         else if (settings[filterOn] && type != 9)
             updateControl();
@@ -845,10 +849,12 @@ void Engine::process(float& left, float& right)
     }
 
     float ring = 0.f;
-    if (settings[filterOn] && type == 8 && combFadeRemaining == 0 && combOffset != targetCombOffset)
+    // A changed target period starts a fade even when both taps round to the same sample.
+    if (settings[filterOn] && type == 8 && combFadeRemaining == 0 && activeCombPeriod != combTargetPeriod)
     {
+        activeCombPeriod = combTargetPeriod;
         previousCombOffset = combOffset;
-        combOffset = targetCombOffset;
+        combOffset = std::round(activeCombPeriod);
         combFadeRemaining = combFadeSamples;
     }
     if (settings[filterOn] && type == 9)

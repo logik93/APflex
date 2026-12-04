@@ -177,13 +177,13 @@ The wet mix laws differ by stage. For a normalized Mix `m`, flanger uses `dry ×
 
 ### Interpreting fidelity results
 
-The [v0.2.10 audit]({{source}}/docs/TECHNICAL.md#delay-and-random-modulation-calibration-in-v0210) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **95.7%**, up from **92.8%** in v0.2.9. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original.
+The [v0.2.11 audit]({{source}}/docs/TECHNICAL.md#comb-modulation-calibration-in-v0211) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **96.7%**. The supplied 1234 preset averages **99.93%**. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original.
 
 ### Isolate a modulation path
 
 Disable downstream effects to measure one stage at a time. Drive Auto Pan with equal constant inputs and recover its pan position from half the difference between the two normalized outputs. For LP2 BQ, use stereo broadband excitation and solve for the cutoff coefficient over each 16-sample hold. Separate RingMod tests with constant input expose carrier phase and wrap timing directly.
 
-[Filter coefficients](<code:src/Engine.cpp#Engine::Biquad::coefficients>) · [LFO cutoff regression](<code:tests/EngineTest.cpp#void%20testFilterLfoControlRamp>) · [RingMod startup regression](<code:tests/EngineTest.cpp#void%20testRingCarrierStartup>)
+[Filter coefficients](<code:src/Engine.cpp#Engine::Biquad::coefficients>) · [LFO cutoff regression](<code:tests/EngineTest.cpp#void%20testFilterLfoControlRamp>) · [RingMod startup regression](<code:tests/EngineTest.cpp#void%20testRingCarrierStartup>) · [Comb crossfade regression](<code:tests/EngineTest.cpp#void%20testModulatedCombCrossfade>)
 
 ---
 
