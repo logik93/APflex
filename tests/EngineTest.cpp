@@ -324,6 +324,19 @@ void testEchoAndReset()
         if (n > 0 && firstRight < 0 && std::abs(r) > .0001f) firstRight = n;
     }
     require(firstLeft == 4800 && firstRight == 9600, "Independent stereo echoes at 100 and 200 ms");
+    s.values[delayLeft] = 100.01f;
+    s.values[delayRight] = 100.02f;
+    e.reset();
+    e.beginBlock(s, {});
+    for (int n = 0; n <= 4801; ++n)
+    {
+        float l = n == 0 ? 1.f : 0.f, r = l;
+        e.process(l, r);
+        if (n > 0 && n < 4800)
+            require(l == 0.f && r == 0.f, "Free echo cannot precede its integer tap");
+        if (n == 4800)
+            require(l > .0001f && l == r, "Free echo truncates both steady tap offsets to whole samples");
+    }
     e.reset();
     e.beginBlock(s, {});
     require(processConstant(e, 10000, 0.f) == 0.f, "Reset invalidates stored echoes");
@@ -482,10 +495,43 @@ void testFlangerSpread()
                         "A left-only impulse feeds both wet flanger taps at quarter gain");
         }
         if (depth == 0.f)
-            require(firstLeft == 239 && firstRight == 239, "Both flat flanger taps use the truncated delay");
+            require(firstLeft == 239 && firstRight == 239, "Both flat flanger taps use the rounded base delay");
         else
             require(firstLeft == 263 && firstRight == 286,
                     "A full-depth flanger sweeps over one millisecond with offset stereo phases");
+    }
+}
+
+void testFlangerBaseQuantization()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0.f;
+    s.values[flangeOn] = 1;
+    s.values[flangeDelay] = .298f;
+    s.values[flangeMix] = 100;
+    s.values[flangeRate] = s.values[flangeDepth] = s.values[flangeFeedback] = 0;
+    Engine e;
+    e.prepare(rate);
+    e.beginBlock(s, {});
+    processConstant(e, 6000, 0.f);
+    for (int n = 0; n <= 14; ++n)
+    {
+        float l = n == 0 ? 1.f : 0.f, r = 0.f;
+        e.process(l, r);
+        if (n > 0)
+            require(std::abs(r - (n == 13 ? .25f : 0.f)) < .0001f, "The .298 ms flat flanger tap lands at sample 13");
+    }
+
+    s.values[flangeDepth] = 30.f;
+    e.reset();
+    e.beginBlock(s, {});
+    processConstant(e, 6000, 0.f);
+    for (int n = 0; n <= 21; ++n)
+    {
+        float l = n == 0 ? 1.f : 0.f, r = 0.f;
+        e.process(l, r);
+        if (n > 0)
+            require((l > .01f) == (n == 21), "Sweep depth also participates in rounding the flanger base tap");
     }
 }
 
@@ -870,6 +916,37 @@ void testInvertedLfos()
     }
 }
 
+void testRandomPanControlRamp()
+{
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[panOn] = 1.f;
+    settings.values[panDepth] = 100.f;
+    settings.values[panRate] = 8.f;
+    settings.values[panSync] = 0.f;
+    Engine engine;
+    engine.prepare(rate);
+    for (const float shape : {5.f, 6.f})
+    {
+        settings.values[panShape] = shape;
+        engine.reset();
+        engine.beginBlock(settings, {});
+        float start = 0.f, midpoint = 0.f, end = 0.f;
+        for (int n = 0; n <= 3008; ++n)
+        {
+            float left = 1.f, right = 1.f;
+            engine.process(left, right);
+            const auto position = .5f * (right - left);
+            if (n == 2944) start = position;
+            if (n == 2976) midpoint = position;
+            if (n == 3008) end = position;
+        }
+        require(start == 0.f && std::abs(midpoint) > .0001f
+                && std::abs(2.f * midpoint - end) < .000001f,
+                "Random LFO transitions interpolate across the 64-frame control grid");
+    }
+}
+
 void testFilterModCutoffFloor()
 {
     Engine stationary, modulated;
@@ -938,6 +1015,7 @@ int main()
     testCombResponse();
     testFlangerContinuity();
     testFlangerSpread();
+    testFlangerBaseQuantization();
     testFlangerFeedback();
     testReverbResponse();
     testReverbLongTail();
@@ -950,6 +1028,7 @@ int main()
     testMasterInitialGain();
     testModesAndBypass();
     testInvertedLfos();
+    testRandomPanControlRamp();
     testFilterModCutoffFloor();
     testFactory();
     std::cout << "Sequencer, MIDI, panning, echoes, flanger, filter modes, tails, bypass and all 128 factory presets passed.\n";

@@ -135,7 +135,7 @@ Host state uses JUCE binary XML and the `APflexState` schema. Preset, bank, and 
 
 ### Map dial travel to physical values
 
-The editor and importer translate legacy dial positions into natural units. For a normalized Cutoff position `p`, the frequency in Hz is `80 − 3980 × log10(max(0.0001, 1 − p))`. The conversion preserves precision beyond the display. Free delay uses a measured lookup with overlapping regions. Its inverse accepts the current dial position as a hint to keep dragging continuous. Check host automation when changing any published normalized range.
+The editor and importer translate legacy dial positions into natural units. For a normalized Cutoff position `p`, the frequency in Hz is `80 − 3980 × log10(max(0.0001, 1 − p))`. The conversion preserves precision beyond the display. Free delay uses a measured piecewise-linear curve with overlapping regions. Its inverse accepts the current dial position as a hint to keep dragging continuous. Check host automation when changing any published normalized range.
 
 [Dial conversion](<code:src/ReferenceControls.h#inline%20float%20fromPosition>) · [Inverse mapping](<code:src/ReferenceControls.h#inline%20float%20toPosition>)
 
@@ -161,7 +161,7 @@ Conventional filter modes use direct-form I biquads with coefficients refreshed 
 
 ### Delay and reverb
 
-Flanger uses two swept taps on one shared mono feedback buffer. Stereo Delay uses two independent delay lines. Its repeat path combines a variable low-pass and fixed 300 Hz high-pass. The room convolves a summed input with separate stereo kernels, using a direct head and FFT partitions. Size interpolates between measured responses. The embedded responses were measured at 48 kHz and are resampled during preparation. The plug-in reports zero latency and a settings-dependent tail.
+Flanger uses two swept taps on one shared mono feedback buffer. Delay and Depth jointly determine its base tap. Stereo Delay uses two independent delay lines and whole-sample offsets at rest. Its repeat path combines a variable low-pass and fixed 300 Hz high-pass. The room convolves a summed input with separate stereo kernels, using a direct head and FFT partitions. Size interpolates between measured responses. The embedded responses were measured at 48 kHz and are resampled during preparation. The plug-in reports zero latency and a settings-dependent tail.
 
 [Delay interpolation](<code:src/Engine.cpp#Engine::DelayLine::read>) · [Room preparation](<code:src/MeasuredReverb.cpp#MeasuredReverb::prepare>) · [FFT partition](<code:src/MeasuredReverb.cpp#MeasuredReverb::Partition::tick>) · [Tail reporting](<code:src/Processor.cpp#Processor::getTailLengthSeconds>)
 
@@ -177,7 +177,7 @@ The wet mix laws differ by stage. For a normalized Mix `m`, flanger uses `dry ×
 
 ### Interpreting fidelity results
 
-The [v0.2.9 audit]({{source}}/docs/TECHNICAL.md#oscillator-and-lfo-calibration-in-v029) renders 542 distinct legacy programs against the original VST2 at 48 kHz, with triangle and transients at 120 BPM and tones and noise at 97 BPM. Its median waveform score is **92.8%**, up from **91.2%** in v0.2.8. Each fixture score uses `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))`. The result describes those fixtures and their 2.73-second window. Random LFO trajectories can differ even across repeated renders of the original.
+The [v0.2.10 audit]({{source}}/docs/TECHNICAL.md#delay-and-random-modulation-calibration-in-v0210) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **95.7%**, up from **92.8%** in v0.2.9. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original.
 
 ### Isolate a modulation path
 

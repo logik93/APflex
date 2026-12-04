@@ -88,13 +88,14 @@ int main()
     require(std::abs(reference::fromPosition(cutoff, .5f) - 1278.0994f) < .001f
             && reference::fromPosition(delayLeft, 0.f) == 6000.f
             && reference::fromPosition(delayLeft, .5f) == 625.f
-            && reference::fromPosition(delayLeft, 1.f) == 42.f,
-            "Use measured cutoff taper and reversed free echo lookup");
+            && std::abs(reference::fromPosition(delayLeft, 1.f) - 125.f / 3.f) < .001f
+            && std::abs(reference::fromPosition(delayLeft, .2404f) - 1967.7333f) < .001f,
+            "Use measured cutoff taper and continuous free echo dial transfer");
     require(reference::fromPosition(output, 0.f) == -220.f
             && std::abs(reference::fromPosition(output, 1.f) - 6.2371f) < .001f,
             "Master dial spans true mute to the measured positive gain");
     require(std::abs(reference::toPosition(delayLeft, reference::freeDelay(.155f), .155f) - .155f) < .0001f,
-            "Overlapping echo lookup segments retain their dial position");
+            "Overlapping free echo segments retain their dial position");
     require(s[length] == 4 && s[lengthFeel] == 1 && s[delayLeftDivision] == 4
             && s[delayRightDivision] == 4 && s[delayFeel] == 1 && s[delayRightFeel] == 2,
             "Preserve triplet lengths and independent echo timing");

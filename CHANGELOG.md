@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.10
+
+- Match the measured Flanger tap rounding, one-millisecond sweep span, and interpolated stereo oscillator.
+- Recover the continuous Free Stereo Delay timing curve from impulse tests and use whole-sample offsets at rest.
+- Align Random Square and Random Triangle transitions with the 64-frame LFO control grid.
+- Raise median waveform fidelity from 92.8% to 95.7% across 542 distinct legacy programs.
+- Update the English user and engineering manual and PDF.
+
 ## v0.2.9
 
 - Match the reference control grid, waveform interpolation and slew for deterministic Auto Pan and Filter Mod.

@@ -124,10 +124,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
         {
             juce::NormalisableRange<float> range(spec.minimum, spec.maximum, .01f);
             if (spec.logarithmic)
+            {
+                // Keep imported delay times precise until the DSP computes the tap positions.
+                const bool preserveTime = parameter == flangeDelay || parameter == delayLeft || parameter == delayRight;
                 range = juce::NormalisableRange<float>(spec.minimum, spec.maximum,
                     [](float min, float max, float position) { return min * std::pow(max / min, position); },
                     [](float min, float max, float value) { return std::log(std::clamp(value, min, max) / min) / std::log(max / min); },
-                    [](float min, float max, float value) { return std::clamp(std::round(value * 100.f) * .01f, min, max); });
+                    [preserveTime](float min, float max, float value)
+                    {
+                        const auto snapped = preserveTime ? value : std::round(value * 100.f) * .01f;
+                        return std::clamp(snapped, min, max);
+                    });
+            }
             const juce::String unit(spec.units);
             const auto attributes = juce::AudioParameterFloatAttributes().withLabel(unit)
                 .withStringFromValueFunction([unit, outputLevel = std::string_view(spec.id) == "output",

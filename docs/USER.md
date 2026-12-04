@@ -179,3 +179,8 @@ Trance Gate, step-driven Auto Pan, and Filter Mod follow the measured CamelSpace
 ## Playback changes in v0.2.9
 
 The deterministic Auto Pan and Filter Mod waveforms now follow the measured reference curves and transition timing. RingMod starts its carrier with a short frequency ramp and follows cutoff changes more closely. Existing projects and imported presets use the updated DSP with their saved settings.
+
+
+## Playback changes in v0.2.10
+
+Flanger delay and depth interact as they do in the measured reference. Stereo Delay in Free mode uses a more precise timing curve when importing a CamelSpace preset or turning the dial. Saved APflex delay times are still stored in milliseconds. Random Square and Random Triangle use the measured transition timing with repeatable random sequences.

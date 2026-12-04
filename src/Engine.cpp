@@ -73,7 +73,7 @@ float randomModulation(double phase, bool interpolateLevels, int seed)
     return interpolate(previous, next, static_cast<float>(2.0 * phase - segment));
 }
 
-float waveform(double phase, int shape, int randomSeed)
+float waveform(double phase, int shape)
 {
     const auto t = static_cast<float>(wrap(phase));
     switch (shape)
@@ -82,8 +82,6 @@ float waveform(double phase, int shape, int randomSeed)
         case 2: return 2.f * t - 1.f;
         case 3: return 1.f - 2.f * t;
         case 4: return t < .5f ? 1.f : -1.f;
-        case 5: return randomModulation(phase, false, randomSeed);
-        case 6: return randomModulation(phase, true, randomSeed);
         case 7: return -static_cast<float>(std::sin(phase * tau));
         case 8: return 4.f * std::abs(t - .5f) - 1.f;
         case 9: return t < .5f ? -1.f : 1.f;
@@ -110,20 +108,22 @@ float tableSine(double phase, int points)
                        static_cast<float>(position - index));
 }
 
-float periodicControlWaveform(double phase, int shape)
+float periodicControlWaveform(double phase, int shape, int randomSeed)
 {
+    if (shape == 5 || shape == 6)
+        return randomModulation(phase, shape == 6, randomSeed);
     if (shape == 0 || shape == 7)
         return tableSine(phase, modulatorWavePoints) * (shape == 7 ? -1.f : 1.f);
     if (shape == 1 || shape == 8)
-        return waveform(phase, shape, 0);
+        return waveform(phase, shape);
 
     // The last table cell blends into the first, so a square or a ramp
     // starts its edge one cell before the ideal discontinuity.
     const auto position = wrap(phase) * modulatorWavePoints;
     const auto first = std::min(static_cast<int>(position), modulatorWavePoints - 1);
     const auto next = (first + 1) % modulatorWavePoints;
-    return interpolate(waveform(static_cast<double>(first) / modulatorWavePoints, shape, 0),
-                       waveform(static_cast<double>(next) / modulatorWavePoints, shape, 0),
+    return interpolate(waveform(static_cast<double>(first) / modulatorWavePoints, shape),
+                       waveform(static_cast<double>(next) / modulatorWavePoints, shape),
                        static_cast<float>(position - first));
 }
 
@@ -286,7 +286,6 @@ void Engine::prepare(double sampleRate)
     modCoefficient = smoothCoefficient(.001, rate);
     combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
     echoHighPass = static_cast<float>(std::tan(tau * .5 * 300.0 / rate));
-    panSlew = static_cast<float>(2.0 / (.010 * rate));
     combFadeSamples = std::max(1, static_cast<int>(std::round(.010 * rate)));
     const auto exciterAngle = tau * std::min(7000.0 / rate, .45);
     exciterCoefficient = static_cast<float>(std::tan(.5 * exciterAngle));
@@ -303,7 +302,8 @@ void Engine::reset()
     for (auto& line : comb) line.clear();
     room.reset();
     configuredRoomSize = -1.f;
-    beat = panPhase = modPhase = flangePhase = 0.0;
+    beat = panPhase = modPhase = 0.0;
+    flangePhase = 0.f;
     ringCarrier = {};
     filterRamp = panRamp = {};
     wasPositioned = false;
@@ -387,11 +387,15 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
                 route.patterns[route.count++] = p;
     }
 
-    const auto samplesPerMs = static_cast<float>(rate * .001);
-    flangePhaseIncrement = freeModulationRate(settings[flangeRate]) / rate;
-    const auto flangeSeconds = static_cast<float>(settings[flangeDelay] * .001);
-    flangeTargetBase = static_cast<float>(std::max(1.0, std::floor(flangeSeconds * rate)));
-    flangeTargetSweep = settings[flangeDepth] * .0099992f * samplesPerMs;
+    const auto samplesPerMs = rate * .001;
+    flangePhaseIncrement = static_cast<float>(freeModulationRate(settings[flangeRate]) * carrierSinePoints / rate);
+    const auto delaySamples = settings[flangeDelay] * samplesPerMs;
+    const auto sweepSamples = static_cast<double>(settings[flangeDepth]) * .01 * samplesPerMs;
+    // The setup quantizes maximum delay and sweep span separately.
+    const auto roundedBase = std::round(delaySamples + sweepSamples)
+                           - std::round(sweepSamples) - 1.0;
+    flangeTargetBase = static_cast<float>(std::max(1.0, roundedBase));
+    flangeTargetSweep = static_cast<float>(sweepSamples);
     if (flangeBase == 0.f)
     {
         flangeBase = flangeTargetBase;
@@ -423,13 +427,9 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
                         feel) * 60.0 / bpm
             : settings[ch == 0 ? delayLeft : delayRight] * .001;
         auto samples = seconds * rate;
-        if (settings[delaySync])
-        {
-            if (feel == 2)
-                samples = std::nextafter(samples, 0.0);
-            samples = std::floor(samples);
-        }
-        targetEcho[ch] = static_cast<float>(samples);
+        if (settings[delaySync] && feel == 2)
+            samples = std::nextafter(samples, 0.0);
+        targetEcho[ch] = static_cast<float>(std::floor(samples));
         if (echoOffset[ch] == 0.f)
             echoOffset[ch] = targetEcho[ch];
     }
@@ -775,13 +775,10 @@ void Engine::process(float& left, float& right)
     const bool reverse = triangle || panShapeIndex == 0 || panShapeIndex == 7
         || panShapeIndex == 2 || panShapeIndex == 3;
     const auto panPhaseOffset = triangle ? .25 : 0.0;
-    const bool randomPan = panShapeIndex == 5 || panShapeIndex == 6;
     if (settings[panSource])
-        panPosition = panAmount * (1.f - 2.f * panStep);
-    else if (randomPan)
     {
-        const auto target = panAmount * waveform(panLfo, panShapeIndex, 4096);
-        panPosition += std::clamp(target - panPosition, -panSlew, panSlew);
+        panPosition = panAmount * (1.f - 2.f * panStep);
+        panRamp = {panPosition, panPosition, false};
     }
     else
     {
@@ -791,23 +788,19 @@ void Engine::process(float& left, float& right)
                 ? beatIncrement / noteBeats(static_cast<int>(settings[panDivision]), static_cast<int>(settings[panFeel]))
                 : freeModulationRate(settings[panRate]) / rate;
             const auto nextPhase = panLfo + (stepControlFrames - controlFrame) * increment + panPhaseOffset;
-            const auto target = panAmount * periodicControlWaveform(nextPhase, panShapeIndex);
+            const auto target = panAmount * periodicControlWaveform(nextPhase, panShapeIndex, 4096);
             panRamp.retarget(reverse ? -target : target, rate);
         }
         panPosition = panRamp.value(stepFraction);
     }
-    if (settings[panSource] || randomPan)
-        panRamp = {panPosition, panPosition, false};
     const auto modShapeIndex = static_cast<int>(settings[modShape]);
     const auto modPhaseOffset = modShapeIndex == 1 || modShapeIndex == 8 ? .25
         : modShapeIndex == 4 || modShapeIndex == 9 ? .5 : 0.0;
     const bool stepModulation = settings[modSource] == 2.f;
     const bool lfoModulation = settings[modSource] == 1.f;
     const auto modAmount = settings[filterModOn] * settings[modDepth] * .01f;
-    const bool randomLfo = lfoModulation && modAmount > 0.f && (modShapeIndex == 5 || modShapeIndex == 6);
-    const bool sampledLfo = lfoModulation && !randomLfo;
     float modTarget = 0.f;
-    if (sampledLfo)
+    if (lfoModulation)
     {
         if (controlFrame == 0 || !filterRamp.ready)
         {
@@ -815,22 +808,20 @@ void Engine::process(float& left, float& right)
                 ? beatIncrement / noteBeats(static_cast<int>(settings[modDivision]), static_cast<int>(settings[modFeel]))
                 : freeModulationRate(settings[modRate]) / rate;
             const auto nextPhase = modLfo + (stepControlFrames - controlFrame) * increment + modPhaseOffset;
-            const auto target = modAmount * periodicControlWaveform(nextPhase, modShapeIndex);
+            const auto target = modAmount * periodicControlWaveform(nextPhase, modShapeIndex, 0);
             filterRamp.retarget(target, rate);
         }
         modTarget = filterRamp.value(stepFraction);
     }
     else if (stepModulation)
         modTarget = modAmount * (2.f * filterStep - 1.f);
-    else if (randomLfo)
-        modTarget = modAmount * waveform(modLfo + modPhaseOffset, modShapeIndex, 0);
     gateMix += coefficient * (settings[gateOn] - gateMix);
     panBlend += coefficient * (panAmount - panBlend);
-    if ((stepModulation && type != 8) || sampledLfo || (settings[filterOn] && type == 8 && combOffset == 0.f))
+    if ((stepModulation && type != 8) || lfoModulation || (settings[filterOn] && type == 8 && combOffset == 0.f))
         modValue = modTarget;
     else
         modValue += modCoefficient * (modTarget - modValue);
-    if (!sampledLfo)
+    if (!lfoModulation)
         filterRamp = {modValue, modValue, false};
     const auto gateGain = interpolate(1.f, gateStep, gateMix);
     left *= gateGain;
@@ -924,6 +915,9 @@ void Engine::process(float& left, float& right)
         }
     }
 
+    // Accumulate in single-precision table coordinates before reading the taps.
+    const auto nextFlangePhase = flangePhase + flangePhaseIncrement;
+    flangePhase = nextFlangePhase >= carrierSinePoints ? nextFlangePhase - carrierSinePoints : nextFlangePhase;
     const auto flangeInput = .5f * (left + right);
     const bool flangeAudible = settings[flangeOn] || flangeWet > .0001f;
     std::array<float, 2> flangeTaps {};
@@ -931,7 +925,8 @@ void Engine::process(float& left, float& right)
     {
         for (int c = 0; c < 2; ++c)
         {
-            const auto sweep = static_cast<float>(.5 + .5 * std::sin((flangePhase + 1.67 * flangePhaseIncrement + .25 * c) * tau));
+            const auto phase = static_cast<double>(flangePhase) / carrierSinePoints + .25 * c;
+            const auto sweep = .5f + .5f * tableSine(phase, carrierSinePoints);
             flangeTaps[c] = flange.read(flangeBase + sweep * flangeSweep);
         }
     }
@@ -957,7 +952,6 @@ void Engine::process(float& left, float& right)
     if (settings[reverbOn])
         processReverb(left, right);
 
-    flangePhase = wrap(flangePhase + flangePhaseIncrement);
     beat += beatIncrement;
     mix += coefficient * (settings[masterMix] * .01f - mix);
     gain += coefficient * (targetGain - gain);

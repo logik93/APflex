@@ -229,14 +229,19 @@ void clapTest(const char* path, bool gui, int hold)
         return static_cast<int64_t>(size);
     };
     require(state->save(plugin, &stream) && !bytes.empty(), "CLAP project state save");
-    clap_param_info_t bypassInfo {};
+    clap_param_info_t bypassInfo {}, flangeDelayInfo {};
     for (uint32_t i = 0; i < params->count(plugin); ++i)
     {
         clap_param_info_t candidate {};
-        if (params->get_info(plugin, i, &candidate) && std::strcmp(candidate.name, "Bypass") == 0)
+        if (!params->get_info(plugin, i, &candidate))
+            continue;
+        if (std::strcmp(candidate.name, "Bypass") == 0)
             bypassInfo = candidate;
+        if (std::strcmp(candidate.name, "Flange Delay") == 0)
+            flangeDelayInfo = candidate;
     }
     require(std::strcmp(bypassInfo.name, "Bypass") == 0, "CLAP host sees bypass");
+    require(std::strcmp(flangeDelayInfo.name, "Flange Delay") == 0, "CLAP host sees Flange Delay");
     clap_event_param_value_t bypass {};
     bypass.header = {sizeof(bypass), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0};
     bypass.param_id = bypassInfo.id;
@@ -253,6 +258,15 @@ void clapTest(const char* path, bool gui, int hold)
     params->flush(plugin, &events, &outputEvents);
     double value = 0;
     require(params->get_value(plugin, bypassInfo.id, &value) && value == 0, "CLAP bypass receives host automation");
+
+    auto flangeDelay = bypass;
+    flangeDelay.param_id = flangeDelayInfo.id;
+    flangeDelay.value = std::log(6.535 / .1) / std::log(15.0 / .1);
+    events.ctx = &flangeDelay;
+    params->flush(plugin, &events, &outputEvents);
+    require(params->get_value(plugin, flangeDelayInfo.id, &value)
+            && std::abs(value - flangeDelay.value) < .000001,
+            "CLAP Flange Delay preserves automation precision across the parameter range");
 
     struct Reader { const std::vector<std::uint8_t>& storage; std::size_t offset = 0; } reader {bytes};
     clap_istream_t input {};
