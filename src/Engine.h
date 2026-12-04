@@ -124,12 +124,10 @@ private:
     float mix = 1, gain = 1, targetGain = 1;
     bool initialiseMaster = true;
     float bitRedSteps = 1.f, driveGain = 1.f, driveSlope = 1.f, driveKnee = 1.f;
-    float filterCoefficient = 0, damping = 1, peakDamping = 1, bandDamping = 1;
+    float filterCoefficient = 0, damping = 1, bandDamping = 1;
     float cutoffControlDistance = 1, legacyBandGain = 0;
-    float peakBoost = 0, notchDamping = 1;
     float exciterCoefficient = 0, exciterDamping = 1, exciterEnvelope = 0;
     float exciterAttack = 0, exciterRelease = 0;
-    float fatPeakDamping = 1, fatPeakBoost = 0, fatBandDamping = 1;
     float combDCCoefficient = 0, echoLowPass = 0, echoHighPass = 0, echoDamping = 1;
     float combOffset = 0.f, previousCombOffset = 0.f;
     float combTargetPeriod = 0.f, activeCombPeriod = 0.f;

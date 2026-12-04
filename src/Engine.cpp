@@ -623,21 +623,37 @@ void Engine::updateControl()
     }
     const auto baseDamping = band(1.f);
     const auto peakAmplitude = std::pow(10.f, (3.f + 18.f * resonanceAmount) / 40.f);
-    peakDamping = baseDamping / peakAmplitude;
-    peakBoost = baseDamping * (peakAmplitude - 1.f / peakAmplitude);
-    bandDamping = band(1.f + 6.f * resonanceAmount);
-    notchDamping = band(.01f + 6.f * resonanceAmount);
+    const auto peakDamping = baseDamping / peakAmplitude;
+    const auto peakBoost = baseDamping * (peakAmplitude - 1.f / peakAmplitude);
+    const auto wideBandDamping = band(1.f + 6.f * resonanceAmount);
+    const auto notchDamping = band(.01f + 6.f * resonanceAmount);
     const auto fatAmplitude = std::pow(10.f, (4.f + 24.f * resonanceAmount) / 40.f);
-    fatPeakDamping = baseDamping / fatAmplitude;
-    fatPeakBoost = baseDamping * (fatAmplitude - 1.f / fatAmplitude);
-    fatBandDamping = band(3.f + 18.f * resonanceAmount);
+    const auto fatPeakDamping = baseDamping / fatAmplitude;
+    const auto fatPeakBoost = baseDamping * (fatAmplitude - 1.f / fatAmplitude);
+    const auto fatBandDamping = band(3.f + 18.f * resonanceAmount);
     const auto g = filterCoefficient;
+    // Keep the gain and any dry term inside the recurrence so delay states
+    // represent the actual output of each section during coefficient changes.
+    const auto combineBand = [g](double damping, double gain, bool addDry)
+    {
+        auto coefficients = Biquad::coefficients(g, damping, 1);
+        coefficients.b0 *= gain;
+        coefficients.b1 *= gain;
+        coefficients.b2 *= gain;
+        if (addDry)
+        {
+            coefficients.b0 += 1.0;
+            coefficients.b1 += coefficients.a1;
+            coefficients.b2 += coefficients.a2;
+        }
+        return coefficients;
+    };
     switch (type)
     {
         case 0: primaryCoefficients = Biquad::coefficients(g, damping, 0); break;
         case 1:
-            primaryCoefficients = Biquad::coefficients(g, peakDamping, 1);
-            secondaryCoefficients = Biquad::coefficients(g, bandDamping, 1);
+            primaryCoefficients = combineBand(peakDamping, peakBoost, true);
+            secondaryCoefficients = combineBand(wideBandDamping, wideBandDamping, false);
             break;
         case 2: primaryCoefficients = Biquad::coefficients(g, damping, 2); break;
         case 3:
@@ -645,12 +661,12 @@ void Engine::updateControl()
             secondaryCoefficients = Biquad::coefficients(g, 1.84775907f * damping, 0);
             break;
         case 4:
-            primaryCoefficients = Biquad::coefficients(g, fatPeakDamping, 1);
-            secondaryCoefficients = Biquad::coefficients(g, fatBandDamping, 1);
+            primaryCoefficients = combineBand(fatPeakDamping, fatPeakBoost, true);
+            secondaryCoefficients = combineBand(fatBandDamping, fatBandDamping, false);
             break;
         case 5: primaryCoefficients = Biquad::coefficients(g, damping / 3.f, 2); break;
-        case 6: primaryCoefficients = Biquad::coefficients(g, peakDamping, 1); break;
-        case 7: primaryCoefficients = Biquad::coefficients(g, notchDamping, 1); break;
+        case 6: primaryCoefficients = combineBand(peakDamping, peakBoost, true); break;
+        case 7: primaryCoefficients = combineBand(notchDamping, -notchDamping, true); break;
         default: break;
     }
 }
@@ -719,21 +735,12 @@ float Engine::processFilter(float input, int channel, int type)
     switch (type)
     {
         case 0: return primary;
-        case 1:
-        {
-            const auto peak = input + peakBoost * primary;
-            return bandDamping * secondaryBiquads[channel].process(peak, secondaryCoefficients);
-        }
+        case 1: return secondaryBiquads[channel].process(primary, secondaryCoefficients);
         case 2: return primary;
         case 3: return compressFatFilter(secondaryBiquads[channel].process(primary, secondaryCoefficients));
-        case 4:
-        {
-            const auto peak = input + fatPeakBoost * primary;
-            return compressFatFilter(fatBandDamping * secondaryBiquads[channel].process(peak, secondaryCoefficients));
-        }
+        case 4: return compressFatFilter(secondaryBiquads[channel].process(primary, secondaryCoefficients));
         case 5: return compressFatFilter(primary);
-        case 6: return input + peakBoost * primary;
-        case 7: return input - notchDamping * primary;
+        case 6: case 7: return primary;
         default: return input;
     }
 }
@@ -817,8 +824,7 @@ void Engine::process(float& left, float& right)
         modTarget = modAmount * (2.f * filterStep - 1.f);
         finalModTarget = modAmount * (2.f * stepEnd[filter] - 1.f);
     }
-    // BP2 BQ retains its cutoff path for the high-resonance response.
-    if (settings[filterOn] && type != 1 && (stepModulation || lfoModulation))
+    if (settings[filterOn] && (stepModulation || lfoModulation))
     {
         // Limit the cutoff position at both grid points before interpolating.
         const auto minimum = 2.f * (cutoffControlDistance - std::max(1.f, cutoffControlDistance));
@@ -895,7 +901,7 @@ void Engine::process(float& left, float& right)
                     tap = interpolate(tap, comb[c].read(previousCombOffset), amount);
                 }
                 comb[c].push(x + tap * (selectedType == 10 ? -1.f : 1.f)
-                    * std::min(.94f, settings[resonance] * .0099f));
+                    * (settings[resonance] * combFeedbackPerPercent));
                 wet = tap - combDC[c];
                 combDC[c] += combDCCoefficient * wet;
             }

@@ -181,6 +181,36 @@ void testFilterLfoControlRamp()
             "The square Filter Mod follows the measured cutoff slew");
 }
 
+void testBandPassCoefficientChanges()
+{
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 4.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.49f);
+    settings.values[resonance] = 72.f;
+    settings.values[filterModOn] = 1.f;
+    settings.values[modSource] = 1.f;
+    settings.values[modDepth] = 100.f;
+    settings.values[modRate] = 5.04f;
+    settings.values[modSync] = 0.f;
+
+    Engine engine;
+    engine.prepare(rate);
+    engine.beginBlock(settings, {});
+    float peak = 0.f;
+    for (int n = 0; n < 8000; ++n)
+    {
+        float left = .11f * std::sin(n * .18f) + .09f * std::sin(n * .521f);
+        float right = 0.f;
+        engine.process(left, right);
+        peak = std::max(peak, std::abs(left));
+    }
+    require(std::abs(peak - .81134f) < .01f,
+            "BP2 Fat retains the band-pass state across changing cutoff and damping");
+}
+
 void testRingCarrierStartup()
 {
     auto settings = defaults();
@@ -451,6 +481,19 @@ void testCombResponse()
             if (n == 154)
                 require(std::abs(l - (type == 8 ? .37834f : -.37901f)) < .0001f, "CombP and CombM use opposite feedback polarities");
         }
+
+        s.values[resonance] = 100.f;
+        e.reset();
+        e.beginBlock(s, {});
+        for (int n = 0; n <= 154; ++n)
+        {
+            float l = n == 0 ? .5f : 0.f, r = 0.f;
+            e.process(l, r);
+            if (n == 154)
+                require(std::abs(l - (type == 8 ? .495f : -.495f)) < .001f,
+                        "Both Comb modes reach the measured feedback magnitude of 0.99");
+        }
+        s.values[resonance] = 76.5f;
     }
 }
 
@@ -1069,6 +1112,7 @@ int main()
     testSequenceEditingAndEnvelope();
     testSequencerControlGrid();
     testFilterLfoControlRamp();
+    testBandPassCoefficientChanges();
     testRingCarrierStartup();
     testRingCarrierModulation();
     testPanLaws();

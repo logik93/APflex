@@ -318,14 +318,29 @@ void Processor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& 
 
 double Processor::getTailLengthSeconds() const
 {
+    const auto repeatsBelowThreshold = [](double feedback)
+    {
+        return feedback > 0.0 ? std::ceil(std::log(.001) / std::log(feedback)) : 1.0;
+    };
+    double combTail = 0.0;
+    const auto type = get(filterType);
+    if (get(filterOn) != 0.f && (type == 8.f || type == 10.f))
+    {
+        const auto frequency = get(cutoff);
+        const auto canModulate = get(filterModOn) != 0.f && get(modSource) != 0.f && get(modDepth) > 0.f;
+        const auto minimum = canModulate ? std::min(frequency, 80.f) : frequency;
+        combTail = std::max(1.0, (1.0 + repeatsBelowThreshold(get(resonance) * combFeedbackPerPercent)) / minimum);
+    }
+    const auto reverbTail = get(reverbOn) != 0.f ? MeasuredReverb::maximumTailSeconds() : 0.0;
     if (get(delayOn) != 0.f)
     {
-        const auto feedback = get(delayFeedback) * .008;
-        const auto repeats = feedback > 0.0 ? std::ceil(std::log(.001) / std::log(feedback)) : 1.0;
+        const auto repeats = repeatsBelowThreshold(get(delayFeedback) * .008);
         const auto delaySeconds = get(delaySync) ? 36.0 : .001 * std::max(get(delayLeft), get(delayRight));
-        return delaySeconds * repeats + (get(reverbOn) != 0.f ? MeasuredReverb::maximumTailSeconds() : 0.0);
+        return combTail + delaySeconds * repeats + reverbTail;
     }
-    return get(reverbOn) != 0.f ? MeasuredReverb::maximumTailSeconds() : (get(flangeOn) != 0.f || get(filterOn) != 0.f ? 1.0 : 0.0);
+    if (combTail > 0.0 || reverbTail > 0.0)
+        return combTail + reverbTail;
+    return get(flangeOn) != 0.f || get(filterOn) != 0.f ? 1.0 : 0.0;
 }
 
 juce::AudioProcessorParameter* Processor::getBypassParameter() const { return parameters[bypass].control; }

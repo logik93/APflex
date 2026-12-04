@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.13
+
+- Keep band-pass, peaking, and notch output histories consistent through cutoff sweeps.
+- Match the measured maximum CombP and CombM feedback and report the longer tail to the host.
+- Add seven factory skins and a visual theme editor with a live preview and automatic foreground contrast.
+- Compact the layout, draw chevrons on selector buttons, centre the Reverb and Master headings, and move meter ticks outside the level lanes.
+- Raise median waveform fidelity to 97.82% across 542 distinct legacy programs and update the English manual.
+
 ## v0.2.12
 
 - Hold RingMod carrier frequency for eight frames and ramp toward the first control-grid target at startup.

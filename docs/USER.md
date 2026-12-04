@@ -100,7 +100,7 @@ In v0.2.3, Filter Mod follows the reference dial's 80 Hz lower limit. Existing A
 
 The editor uses an original dark, cyan, and violet design. The panner and filter modules occupy the left column, XY and the sequencer occupy the center, and flanger, delay, reverb, and master occupy the right. Reverb and Master are next to each other below the delay. Filter mode and LFO shape selectors include previous/next buttons.
 
-The header uses the supplied wavelogik AP mark with a flex wordmark on a transparent background. The editor follows the reference control positions and proportions in a 1140 × 1000 layout. On and Sync are buttons. LFO and SEQ are separate source buttons. Rate and Length remain rotary controls when synchronized, with triplet and dotted divisions included in their travel. Parameter values appear in the shared readout when a control is under the pointer. Open the readout menu for presets and file operations. The Filter Mod On button retains the selected source while the module is off.
+The header uses the supplied wavelogik AP mark with a flex wordmark on a transparent background. The editor follows the reference control positions and proportions in a compact 1140 × 812 layout. On and Sync are buttons. LFO and SEQ are separate source buttons. Rate and Length remain rotary controls when synchronized, with triplet and dotted divisions included in their travel. Parameter values appear in the shared readout when a control is under the pointer. Open the readout menu for presets and file operations. The Filter Mod On button retains the selected source while the module is off.
 
 The reverb uses 24 measured room sizes. Sustained instruments use responses measured with continuous audio, while isolated single-sample impulses retain their original calibration. The room holds the sustained response through the decay. The reference also changes its response with input level; that behavior is not fully reproduced by the current convolution model. Size blends between the captured settings, and Mix retains half of the dry signal at its maximum. Large rooms use extended stereo measurements past 3.16 seconds. Tail duration depends on Size and on whether the input is an isolated impulse or a sustained sound. Changing sample rate resamples the captured response. Imported settings retain their physical cutoff frequency, including the precision hidden by the original integer display.
 
@@ -160,7 +160,7 @@ Click **Search** and type any part of a preset or bank name, such as `Bank B` or
 
 The XY labels follow the CamelSpace selector names. For example, the original `1234.fxp` opens with **MmFilterCutoff** on X and **MmFilterMix** on Y. The dot follows the dial positions, so 623 Hz lies about 27% across this pad and 74% filter mix lies about three quarters of the way up. In this preset the original Reverb switch is off.
 
-Under **Settings → Appearance**, choose **AP Midnight**, **Studio Amber** or **Glacier**. **Edit colours and typeface...** accepts six-digit RGB colours and installed typefaces. Click **Apply theme** to use the design and remember it for future editors. **Save custom theme...** exports a portable `.apflextheme` file. **Load custom theme...** opens it on another installation. Install the same typeface on both systems to match lettering. Both output meter channels use the same accent and overload colour.
+Under **Settings → Appearance**, choose from ten factory skins, including **Paper**, **Deep Ocean**, and **Neon District**. In **Edit appearance...**, choose a labelled swatch, pick a colour or enter its hex value, and check the live preview. Select an installed typeface and click **Apply theme** to remember the appearance for future editors. **Reset edits** restores the palette from when you opened the editor. APflex adjusts text and navigation arrows for contrast as surfaces change. **Save custom theme...** exports a portable `.apflextheme` file. **Load custom theme...** opens it on another installation. Install the same typeface on both systems to match lettering. Both output meter channels use the same accent and overload colour.
 
 ## Playback changes in v0.2.4
 
@@ -194,3 +194,8 @@ CombP and CombM follow the sequencer envelope and crossfade between delay taps a
 ## Playback changes in v0.2.12
 
 RingMod follows the measured carrier timing when Cutoff is driven by an LFO or the step sequencer. Several other filter modes also follow the measured transitions near the ends of the Cutoff dial. CamelSpace imports preserve more precision for Cutoff, modulation, and sequencer settings. Existing projects keep their stored values and automation mappings.
+
+
+## Playback changes in v0.2.13
+
+BP2 BQ, BP2 Fat, Peaking, and Notch retain calibrated filter behaviour during cutoff sweeps. CombP and CombM match the measured feedback at full Resonance, which lengthens their highest-resonance tails. Left and right chevrons step through presets, waveforms, filter modes, and XY destinations. The compact layout preserves the saved editor width.

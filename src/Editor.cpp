@@ -16,8 +16,23 @@ namespace
 {
 using namespace juce;
 using namespace ui;
-constexpr int width = 1140, height = 910;
-constexpr int contentOffset = -90;
+constexpr int width = 1140, height = 812;
+
+juce::Rectangle<int> contentBounds(juce::Rectangle<int> bounds)
+{
+    const auto position = [](int y) { return 70 + juce::roundToInt((y - 164) * .88f); };
+    const auto top = position(bounds.getY());
+    return {bounds.getX(), top, bounds.getWidth(), position(bounds.getBottom()) - top};
+}
+
+void setArrow(juce::TextButton& button, int direction, const juce::String& target)
+{
+    const auto label = (direction < 0 ? "Previous " : "Next ") + target;
+    button.getProperties().set("apflexArrow", direction);
+    button.setTitle(label);
+    button.setTooltip(label);
+}
+
 juce::File preferencesFolder()
 {
     auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
@@ -66,7 +81,7 @@ void openPanel(Component& anchor, std::unique_ptr<Component> content)
     }
 }
 
-class ValueEntry final : public TextEditor
+class ValueEntry final : public ThemeTextEditor
 {
 public:
     ValueEntry(String label, String current, std::function<bool(String)> apply)
@@ -149,7 +164,6 @@ public:
         empty.setBounds(6, 78, 366, 32);
         empty.setInterceptsMouseClicks(false, false);
         addChildComponent(empty);
-        query.setTextToShowWhenEmpty("Search by preset or bank name", Colours::grey);
         query.setTitle("Search presets");
         query.addKeyListener(this);
         query.onTextChange = [this] { filter(); };
@@ -158,6 +172,12 @@ public:
         filter();
     }
     ~PresetSearch() override { query.removeKeyListener(this); list.setModel(nullptr); }
+    void lookAndFeelChanged() override
+    {
+        if (auto* theme = dynamic_cast<Theme*>(&getLookAndFeel()))
+            query.setTextToShowWhenEmpty("Search by preset or bank name", Palette::readable(theme->muted, theme->field));
+    }
+
     void visibilityChanged() override
     {
         if (isShowing()) query.grabKeyboardFocus();
@@ -187,9 +207,11 @@ private:
     {
         if (!isPositiveAndBelow(row,getNumRows())) return;
         const auto& item = items[matches[static_cast<size_t>(row)]];
-        if (selected) g.fillAll(findColour(TextEditor::highlightColourId));
-        g.setColour(findColour(ListBox::textColourId));
-        g.drawFittedText(item.bank + "  /  " + item.name, 7, 0, w-14, h, Justification::centredLeft, 1);
+        auto& skin = appearance(*this);
+        const auto fill = selected ? skin.selection(skin.panel) : skin.panel;
+        if (selected) g.fillAll(fill);
+        skin.caption(g, item.bank + "  /  " + item.name, {7, 0, w - 14, h}, 13.f, skin.text,
+                     Justification::centredLeft, false, fill);
     }
     void listBoxItemClicked(int row, const MouseEvent&) override { choose(row); }
     void returnKeyPressed(int row) override { choose(row); }
@@ -204,7 +226,7 @@ private:
     std::vector<BrowserItem> items;
     std::vector<size_t> matches;
     std::function<void(const BrowserItem&)> load;
-    TextEditor query;
+    ThemeTextEditor query;
     Label empty;
     ListBox list{"Matching presets", this};
 };
@@ -279,8 +301,9 @@ public:
                 };
                 previous.setButtonText("<");
                 next.setButtonText(">");
-                previous.setTooltip("Previous " + title.toLowerCase());
-                next.setTooltip("Next " + title.toLowerCase());
+                const auto target = id == filterType ? "filter mode" : "waveform";
+                setArrow(previous, -1, target);
+                setArrow(next, 1, target);
                 previous.onClick = [step] { step(-1); };
                 next.onClick = [step] { step(1); };
                 addAndMakeVisible(previous);
@@ -333,17 +356,19 @@ public:
         if (buttonAttachment) button.setBounds(bounds);
         if (controlId == panSource || controlId == modSource)
         {
+            constexpr int gap = 6;
+            const auto buttonHeight = (getHeight() - gap) / 2;
             for (int i = 0; i < 2; ++i)
-                sourceButtons[i].setBounds(0, i * 40, getWidth(), 32);
+                sourceButtons[i].setBounds(0, i * (buttonHeight + gap), getWidth(), buttonHeight);
         }
         else if (comboAttachment || choiceAttachment)
         {
             auto row = title.isEmpty() ? bounds : bounds.withTrimmedTop(15);
             if (next.isVisible())
             {
-                next.setBounds(row.removeFromRight(17));
+                next.setBounds(row.removeFromRight(25));
                 row.removeFromRight(2);
-                previous.setBounds(row.removeFromLeft(17));
+                previous.setBounds(row.removeFromLeft(25));
                 row.removeFromLeft(2);
             }
             combo.setBounds(row);
@@ -507,7 +532,7 @@ public:
         auto& skin = appearance(*this);
         const auto current = processor.readPattern(selection);
         const auto blockWidth = getWidth() / static_cast<float>(stepCount);
-        constexpr float top = 18.f, bottom = 116.f;
+        const auto bottom = levelBottom();
         g.setColour(skin.background);
         g.fillRoundedRectangle(getLocalBounds().toFloat(), 6.f);
 
@@ -524,10 +549,10 @@ public:
             auto column = Rectangle<float>(x + 1.f, top, blockWidth - 2.f, bottom - top);
             g.setColour(step / 4 % 2 == 0 ? skin.field.withAlpha(.45f) : skin.panel);
             g.fillRect(column);
-            for (float y : {top, 42.f, 67.f, 92.f, bottom})
+            for (int division = 0; division <= 4; ++division)
             {
                 g.setColour(skin.line.withAlpha(.8f));
-                g.fillRect(column.getX(), y, column.getWidth(), .65f);
+                g.fillRect(column.getX(), top + (bottom - top) * division / 4.f, column.getWidth(), .65f);
             }
 
             for (int route = 0; route < destinationCount; ++route)
@@ -547,10 +572,11 @@ public:
             }
 
             skin.caption(g, String(step + 1).paddedLeft('0', 2), Rectangle<float>(x, 0.f, blockWidth, 16.f).toNearestInt(),
-                    10.f, step % 4 == 0 ? skin.text : skin.muted, Justification::centred);
-            const auto tie = Rectangle<float>(x + 5.f, 123.f, blockWidth - 10.f, 17.f);
-            skin.box(g, tie.toNearestInt(), current.ties[step] ? skin.violet.withAlpha(.28f) : skin.panel, 4.f);
-            g.setColour(current.ties[step] ? skin.violet.brighter(.6f) : skin.muted.withAlpha(.46f));
+                    10.f, step % 4 == 0 ? skin.text : skin.muted, Justification::centred, false, skin.background);
+            const auto tie = Rectangle<float>(x + 5.f, static_cast<float>(tieTop()), blockWidth - 10.f, 17.f);
+            const auto tieFill = current.ties[step] ? skin.panel.interpolatedWith(skin.violet, .28f) : skin.panel;
+            skin.box(g, tie.toNearestInt(), tieFill, 4.f);
+            g.setColour(Palette::readable(current.ties[step] ? skin.violet : skin.muted, tieFill));
             g.drawLine(tie.getCentreX() - 5.f, tie.getCentreY(), tie.getCentreX() + 5.f, tie.getCentreY(), 1.3f);
         }
     }
@@ -558,13 +584,13 @@ public:
     void mouseDown(const MouseEvent& e) override
     {
         const auto step = stepAt(e.x);
-        if (e.y >= 119)
+        if (e.y >= tieTop() - 4)
         {
             const auto previously = processor.readPattern(selection).ties[step];
             processor.setTie(selection, step, !e.mods.isPopupMenu() && !previously);
             return;
         }
-        if (e.y < 17)
+        if (e.y < top - 1.f)
             return;
         dragging = true;
         firstPublish.fill(false);
@@ -587,6 +613,10 @@ public:
     }
 
 private:
+    static constexpr float top = 18.f;
+    float levelBottom() const { return static_cast<float>(getHeight() - 30); }
+    int tieTop() const { return getHeight() - 23; }
+
     int stepAt(int x) const { return jlimit(0, stepCount - 1, x * stepCount / getWidth()); }
     void edit(const MouseEvent& e)
     {
@@ -597,7 +627,7 @@ private:
             parameter.beginChangeGesture();
             firstPublish[step] = true;
         }
-        const auto value = continuous ? jlimit(0.f, 1.f, (116.f - static_cast<float>(e.y)) / 98.f)
+        const auto value = continuous ? jlimit(0.f, 1.f, (levelBottom() - static_cast<float>(e.y)) / (levelBottom() - top))
                                       : (binaryValue ? 1.f : 0.f);
         parameter.setValueNotifyingHost(e.mods.isPopupMenu() ? 0.f : value);
         repaint();
@@ -649,7 +679,7 @@ public:
         g.fillEllipse(Rectangle<float>(44.f, 44.f).withCentre(point));
         g.setColour(skin.cyan);
         g.drawEllipse(Rectangle<float>(16.f, 16.f).withCentre(point), 1.3f);
-        g.setColour(skin.text);
+        g.setColour(Palette::readable(skin.text, skin.background));
         g.fillEllipse(Rectangle<float>(6.f, 6.f).withCentre(point));
     }
 
@@ -758,8 +788,8 @@ public:
         {
             const auto y = roundToInt(toY(static_cast<float>(db)));
             g.setColour(skin.line);
-            g.drawHorizontalLine(y, 14.f, 76.f);
-            skin.caption(g, String(db), {79, y - 7, 23, 14}, 10.f, skin.muted, Justification::centredRight);
+            g.drawHorizontalLine(y, 78.f, 86.f);
+            skin.caption(g, String(db), {88, y - 7, 18, 14}, 10.f, skin.muted, Justification::centredRight, false, skin.background);
         }
 
         for (int ch = 0; ch < 2; ++ch)
@@ -772,7 +802,7 @@ public:
                 g.setColour(static_cast<float>(y) >= toY(level) ? colour : skin.field);
                 g.fillRoundedRectangle(x, static_cast<float>(y), 18.f, 3.f, 1.f);
             }
-            skin.caption(g, ch == 0 ? "L" : "R", {roundToInt(x), bottom + 3, 18, 16}, 11.f, skin.muted, Justification::centred);
+            skin.caption(g, ch == 0 ? "L" : "R", {roundToInt(x), bottom + 3, 18, 16}, 11.f, skin.muted, Justification::centred, false, skin.background);
         }
     }
 private:
@@ -812,6 +842,8 @@ public:
         initButton(previous, "<", {386, 14, 36, 36}, [this] { stepPreset(-1); });
         initButton(preset, processor.presetName(), {426, 14, 288, 36}, [this] { presetMenu(); });
         initButton(next, ">", {718, 14, 36, 36}, [this] { stepPreset(1); });
+        setArrow(previous, -1, "preset");
+        setArrow(next, 1, "preset");
         initButton(shuffle, "Randomize", {784, 14, 112, 36}, [this] { processor.randomize(selection); });
         initButton(settings, "Settings", {918, 14, 90, 36}, [this] { settingsMenu(); });
         initButton(about, "About", {1016, 14, 88, 36}, [this] { aboutDialog(); });
@@ -883,6 +915,8 @@ public:
                 auto& target = axisSelectors[axis];
                 target.setSelectedItemIndex((target.getSelectedItemIndex() + 1) % target.getNumItems());
             });
+            setArrow(axisPrevious[axis], -1, axis == 0 ? "X axis target" : "Y axis target");
+            setArrow(axisNext[axis], 1, axis == 0 ? "X axis target" : "Y axis target");
         }
         xy.context = [this](juce::Component& anchor, Param x, Param y)
         {
@@ -898,7 +932,7 @@ public:
         modules();
         for (auto* child : getChildren())
             if (child->getY() >= 114)
-                child->setTopLeftPosition(child->getX(), child->getY() + contentOffset);
+                child->setBounds(contentBounds(child->getBounds()));
         preset.setTooltip("Open presets or drop an APflex preset or CamelSpace FXP file");
         banksButton.setTooltip("Open banks or drop an APflex bank or CamelSpace FXB file");
         refresh();
@@ -936,29 +970,30 @@ public:
         logo.addRectangle(758, 371, 127, 207);
         logo.setUsingNonZeroWinding(false);
         logo.applyTransform(logo.getTransformToScaleToFit(32, 10, 44, 44, true));
-        g.setColour(skin.text);
+        g.setColour(Palette::readable(skin.text, skin.background));
         g.fillPath(logo);
-        skin.caption(g, "flex", {84, 9, 130, 44}, 42.f, skin.text, Justification::centredLeft);
-        skin.box(g, {382, 164 + contentOffset, 376, 320});
-        skin.caption(g, "Step Sequencer", {352, 486 + contentOffset, 430, 24}, 17.f, skin.text, Justification::centred, true);
+        skin.caption(g, "flex", {84, 9, 130, 44}, 42.f, skin.text, Justification::centredLeft, false, skin.background);
+        skin.box(g, contentBounds({382, 164, 376, 320}));
+        skin.caption(g, "Step Sequencer", contentBounds({352, 486, 430, 24}), 17.f, skin.text, Justification::centred, true, skin.background);
         for (std::size_t i = 0; i < cards.size(); ++i)
         {
-            const auto r = card(static_cast<int>(i)).translated(0, contentOffset);
+            const auto r = contentBounds(card(static_cast<int>(i)));
             skin.box(g, r);
-            const auto heading = i >= 6 ? r.withTrimmedTop(34).removeFromTop(26)
+            const auto heading = i >= 6 ? contentBounds({r.getX(), 734, r.getWidth(), 26})
                                         : r.withTrimmedLeft(48).withTrimmedRight(38).removeFromTop(30);
             skin.caption(g, cards[i], heading, 15.f, skin.text,
                     juce::Justification::centred, true);
         }
-        skin.caption(g, "Shape", {260, 254 + contentOffset, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
-        skin.caption(g, "Shape", {260, 666 + contentOffset, 58, 15}, 11.f, skin.muted, Justification::centredRight, true);
+        skin.caption(g, "Shape", contentBounds({260, 254, 58, 15}), 11.f, skin.muted, Justification::centredRight, true);
+        skin.caption(g, "Shape", contentBounds({260, 666, 58, 15}), 11.f, skin.muted, Justification::centredRight, true);
         g.setColour(skin.line);
         g.drawHorizontalLine(height - 18, 24, 1116);
         const auto target = processor.learningTarget();
         const auto status = target >= 0 ? "Move a MIDI CC to map " + juce::String(specs[static_cast<std::size_t>(target)].name)
                                        : footer;
-        skin.caption(g, status, {24, height - 17, 1000, 17}, 11.f, target >= 0 ? skin.cyan : skin.muted);
-        skin.caption(g, "v" APFLEX_RELEASE_VERSION, {1033, height - 17, 61, 17}, 11.f, skin.muted, juce::Justification::centredRight);
+        skin.caption(g, status, {24, height - 17, 1000, 17}, 11.f, target >= 0 ? skin.cyan : skin.muted,
+                     Justification::centredLeft, false, skin.background);
+        skin.caption(g, "v" APFLEX_RELEASE_VERSION, {1033, height - 17, 61, 17}, 11.f, skin.muted, juce::Justification::centredRight, false, skin.background);
     }
 
     void loadDroppedFile(const juce::File& file)
@@ -1388,12 +1423,12 @@ private:
             sizes.addItem(scale, juce::String(scale) + "%", true,
                           std::abs(processor.editorWidth() - width * scale / 100) <= 1);
         menu.addSubMenu("Interface size", sizes);
+        constexpr int factoryThemeFirst = 1000;
         juce::PopupMenu skins;
-        skins.addItem(10, "AP Midnight");
-        skins.addItem(11, "Studio Amber");
-        skins.addItem(12, "Glacier");
+        for (size_t i = 0; i < Palette::factoryNames.size(); ++i)
+            skins.addItem(factoryThemeFirst + static_cast<int>(i), Palette::factoryNames[i]);
         skins.addSeparator();
-        skins.addItem(13, "Edit colours and typeface...");
+        skins.addItem(13, "Edit appearance...");
         skins.addItem(14, "Load custom theme...");
         skins.addItem(15, "Save custom theme...");
         menu.addSubMenu("Appearance", skins);
@@ -1403,7 +1438,8 @@ private:
         show(menu, settings, [this](int result)
         {
             if (result == 1 || result == 2) processor.setCircularKnobs(result == 2);
-            else if (result >= 10 && result <= 12) applyTheme(Palette::factory(result - 10));
+            else if (isPositiveAndBelow(result - factoryThemeFirst, static_cast<int>(Palette::factoryNames.size())))
+                applyTheme(Palette::factory(result - factoryThemeFirst));
             else if (result == 13)
                 editTheme();
             else if (result == 14 || result == 15)

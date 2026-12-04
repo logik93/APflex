@@ -107,7 +107,9 @@ An imported sound keeps its program name and the supported legacy settings. Chan
 
 ### Make the interface yours
 
-**Settings → Appearance** offers AP Midnight, Studio Amber, and Glacier. Edit colours and typeface, apply the theme, and export a portable `.apflextheme` file if you want to use it on another computer. Install the same typeface there to match text rendering.
+**Settings → Appearance** offers ten factory skins. Select a swatch in **Edit appearance...** and use the colour picker or hex field. The preview updates as you edit and text adapts to its surface colour. Choose a typeface and click **Apply theme** to remember the palette. Export a portable `.apflextheme` file to reuse it on another computer. Install the same typeface there to match text rendering.
+
+[Contrast calculation](<code:src/Appearance.h#static%20Colour%20readable>) · [Theme editor](<code:src/Appearance.h#class%20ThemeEditor>)
 
 ---
 
@@ -177,7 +179,7 @@ The wet mix laws differ by stage. For a normalized Mix `m`, flanger uses `dry ×
 
 ### Interpreting fidelity results
 
-The [v0.2.12 audit]({{source}}/docs/TECHNICAL.md#ringmod-and-cutoff-range-calibration-in-v0212) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **97.6%**, and the supplied 1234 preset averages **99.93%**. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original.
+The [v0.2.13 audit]({{source}}/docs/TECHNICAL.md#band-pass-modulation-and-comb-resonance-in-v0213) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **97.82%**. The supplied 1234 preset averages **99.93%**. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original.
 
 ### Isolate a modulation path
 

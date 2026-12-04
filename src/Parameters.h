@@ -91,6 +91,8 @@ inline constexpr std::array<Spec, paramCount> specs {{
     {"filterModOn", "Filter Mod", 0, 1, 1, "", false, "Off|On"},
 }};
 
+inline constexpr float combFeedbackPerPercent = .0099f;
+
 inline constexpr int patternCount = 8;
 inline constexpr int stepCount = 16;
 enum Destination { gate, pan, filter, destinationCount };
