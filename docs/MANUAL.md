@@ -151,11 +151,13 @@ Input -------------------------------------> Master dry input
 
 Filter Mod changes the cutoff control entering Multimode Filter. Gate and Auto Pan run before the enhancer and any delay feedback paths.
 
+Deterministic Auto Pan and Filter Mod derive their LFOs from 100-point periodic curves. A shared 64-frame control grid interpolates the constrained change between targets. At full scale, moving between the extremes takes at least 10 ms. [Waveform interpolation](<code:src/Engine.cpp#float%20periodicControlWaveform>) · [Control slew](<code:src/Engine.cpp#Engine::LfoRamp::retarget>)
+
 ### Filters and modulation
 
-Conventional filter modes use direct-form I biquads with coefficients refreshed every 16 samples. Four LP4 and BP4 XP/MG HQ modes use a four-stage ladder with feedback. Other HQ modes use calibrated SVF or parallel sections. Comb selects a whole-sample feedback tap and crossfades tap changes over 10 ms. At fixed cutoff, RingMod averages two oscillator samples per output sample. Moving cutoff can introduce carrier phase differences against the reference.
+Conventional filter modes use direct-form I biquads with coefficients refreshed every 16 samples. Four LP4 and BP4 XP/MG HQ modes use a four-stage ladder with feedback. Other HQ modes use calibrated SVF or parallel sections. Comb selects a whole-sample feedback tap and crossfades tap changes over 10 ms. RingMod starts with a short cutoff ramp and averages two carrier samples per output frame. It interpolates a 200-point sine curve and reads the modulation 3.5 frames behind the control grid. Moving cutoff can still introduce carrier phase differences against the reference.
 
-[Biquad recurrence](<code:src/Engine.cpp#Engine::Biquad::process>) · [Ladder feedback](<code:src/Engine.cpp#Engine::Ladder::process>) · [Coefficient update](<code:src/Engine.cpp#Engine::updateControl>) · [DSP chain](<code:src/Engine.cpp#Engine::process(float>)
+[Biquad recurrence](<code:src/Engine.cpp#Engine::Biquad::process>) · [Ladder feedback](<code:src/Engine.cpp#Engine::Ladder::process>) · [Coefficient update](<code:src/Engine.cpp#Engine::updateControl>) · [RingMod carrier](<code:src/Engine.cpp#Engine::RingCarrier::process>) · [DSP chain](<code:src/Engine.cpp#Engine::process(float>)
 
 ### Delay and reverb
 
@@ -163,13 +165,25 @@ Flanger uses two swept taps on one shared mono feedback buffer. Stereo Delay use
 
 [Delay interpolation](<code:src/Engine.cpp#Engine::DelayLine::read>) · [Room preparation](<code:src/MeasuredReverb.cpp#MeasuredReverb::prepare>) · [FFT partition](<code:src/MeasuredReverb.cpp#MeasuredReverb::Partition::tick>) · [Tail reporting](<code:src/Processor.cpp#Processor::getTailLengthSeconds>)
 
+---
+
+## Engineering · measuring fidelity
+
+### Measure wet and dry gains
+
 The wet mix laws differ by stage. For a normalized Mix `m`, flanger uses `dry × (1 − 0.5m) + tap × 0.5m`, stereo delay uses `dry + repeat × 0.5m`, and reverb uses `dry × (1 − 0.5m) + room × m`. Measure wet and dry gains independently when comparing impulse responses.
 
 [Flanger and delay mixes](<code:src/Engine.cpp#x%20%3D%20interpolate(x%2C%20flangeTaps>) · [Room mix](<code:src/Engine.cpp#Engine::processReverb>)
 
 ### Interpreting fidelity results
 
-The [v0.2.6 audit](https://github.com/logik93/APflex/blob/v0.2.6/docs/TECHNICAL.md#preset-comparison-in-v026) rendered 542 distinct legacy programs against the original VST2 at 48 kHz, with triangle and transients at 120 BPM and tones and noise at 97 BPM. Its median waveform score was **91.2%**. Each fixture score uses `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))`. Random LFO trajectories can differ even across repeated renders of the original. The result describes those fixtures and their 2.73-second window.
+The [v0.2.9 audit]({{source}}/docs/TECHNICAL.md#oscillator-and-lfo-calibration-in-v029) renders 542 distinct legacy programs against the original VST2 at 48 kHz, with triangle and transients at 120 BPM and tones and noise at 97 BPM. Its median waveform score is **92.8%**, up from **91.2%** in v0.2.8. Each fixture score uses `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))`. The result describes those fixtures and their 2.73-second window. Random LFO trajectories can differ even across repeated renders of the original.
+
+### Isolate a modulation path
+
+Disable downstream effects to measure one stage at a time. Drive Auto Pan with equal constant inputs and recover its pan position from half the difference between the two normalized outputs. For LP2 BQ, use stereo broadband excitation and solve for the cutoff coefficient over each 16-sample hold. Separate RingMod tests with constant input expose carrier phase and wrap timing directly.
+
+[Filter coefficients](<code:src/Engine.cpp#Engine::Biquad::coefficients>) · [LFO cutoff regression](<code:tests/EngineTest.cpp#void%20testFilterLfoControlRamp>) · [RingMod startup regression](<code:tests/EngineTest.cpp#void%20testRingCarrierStartup>)
 
 ---
 

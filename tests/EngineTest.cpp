@@ -152,6 +152,63 @@ void testSequenceEditingAndEnvelope()
     require(onset > .04f && onset < .22f, "The zero Attack setting retains the measured onset ramp");
 }
 
+void testFilterLfoControlRamp()
+{
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 0.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[resonance] = 0.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.5f);
+    settings.values[filterModOn] = 1.f;
+    settings.values[modSource] = 1.f;
+    settings.values[modShape] = 4.f;
+    settings.values[modDepth] = 80.f;
+    settings.values[modSync] = 0.f;
+    settings.values[modRate] = 5.f;
+
+    Engine engine;
+    engine.prepare(rate);
+    engine.beginBlock(settings, {120, 4, 0, true, true});
+    processConstant(engine, 128, 0.f);
+    // At frame 128 the square has moved Cutoff by two intervals of 64/480.
+    const auto distance = .5 + 128. / 480.;
+    const auto frequency = 80. - 3980. * std::log10(distance);
+    const auto g = std::tan(3.141592653589793 * frequency / rate);
+    const auto firstImpulseSample = g * g / (1. + g + g * g);
+    require(std::abs(processConstant(engine, 1) - firstImpulseSample) < 1.e-6,
+            "The square Filter Mod follows the measured cutoff slew");
+}
+
+void testRingCarrierStartup()
+{
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 9.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[filterModOn] = 0.f;
+    settings.values[cutoff] = 360.9127f;
+    Engine engine;
+    engine.prepare(rate);
+    const auto render = [&](int blockSize)
+    {
+        engine.reset();
+        float output = 0.f;
+        constexpr int sample = 64;
+        for (int offset = 0; offset <= sample; offset += blockSize)
+        {
+            engine.beginBlock(settings, {120, 4, offset / 24000., true, true});
+            output = processConstant(engine, std::min(blockSize, sample + 1 - offset));
+        }
+        return output;
+    };
+    // Reference capture at normalized Cutoff 0.15 and unity wet mix.
+    require(std::abs(render(256) - .65701f) < .0002f && std::abs(render(23) - .65701f) < .0002f,
+            "RingMod reaches its measured phase after startup, independent of host block size");
+}
+
 void testPanLaws()
 {
     auto s = defaults();
@@ -873,6 +930,8 @@ int main()
     testSwingAndRelease();
     testSequenceEditingAndEnvelope();
     testSequencerControlGrid();
+    testFilterLfoControlRamp();
+    testRingCarrierStartup();
     testPanLaws();
     testEchoAndReset();
     testEchoDamping();

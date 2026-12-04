@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.9
+
+- Match the reference control grid, waveform interpolation and slew for deterministic Auto Pan and Filter Mod.
+- Reconstruct RingMod carrier startup and its modulation timing across host blocks.
+- Update the illustrated manual and add regressions for RingMod startup and the filter LFO slew.
+
 ## v0.2.8
 
 - Make PDF generation reproducible across checkout paths so the manual can be verified and published on GitHub Actions.

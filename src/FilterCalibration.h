@@ -1,20 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
-#include <array>
-
 namespace apflex
 {
-// Carrier phase expressed as delay in samples at 48 kHz. Cutoff positions
-// run from 0 to 97.5% in steps of 2.5% on the legacy dial.
-inline constexpr std::array<float, 40> ringStartDelay {
-    -.7516f, 21.7023f, 32.5803f, 39.0068f, 43.5893f, 46.7252f, 49.2485f, 49.7013f,
-    50.5614f, 51.1204f, 51.5920f, 52.7465f, 53.2168f, 53.1231f, 53.1353f, 53.6825f,
-    53.7044f, 53.6907f, 53.0702f, 53.6225f, 53.5502f, 53.5853f, 54.1993f, 54.1621f,
-    54.1898f, 53.5241f, 54.1836f, 54.1342f, 54.1363f, 54.1520f, 54.2058f, 54.0507f,
-    54.6751f, 54.5195f, 55.1646f, 55.0419f, 55.6935f, 55.5304f, 56.5834f, 57.7298f
-};
-
 // Parallel second-order responses fitted to public-interface impulse renders.
 // Each row contains feedthrough and two frequency, damping, low-pass, band-pass sections.
 inline constexpr float extendedFilterCalibration[12][3][9] {

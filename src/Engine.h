@@ -66,6 +66,23 @@ private:
         std::array<double, 4> states {};
     };
 
+    struct LfoRamp
+    {
+        void retarget(float target, double sampleRate);
+        float value(float fraction) const;
+        float start = 0.f, end = 0.f;
+        bool ready = false;
+    };
+
+    struct RingCarrier
+    {
+        float process(double cutoffDistance, float modulation, double sampleRate, bool modulatedByLfo);
+        std::array<float, 4> control {};
+        std::size_t cursor = 0;
+        int startupFrame = 0;
+        double phase = 0.0;
+    };
+
     struct Route
     {
         std::array<int, patternCount> patterns {};
@@ -86,8 +103,8 @@ private:
 
     double rate = 48000.0, beat = 0.0, beatIncrement = 0.0;
     double beatsPerPattern = 4.0, bpm = 120.0;
-    double flangePhaseIncrement = 0.0, panEdgeLead = 0.0;
-    double panPhase = 0.0, modPhase = 0.0, flangePhase = 0.0, ringPhase = 0.0;
+    double flangePhaseIncrement = 0.0;
+    double panPhase = 0.0, modPhase = 0.0, flangePhase = 0.0;
     bool wasPositioned = false;
     Settings settings = defaults();
     std::array<Route, destinationCount> routes;
@@ -101,11 +118,13 @@ private:
     std::array<Filter, 2> filters, secondaryFilters, echoLowFilters, echoHighFilters, exciterFilters;
     std::array<Biquad, 2> primaryBiquads, secondaryBiquads;
     std::array<Ladder, 2> ladders;
+    RingCarrier ringCarrier;
+    LfoRamp filterRamp, panRamp;
     Biquad::Coefficients primaryCoefficients, secondaryCoefficients;
     std::array<float, 2> combDC {}, echoOffset {};
     float gateMix = 0, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
-    bool initialiseMaster = true, initialiseRing = true;
+    bool initialiseMaster = true;
     float bitRedSteps = 1.f, driveGain = 1.f, driveSlope = 1.f, driveKnee = 1.f;
     float filterCoefficient = 0, damping = 1, peakDamping = 1, bandDamping = 1;
     float cutoffControlDistance = 1, legacyBandGain = 0;
@@ -119,7 +138,7 @@ private:
     float targetEcho[2] {};
     float flangeWet = 0.f, flangeLoop = 0.f, flangeBase = 0.f, flangeSweep = 0.f;
     float flangeTargetBase = 0.f, flangeTargetSweep = 0.f;
-    float coefficient = 0, modCoefficient = 0, ringModCoefficient = 0, panSlew = 0;
+    float coefficient = 0, modCoefficient = 0, panSlew = 0;
     int controlCountdown = 0;
 };
 }

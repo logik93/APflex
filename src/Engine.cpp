@@ -91,6 +91,42 @@ float waveform(double phase, int shape, int randomSeed)
     }
 }
 
+constexpr int carrierSinePoints = 200;
+constexpr int modulatorWavePoints = 100;
+const auto sineCycle = []
+{
+    std::array<float, carrierSinePoints + 1> values {};
+    for (int i = 0; i <= carrierSinePoints; ++i)
+        values[i] = static_cast<float>(std::sin(tau * i / carrierSinePoints));
+    return values;
+}();
+
+float tableSine(double phase, int points)
+{
+    const auto position = std::min(wrap(phase) * points, std::nextafter(static_cast<double>(points), 0.0));
+    const auto index = static_cast<int>(position);
+    const auto stride = carrierSinePoints / points;
+    return interpolate(sineCycle[index * stride], sineCycle[(index + 1) * stride],
+                       static_cast<float>(position - index));
+}
+
+float periodicControlWaveform(double phase, int shape)
+{
+    if (shape == 0 || shape == 7)
+        return tableSine(phase, modulatorWavePoints) * (shape == 7 ? -1.f : 1.f);
+    if (shape == 1 || shape == 8)
+        return waveform(phase, shape, 0);
+
+    // The last table cell blends into the first, so a square or a ramp
+    // starts its edge one cell before the ideal discontinuity.
+    const auto position = wrap(phase) * modulatorWavePoints;
+    const auto first = std::min(static_cast<int>(position), modulatorWavePoints - 1);
+    const auto next = (first + 1) % modulatorWavePoints;
+    return interpolate(waveform(static_cast<double>(first) / modulatorWavePoints, shape, 0),
+                       waveform(static_cast<double>(next) / modulatorWavePoints, shape, 0),
+                       static_cast<float>(position - first));
+}
+
 double noteBeats(int division, int feel)
 {
     return std::ldexp(1.0 / 16.0, division) * timing[feel];
@@ -186,6 +222,59 @@ float Engine::Ladder::process(float input, double coefficient, double feedback, 
     return static_cast<float>(bandPass ? 3.0 * (taps[1] - 2.0 * taps[2] + taps[3]) : taps[3]);
 }
 
+void Engine::LfoRamp::retarget(float target, double sampleRate)
+{
+    // At full scale an LFO needs 10 ms to move from -1 to +1.
+    const auto maximumChange = static_cast<float>(200.0 * stepControlFrames / sampleRate);
+    start = end;
+    end += std::clamp(target - end, -maximumChange, maximumChange);
+    ready = true;
+}
+
+float Engine::LfoRamp::value(float fraction) const
+{
+    return interpolate(start, end, fraction);
+}
+
+float Engine::RingCarrier::process(double cutoffDistance, float modulation, double sampleRate, bool modulatedByLfo)
+{
+    constexpr int startupFrames = 64;
+    if (startupFrame == 0)
+        control.fill(modulation);
+    // The carrier uses control values 3.5 output frames in the past.
+    const auto delayed = .5 * (control[cursor] + control[(cursor + 1) % control.size()]);
+    control[cursor] = modulation;
+    cursor = (cursor + 1) % control.size();
+
+    const auto maximumDistance = std::max(1.0, cutoffDistance);
+    // The upper end of the legacy control stays just below 16 kHz.
+    constexpr double minimumDistance = .0001000002;
+    auto distance = std::clamp(cutoffDistance - .5 * delayed, minimumDistance, maximumDistance);
+    if (startupFrame < startupFrames)
+    {
+        // The cutoff starts at its lower limit and uses eight-frame holds
+        // while its normalized control rises to the requested position.
+        const auto progress = (startupFrame / 8 * 8) / static_cast<double>(startupFrames);
+        distance = modulatedByLfo
+            ? std::clamp(2.0 - (2.0 - cutoffDistance) * progress - .5 * delayed, minimumDistance, maximumDistance)
+            : std::min(maximumDistance, 2.0 - (2.0 - distance) * progress);
+    }
+    const auto frequency = std::clamp(80.0 - 3980.0 * std::log10(distance),
+                                     20.0, std::min(20000.0, .45 * sampleRate));
+    const auto increment = frequency / (2.0 * sampleRate);
+    startupFrame = std::min(startupFrame + 1, startupFrames);
+
+    double output = 0.0;
+    for (int subSample = 0; subSample < 2; ++subSample)
+    {
+        phase += increment;
+        if (phase >= 1.0 - 1.e-10)
+            phase = 0.0;
+        output += tableSine(phase, carrierSinePoints);
+    }
+    return static_cast<float>(.5 * output);
+}
+
 void Engine::prepare(double sampleRate)
 {
     rate = sampleRate;
@@ -195,7 +284,6 @@ void Engine::prepare(double sampleRate)
     room.prepare(rate);
     coefficient = smoothCoefficient(.008, rate);
     modCoefficient = smoothCoefficient(.001, rate);
-    ringModCoefficient = smoothCoefficient(.00018, rate);
     combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
     echoHighPass = static_cast<float>(std::tan(tau * .5 * 300.0 / rate));
     panSlew = static_cast<float>(2.0 / (.010 * rate));
@@ -215,8 +303,9 @@ void Engine::reset()
     for (auto& line : comb) line.clear();
     room.reset();
     configuredRoomSize = -1.f;
-    beat = panPhase = modPhase = flangePhase = ringPhase = 0.0;
-    initialiseRing = true;
+    beat = panPhase = modPhase = flangePhase = 0.0;
+    ringCarrier = {};
+    filterRamp = panRamp = {};
     wasPositioned = false;
     routes = {};
     filters = secondaryFilters = echoLowFilters = echoHighFilters = exciterFilters = {};
@@ -244,7 +333,8 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         filters = secondaryFilters = {};
         primaryBiquads = secondaryBiquads = {};
         ladders = {};
-        initialiseRing = true;
+        ringCarrier = {};
+        filterRamp = {};
         controlCountdown = 0;
         combDC = {};
         combOffset = 0.f;
@@ -281,6 +371,7 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     if (seek)
     {
         stepControlFrame = 0;
+        filterRamp = panRamp = {};
         controlCountdown = 0;
     }
     stepControlDirty = true;
@@ -298,11 +389,6 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
 
     const auto samplesPerMs = static_cast<float>(rate * .001);
     flangePhaseIncrement = freeModulationRate(settings[flangeRate]) / rate;
-    const auto panFrequency = settings[panSync]
-        ? bpm / (60.0 * noteBeats(static_cast<int>(settings[panDivision]), static_cast<int>(settings[panFeel])))
-        : freeModulationRate(settings[panRate]);
-    const auto panAmount = settings[panOn] * settings[panDepth] * .01f;
-    panEdgeLead = (.0005 + .005 * panAmount) * panFrequency;
     const auto flangeSeconds = static_cast<float>(settings[flangeDelay] * .001);
     flangeTargetBase = static_cast<float>(std::max(1.0, std::floor(flangeSeconds * rate)));
     flangeTargetSweep = settings[flangeDepth] * .0099992f * samplesPerMs;
@@ -688,46 +774,64 @@ void Engine::process(float& left, float& right)
     const bool triangle = panShapeIndex == 1 || panShapeIndex == 8;
     const bool reverse = triangle || panShapeIndex == 0 || panShapeIndex == 7
         || panShapeIndex == 2 || panShapeIndex == 3;
-    auto panEvaluationPhase = panLfo + (triangle ? .25 : 0.0);
-    const bool square = panShapeIndex == 4 || panShapeIndex == 9;
-    const bool ramp = panShapeIndex == 2 || panShapeIndex == 3;
-    const auto earlyPhase = panEvaluationPhase + panEdgeLead;
-    if (square || (ramp && std::floor(earlyPhase) != std::floor(panEvaluationPhase)))
-        panEvaluationPhase = earlyPhase;
-    const auto panWave = waveform(panEvaluationPhase, panShapeIndex, 4096);
-    const auto panTarget = panAmount
-        * (settings[panSource] ? 1.f - 2.f * panStep : (reverse ? -panWave : panWave));
+    const auto panPhaseOffset = triangle ? .25 : 0.0;
+    const bool randomPan = panShapeIndex == 5 || panShapeIndex == 6;
+    if (settings[panSource])
+        panPosition = panAmount * (1.f - 2.f * panStep);
+    else if (randomPan)
+    {
+        const auto target = panAmount * waveform(panLfo, panShapeIndex, 4096);
+        panPosition += std::clamp(target - panPosition, -panSlew, panSlew);
+    }
+    else
+    {
+        if (controlFrame == 0 || !panRamp.ready)
+        {
+            const auto increment = settings[panSync]
+                ? beatIncrement / noteBeats(static_cast<int>(settings[panDivision]), static_cast<int>(settings[panFeel]))
+                : freeModulationRate(settings[panRate]) / rate;
+            const auto nextPhase = panLfo + (stepControlFrames - controlFrame) * increment + panPhaseOffset;
+            const auto target = panAmount * periodicControlWaveform(nextPhase, panShapeIndex);
+            panRamp.retarget(reverse ? -target : target, rate);
+        }
+        panPosition = panRamp.value(stepFraction);
+    }
+    if (settings[panSource] || randomPan)
+        panRamp = {panPosition, panPosition, false};
     const auto modShapeIndex = static_cast<int>(settings[modShape]);
-    const bool smoothRingLfo = type == 9 && settings[modSource] == 1.f
-        && (modShapeIndex == 0 || modShapeIndex == 1 || modShapeIndex == 7 || modShapeIndex == 8);
     const auto modPhaseOffset = modShapeIndex == 1 || modShapeIndex == 8 ? .25
         : modShapeIndex == 4 || modShapeIndex == 9 ? .5 : 0.0;
     const bool stepModulation = settings[modSource] == 2.f;
     const bool lfoModulation = settings[modSource] == 1.f;
-    const bool sampledLfo = lfoModulation && type != 8 && type != 9
-        && (modShapeIndex == 0 || modShapeIndex == 1 || modShapeIndex == 7 || modShapeIndex == 8);
-    auto modulation = stepModulation ? 2.f * filterStep - 1.f
-        : lfoModulation ? waveform(modLfo + modPhaseOffset, modShapeIndex, 0) : 0.f;
+    const auto modAmount = settings[filterModOn] * settings[modDepth] * .01f;
+    const bool randomLfo = lfoModulation && modAmount > 0.f && (modShapeIndex == 5 || modShapeIndex == 6);
+    const bool sampledLfo = lfoModulation && !randomLfo;
+    float modTarget = 0.f;
     if (sampledLfo)
     {
-        const auto increment = settings[modSync]
-            ? beatIncrement / noteBeats(static_cast<int>(settings[modDivision]), static_cast<int>(settings[modFeel]))
-            : freeModulationRate(settings[modRate]) / rate;
-        const auto start = modLfo - controlFrame * increment + modPhaseOffset;
-        const auto end = start + stepControlFrames * increment;
-        modulation = interpolate(waveform(start, modShapeIndex, 0), waveform(end, modShapeIndex, 0), stepFraction);
+        if (controlFrame == 0 || !filterRamp.ready)
+        {
+            const auto increment = settings[modSync]
+                ? beatIncrement / noteBeats(static_cast<int>(settings[modDivision]), static_cast<int>(settings[modFeel]))
+                : freeModulationRate(settings[modRate]) / rate;
+            const auto nextPhase = modLfo + (stepControlFrames - controlFrame) * increment + modPhaseOffset;
+            const auto target = modAmount * periodicControlWaveform(nextPhase, modShapeIndex);
+            filterRamp.retarget(target, rate);
+        }
+        modTarget = filterRamp.value(stepFraction);
     }
-    const auto modTarget = settings[filterModOn] * settings[modDepth] * .01f * modulation;
+    else if (stepModulation)
+        modTarget = modAmount * (2.f * filterStep - 1.f);
+    else if (randomLfo)
+        modTarget = modAmount * waveform(modLfo + modPhaseOffset, modShapeIndex, 0);
     gateMix += coefficient * (settings[gateOn] - gateMix);
     panBlend += coefficient * (panAmount - panBlend);
-    if (settings[panSource])
-        panPosition = panTarget;
-    else
-        panPosition += std::clamp(panTarget - panPosition, -panSlew, panSlew);
     if ((stepModulation && type != 8) || sampledLfo || (settings[filterOn] && type == 8 && combOffset == 0.f))
         modValue = modTarget;
     else
-        modValue += (smoothRingLfo ? ringModCoefficient : modCoefficient) * (modTarget - modValue);
+        modValue += modCoefficient * (modTarget - modValue);
+    if (!sampledLfo)
+        filterRamp = {modValue, modValue, false};
     const auto gateGain = interpolate(1.f, gateStep, gateMix);
     left *= gateGain;
     right *= gateGain;
@@ -757,44 +861,7 @@ void Engine::process(float& left, float& right)
         combFadeRemaining = combFadeSamples;
     }
     if (settings[filterOn] && type == 9)
-    {
-        const bool modulatedCarrier = settings[filterModOn] && settings[modDepth] > 0.f
-            && (lfoModulation || (stepModulation && (routes[filter].count > 0 || routes[filter].triggered >= 0)));
-        const auto frequency = static_cast<double>(cutoffFrequency());
-        // The fixed carrier averages two oscillator samples and restarts each
-        // cycle at zero. The top of the legacy Cutoff dial is just below 16 kHz.
-        const auto halfIncrement = (frequency == 16000.0 && !modulatedCarrier ? 15999.999 : frequency) / (2.0 * rate);
-        const auto halfPeriod = std::ceil(1.0 / halfIncrement - 1.e-9);
-        if (initialiseRing)
-        {
-            const auto position = std::clamp(40.f * (1.f - cutoffControlDistance), 0.f, 39.f);
-            const auto lower = std::min(static_cast<int>(position), 38);
-            const auto delay = interpolate(ringStartDelay[lower], ringStartDelay[lower + 1], position - lower);
-            if (modulatedCarrier)
-                ringPhase = wrap(-2.0 * delay * rate / (48000.0 * halfPeriod));
-            else
-            {
-                const auto offset = std::round(-2.0 * delay * rate / 48000.0 - .5);
-                ringPhase = wrap(offset / halfPeriod) * halfPeriod * halfIncrement;
-            }
-            initialiseRing = false;
-        }
-        if (modulatedCarrier)
-        {
-            ring = static_cast<float>(std::sin(tau * ringPhase));
-            ringPhase = wrap(ringPhase + 2.0 / halfPeriod);
-        }
-        else
-        {
-            for (int subSample = 0; subSample < 2; ++subSample)
-            {
-                ring += static_cast<float>(std::sin(tau * ringPhase)) * .5f;
-                ringPhase += halfIncrement;
-                if (ringPhase >= 1.0 - 1.e-10)
-                    ringPhase = 0.0;
-            }
-        }
-    }
+        ring = ringCarrier.process(cutoffControlDistance, modValue, rate, lfoModulation);
 
     const float wetTarget = settings[flangeOn] ? settings[flangeMix] * .01f : 0.f;
     const float loopTarget = settings[flangeOn] ? settings[flangeFeedback] * .01f : 0.f;

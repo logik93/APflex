@@ -175,3 +175,7 @@ Zero Attack retains the short onset ramp measured in CamelSpace. The step's Atta
 ## Playback changes in v0.2.6
 
 Trance Gate, step-driven Auto Pan, and Filter Mod follow the measured CamelSpace step timing more closely. A tie only connects steps with a nonzero level on both sides. The LP4 and BP4 XP/MG HQ modes have revised resonance behavior. These changes apply when opening existing projects and presets as well as importing CamelSpace FXP and FXB files.
+
+## Playback changes in v0.2.9
+
+The deterministic Auto Pan and Filter Mod waveforms now follow the measured reference curves and transition timing. RingMod starts its carrier with a short frequency ramp and follows cutoff changes more closely. Existing projects and imported presets use the updated DSP with their saved settings.
