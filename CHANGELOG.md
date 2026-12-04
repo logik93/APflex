@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.12
+
+- Hold RingMod carrier frequency for eight frames and ramp toward the first control-grid target at startup.
+- Limit filter cutoff at control-grid endpoints before interpolation in the calibrated modes.
+- Preserve full precision in the imported cutoff, sequencer level, and modulation values while keeping existing parameter IDs and intervals.
+- Raise median waveform fidelity from 96.7% to 97.6% across 542 distinct legacy programs.
+- Update the English user and engineering manual and PDF.
+
 ## v0.2.11
 
 - Schedule CombP and CombM crossfades from the unrounded target period and use the sequencer envelope directly.

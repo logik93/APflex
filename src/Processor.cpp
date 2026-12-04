@@ -108,7 +108,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     const auto initial = initPreset();
-    const auto addEffectParameter = [&layout, &initial](Param parameter, int version)
+    const auto preciseRange = [](float minimum, float maximum, float interval)
+    {
+        juce::NormalisableRange<float> range(minimum, maximum,
+            [](float min, float max, float position) { return min + position * (max - min); },
+            [](float min, float max, float value) { return (value - min) / (max - min); },
+            [](float min, float max, float value) { return std::clamp(value, min, max); });
+        // Preserve the published automation interval while accepting exact values from presets.
+        range.interval = interval;
+        return range;
+    };
+    const auto addEffectParameter = [&layout, &initial, &preciseRange](Param parameter, int version)
     {
         const auto& spec = specs[parameter];
         const auto start = initial[parameter];
@@ -122,17 +132,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
         }
         else
         {
-            juce::NormalisableRange<float> range(spec.minimum, spec.maximum, .01f);
+            const bool preciseControl = parameter == attack || parameter == sustain || parameter == decay
+                || parameter == swing || parameter == modDepth || parameter == modRate;
+            auto range = preciseControl ? preciseRange(spec.minimum, spec.maximum, .01f)
+                                        : juce::NormalisableRange<float>(spec.minimum, spec.maximum, .01f);
             if (spec.logarithmic)
             {
-                // Keep imported delay times precise until the DSP computes the tap positions.
-                const bool preserveTime = parameter == flangeDelay || parameter == delayLeft || parameter == delayRight;
+                // Keep the imported cutoff and delay positions precise through the DSP conversion.
+                const bool preservePrecision = parameter == cutoff || parameter == flangeDelay
+                    || parameter == delayLeft || parameter == delayRight;
                 range = juce::NormalisableRange<float>(spec.minimum, spec.maximum,
                     [](float min, float max, float position) { return min * std::pow(max / min, position); },
                     [](float min, float max, float value) { return std::log(std::clamp(value, min, max) / min) / std::log(max / min); },
-                    [preserveTime](float min, float max, float value)
+                    [preservePrecision](float min, float max, float value)
                     {
-                        const auto snapped = preserveTime ? value : std::round(value * 100.f) * .01f;
+                        const auto snapped = preservePrecision ? value : std::round(value * 100.f) * .01f;
                         return std::clamp(snapped, min, max);
                     });
             }
@@ -167,7 +181,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
             const auto number = juce::String(s + 1);
             group->addChild(std::make_unique<juce::AudioParameterFloat>(
                 juce::ParameterID {itemID(p, "level", s), 1}, "Step " + number,
-                juce::NormalisableRange<float>(0.f, 1.f, .001f), initial.patterns[p].levels[s]));
+                preciseRange(0.f, 1.f, .001f), initial.patterns[p].levels[s]));
             group->addChild(std::make_unique<juce::AudioParameterBool>(
                 juce::ParameterID {itemID(p, "tie", s), 1}, "Tie " + number, false));
         }

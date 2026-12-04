@@ -189,3 +189,8 @@ Flanger delay and depth interact as they do in the measured reference. Stereo De
 ## Playback changes in v0.2.11
 
 CombP and CombM follow the sequencer envelope and crossfade between delay taps at the measured timing. This affects both opened projects and imported presets that modulate Comb Cutoff. The supplied 1234 preset scores 99.93% across the two reference fixtures.
+
+
+## Playback changes in v0.2.12
+
+RingMod follows the measured carrier timing when Cutoff is driven by an LFO or the step sequencer. Several other filter modes also follow the measured transitions near the ends of the Cutoff dial. CamelSpace imports preserve more precision for Cutoff, modulation, and sequencer settings. Existing projects keep their stored values and automation mappings.

@@ -76,11 +76,9 @@ private:
 
     struct RingCarrier
     {
-        float process(double cutoffDistance, float modulation, double sampleRate, bool modulatedByLfo);
-        std::array<float, 4> control {};
-        std::size_t cursor = 0;
-        int startupFrame = 0;
-        double phase = 0.0;
+        float process(double cutoffDistance, float modulation, float targetModulation, double sampleRate);
+        int controlFrame = 0, startupFrame = 0;
+        double phase = 0.0, increment = 0.0;
     };
 
     struct Route

@@ -209,6 +209,37 @@ void testRingCarrierStartup()
             "RingMod reaches its measured phase after startup, independent of host block size");
 }
 
+void testRingCarrierModulation()
+{
+    struct Probe { float position, shape; int frame; float expected; };
+    const std::array<Probe, 2> probes {{
+        {.17f, 4.f, 259, .1186022f},
+        {.72f, 0.f, 4232, -.0326699f},
+    }};
+    Engine engine;
+    engine.prepare(rate);
+    for (const auto& probe : probes)
+    {
+        auto settings = defaults();
+        settings.values[gateOn] = 0.f;
+        settings.values[filterOn] = 1.f;
+        settings.values[filterType] = 9.f;
+        settings.values[filterMix] = 100.f;
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - probe.position);
+        settings.values[filterModOn] = 1.f;
+        settings.values[modSource] = 1.f;
+        settings.values[modShape] = probe.shape;
+        settings.values[modDepth] = 71.f;
+        settings.values[modRate] = 5.04f;
+        settings.values[modSync] = 0.f;
+
+        engine.reset();
+        engine.beginBlock(settings, {120, 4, 0, true, true});
+        require(std::abs(processConstant(engine, probe.frame + 1) - probe.expected) < .00025f,
+                "RingMod holds its carrier frequency and interpolates bounded cutoff targets");
+    }
+}
+
 void testPanLaws()
 {
     auto s = defaults();
@@ -1039,6 +1070,7 @@ int main()
     testSequencerControlGrid();
     testFilterLfoControlRamp();
     testRingCarrierStartup();
+    testRingCarrierModulation();
     testPanLaws();
     testEchoAndReset();
     testEchoDamping();

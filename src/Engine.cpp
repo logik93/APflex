@@ -236,32 +236,29 @@ float Engine::LfoRamp::value(float fraction) const
     return interpolate(start, end, fraction);
 }
 
-float Engine::RingCarrier::process(double cutoffDistance, float modulation, double sampleRate, bool modulatedByLfo)
+float Engine::RingCarrier::process(double cutoffDistance, float modulation, float targetModulation, double sampleRate)
 {
     constexpr int startupFrames = 64;
-    if (startupFrame == 0)
-        control.fill(modulation);
-    // The carrier uses control values 3.5 output frames in the past.
-    const auto delayed = .5 * (control[cursor] + control[(cursor + 1) % control.size()]);
-    control[cursor] = modulation;
-    cursor = (cursor + 1) % control.size();
-
-    const auto maximumDistance = std::max(1.0, cutoffDistance);
-    // The upper end of the legacy control stays just below 16 kHz.
-    constexpr double minimumDistance = .0001000002;
-    auto distance = std::clamp(cutoffDistance - .5 * delayed, minimumDistance, maximumDistance);
-    if (startupFrame < startupFrames)
+    constexpr int frequencyHoldFrames = 8;
+    if (controlFrame == 0)
     {
-        // The cutoff starts at its lower limit and uses eight-frame holds
-        // while its normalized control rises to the requested position.
-        const auto progress = (startupFrame / 8 * 8) / static_cast<double>(startupFrames);
-        distance = modulatedByLfo
-            ? std::clamp(2.0 - (2.0 - cutoffDistance) * progress - .5 * delayed, minimumDistance, maximumDistance)
-            : std::min(maximumDistance, 2.0 - (2.0 - distance) * progress);
+        const auto maximumDistance = std::max(1.0, cutoffDistance);
+        // Keep the upper frequency just below 16 kHz, including at the end of the dial.
+        constexpr double minimumDistance = .0001000002;
+        auto distance = cutoffDistance - .5 * modulation;
+        if (startupFrame < startupFrames)
+        {
+            // The first control interval ramps from the startup position to its final target.
+            const auto targetDistance = cutoffDistance - .5 * targetModulation;
+            const auto progress = startupFrame / static_cast<double>(startupFrames);
+            distance = 2.0 - (2.0 - targetDistance) * progress;
+        }
+        distance = std::clamp(distance, minimumDistance, maximumDistance);
+        const auto frequency = static_cast<float>(std::clamp(80.0 - 3980.0 * std::log10(distance),
+                                                 20.0, std::min(20000.0, .45 * sampleRate)));
+        increment = frequency / (2.0 * sampleRate);
     }
-    const auto frequency = std::clamp(80.0 - 3980.0 * std::log10(distance),
-                                     20.0, std::min(20000.0, .45 * sampleRate));
-    const auto increment = frequency / (2.0 * sampleRate);
+    controlFrame = (controlFrame + 1) % frequencyHoldFrames;
     startupFrame = std::min(startupFrame + 1, startupFrames);
 
     double output = 0.0;
@@ -800,6 +797,7 @@ void Engine::process(float& left, float& right)
     const bool lfoModulation = settings[modSource] == 1.f;
     const auto modAmount = settings[filterModOn] * settings[modDepth] * .01f;
     float modTarget = 0.f;
+    float finalModTarget = 0.f;
     if (lfoModulation)
     {
         if (controlFrame == 0 || !filterRamp.ready)
@@ -812,9 +810,23 @@ void Engine::process(float& left, float& right)
             filterRamp.retarget(target, rate);
         }
         modTarget = filterRamp.value(stepFraction);
+        finalModTarget = filterRamp.end;
     }
     else if (stepModulation)
+    {
         modTarget = modAmount * (2.f * filterStep - 1.f);
+        finalModTarget = modAmount * (2.f * stepEnd[filter] - 1.f);
+    }
+    // BP2 BQ retains its cutoff path for the high-resonance response.
+    if (settings[filterOn] && type != 1 && (stepModulation || lfoModulation))
+    {
+        // Limit the cutoff position at both grid points before interpolating.
+        const auto minimum = 2.f * (cutoffControlDistance - std::max(1.f, cutoffControlDistance));
+        const auto maximum = 2.f * cutoffControlDistance;
+        const auto start = stepModulation ? modAmount * (2.f * stepStart[filter] - 1.f) : filterRamp.start;
+        finalModTarget = std::clamp(finalModTarget, minimum, maximum);
+        modTarget = interpolate(std::clamp(start, minimum, maximum), finalModTarget, stepFraction);
+    }
     gateMix += coefficient * (settings[gateOn] - gateMix);
     panBlend += coefficient * (panAmount - panBlend);
     if (stepModulation || lfoModulation || (settings[filterOn] && type == 8 && combOffset == 0.f))
@@ -858,7 +870,7 @@ void Engine::process(float& left, float& right)
         combFadeRemaining = combFadeSamples;
     }
     if (settings[filterOn] && type == 9)
-        ring = ringCarrier.process(cutoffControlDistance, modValue, rate, lfoModulation);
+        ring = ringCarrier.process(cutoffControlDistance, modValue, finalModTarget, rate);
 
     const float wetTarget = settings[flangeOn] ? settings[flangeMix] * .01f : 0.f;
     const float loopTarget = settings[flangeOn] ? settings[flangeFeedback] * .01f : 0.f;
