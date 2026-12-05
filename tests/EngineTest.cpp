@@ -853,6 +853,54 @@ void testHqLowPassGain()
     }
 }
 
+void testHqResonantWaveforms()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.175f);
+    settings.values[resonance] = 96.f;
+
+    // Relative RMS from the 48 kHz reference at 96% Resonance. The left input
+    // is a 640 Hz sine at 0.7 and the right a 887 Hz square at 0.35.
+    constexpr std::array<std::array<float, 3>, 5> reference {{
+        {16.f, 1.04256f, 1.43854f},
+        {21.f, .28400f, 1.40049f},
+        {22.f, .17370f, .80654f},
+        {24.f, .06611f, .55086f},
+        {28.f, .16088f, 1.09202f}
+    }};
+    for (const auto& [mode, sineGain, squareGain] : reference)
+    {
+        engine.reset();
+        settings.values[filterType] = mode;
+        engine.beginBlock(settings, {});
+        std::array<double, 2> inputEnergy {}, outputEnergy {};
+        for (int n = 32768; n < 62976; ++n)
+        {
+            const auto time = 6.283185307179586 * n / rate;
+            const auto sine = .7f * static_cast<float>(std::sin(640.0 * time));
+            const auto square = std::sin(887.0 * time) < 0.f ? -.35f : .35f;
+            float left = sine, right = square;
+            engine.process(left, right);
+            if (n >= 46592)
+            {
+                inputEnergy[0] += sine * sine;
+                inputEnergy[1] += square * square;
+                outputEnergy[0] += left * left;
+                outputEnergy[1] += right * right;
+            }
+        }
+        require(std::abs(std::sqrt(outputEnergy[0] / inputEnergy[0]) - sineGain) < .02,
+                "The resonant HQ sine response matches the measured level");
+        require(std::abs(std::sqrt(outputEnergy[1] / inputEnergy[1]) - squareGain) < .09,
+                "The resonant HQ square response matches the measured level");
+    }
+}
+
 void testEnhancer()
 {
     auto settings = defaults();
@@ -1130,6 +1178,7 @@ int main()
     testPrimaryFilters();
     testLegacyBandpass();
     testHqLowPassGain();
+    testHqResonantWaveforms();
     testEnhancer();
     testFilterBeforeEnhancer();
     testMasterInitialGain();

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.0
+
+- Rework the SVF and K20 HQ filter families and the BP2 MG HQ ladder to match measured resonance and modulation behaviour.
+- Preserve the scaled band-pass history of legacy selector 33 while cutoff changes.
+- Add a sine and square regression for five HQ filter modes at high resonance.
+- Raise median waveform fidelity for the affected programs without random modulation from 78.81% to 97.55%, and update the English manual.
+
 ## v0.2.13
 
 - Keep band-pass, peaking, and notch output histories consistent through cutoff sweeps.

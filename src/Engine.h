@@ -45,6 +45,8 @@ private:
 
     struct Filter
     {
+        struct Outputs { float low, band; };
+        Outputs advance(float input, float coefficient, float damping, bool boundState = false);
         float s1 = 0, s2 = 0;
         float process(float input, float coefficient, float damping, int type);
     };
@@ -63,7 +65,10 @@ private:
     struct Ladder
     {
         float process(float input, double coefficient, double feedback, bool bandPass);
+        float processBandPass2(float input, double coefficient, double feedback);
+        std::array<double, 4> advance(double input, double coefficient, double feedback);
         std::array<double, 4> states {};
+        float previousInput = 0.f;
     };
 
     struct LfoRamp
@@ -125,7 +130,7 @@ private:
     bool initialiseMaster = true;
     float bitRedSteps = 1.f, driveGain = 1.f, driveSlope = 1.f, driveKnee = 1.f;
     float filterCoefficient = 0, damping = 1, bandDamping = 1;
-    float cutoffControlDistance = 1, legacyBandGain = 0;
+    float cutoffControlDistance = 1, hqBandGain = 1;
     float exciterCoefficient = 0, exciterDamping = 1, exciterEnvelope = 0;
     float exciterAttack = 0, exciterRelease = 0;
     float combDCCoefficient = 0, echoLowPass = 0, echoHighPass = 0, echoDamping = 1;

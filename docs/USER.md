@@ -199,3 +199,8 @@ RingMod follows the measured carrier timing when Cutoff is driven by an LFO or t
 ## Playback changes in v0.2.13
 
 BP2 BQ, BP2 Fat, Peaking, and Notch retain calibrated filter behaviour during cutoff sweeps. CombP and CombM match the measured feedback at full Resonance, which lengthens their highest-resonance tails. Left and right chevrons step through presets, waveforms, filter modes, and XY destinations. The compact layout preserves the saved editor width.
+
+
+## Playback changes in v0.3.0
+
+The SVF and K20 HQ filter families retain more of the reference response at high Resonance. BP2 MG HQ follows the measured high-resonance response more closely during cutoff sweeps. The legacy selector labelled 33 applies its resonance gain throughout modulation. Imported CamelSpace banks and saved APflex projects use these updated responses automatically.

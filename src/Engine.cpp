@@ -16,6 +16,9 @@ constexpr std::array<float, 3> timing {1.f, 2.f / 3.f, 1.5f};
 float interpolate(float a, float b, float t) { return a + (b - a) * t; }
 double wrap(double x) { return x - std::floor(x); }
 
+bool isSvfHq(int type) { return type == 15 || type == 21 || type == 27; }
+bool isK20Hq(int type) { return type == 16 || type == 22 || type == 28; }
+
 // Calibration positions use the legacy cutoff dial, which has a logarithmic taper.
 float filterCalibration(float position, const std::array<float, 3>& values)
 {
@@ -168,19 +171,28 @@ void Engine::DelayLine::push(float value)
         head = 0;
 }
 
-float Engine::Filter::process(float input, float g, float k, int type)
+Engine::Filter::Outputs Engine::Filter::advance(float input, float g, float k, bool boundState)
 {
     const auto v1 = (s1 + g * (input - s2)) / (1.f + g * (g + k));
     const auto v2 = s2 + g * v1;
     s1 = 2.f * v1 - s1;
     s2 = 2.f * v2 - s2;
-    const auto high = input - k * v1 - v2;
+    if (boundState)
+    {
+        s1 = std::clamp(s1, -1.f, 1.f);
+        s2 = std::clamp(s2, -1.f, 1.f);
+    }
+    return {v2, v1};
+}
 
+float Engine::Filter::process(float input, float g, float k, int type)
+{
+    const auto [low, band] = advance(input, g, k);
     switch (type)
     {
-        case 1: return v1;
-        case 2: return high;
-        default: return v2;
+        case 1: return band;
+        case 2: return input - k * band - low;
+        default: return low;
     }
 }
 
@@ -205,7 +217,7 @@ float Engine::Biquad::process(float input, const Coefficients& c)
     return static_cast<float>(y1);
 }
 
-float Engine::Ladder::process(float input, double coefficient, double feedback, bool bandPass)
+std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, double feedback)
 {
     const auto loss = 1.0 - coefficient;
     const auto last = loss * (states[3] + coefficient * (states[2] + coefficient
@@ -219,7 +231,26 @@ float Engine::Ladder::process(float input, double coefficient, double feedback, 
         states[i] = 2.0 * signal - states[i];
         taps[i] = signal;
     }
+    return taps;
+}
+
+float Engine::Ladder::process(float input, double coefficient, double feedback, bool bandPass)
+{
+    const auto taps = advance(input, coefficient, feedback);
     return static_cast<float>(bandPass ? 3.0 * (taps[1] - 2.0 * taps[2] + taps[3]) : taps[3]);
+}
+
+float Engine::Ladder::processBandPass2(float input, double coefficient, double feedback)
+{
+    // The two substeps share the ladder's feedback. Their weighted output
+    // recovers the measured onset and the two-pole band-pass response.
+    const auto weightedTaps = [](const std::array<double, 4>& taps)
+    {
+        return 1.471001 * taps[0] - 1.633539 * taps[1] + .28929 * taps[2] - .128157 * taps[3];
+    };
+    const auto firstHalf = weightedTaps(advance(interpolate(input, previousInput, .16423f), coefficient, feedback));
+    previousInput = input;
+    return static_cast<float>(firstHalf * .164234 + weightedTaps(advance(input, coefficient, feedback)) * .835766);
 }
 
 void Engine::LfoRamp::retarget(float target, double sampleRate)
@@ -584,13 +615,31 @@ void Engine::updateControl()
     const auto resonanceAmount = settings[resonance] * .01f;
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
     const auto type = static_cast<int>(settings[filterType]);
-    if (type == 15 || type == 16)
+    if (isSvfHq(type))
     {
-        // These low-pass modes use one stable pair of poles. Calibrate the
-        // resonant response independently of the reference's low-level noise.
-        const auto corner = type == 15 ? .79f * modulated : modulated;
-        filterCoefficient = static_cast<float>(std::tan(tau * .5 * corner / rate));
-        bandDamping = 2.f * (1.f - std::min(.85f, resonanceAmount));
+        const auto g = static_cast<float>(std::tan(tau * .5 * .7854 * modulated / rate));
+        const auto loss = 1.f - resonanceAmount;
+        filterCoefficient = g;
+        bandDamping = std::max(type == 15 ? .08f : .0125f, 2.f * loss * (1.f + .63f * g * loss));
+        hqBandGain = .5f * g * (1.f + g * loss);
+        return;
+    }
+    if (isK20Hq(type))
+    {
+        const auto g = filterCoefficient;
+        const auto loss = 1.f - resonanceAmount;
+        // Bound the pole warp smoothly as the normalized frequency increases.
+        // The band gain also scales damping in all three K20 responses.
+        filterCoefficient = g / (1.f - g / (1.f + g) * loss);
+        const auto poleGain = std::sqrt(1.f + g * g) + g;
+        hqBandGain = 1.f / (1.f + resonanceAmount * (poleGain - 1.f + .55f * loss * g * g));
+        bandDamping = (2.f - 1.98f * resonanceAmount) * hqBandGain;
+        return;
+    }
+    if (type == 24)
+    {
+        // BP2 MG advances the ladder twice per input frame.
+        filterCoefficient = static_cast<float>(1.000024 * std::tan(tau * .25 * modulated / rate));
         return;
     }
     if (type >= 12 && type <= 14)
@@ -617,8 +666,10 @@ void Engine::updateControl()
     if (settings[filterType] == 33.f)
     {
         bandDamping = band(200.f * resonanceAmount / modulated);
-        legacyBandGain = 2.f * resonanceAmount * bandDamping;
+        const auto gain = 2.f * resonanceAmount * bandDamping;
         primaryCoefficients = Biquad::coefficients(filterCoefficient, bandDamping, 1);
+        primaryCoefficients.b0 *= gain;
+        primaryCoefficients.b2 *= gain;
         return;
     }
     const auto baseDamping = band(1.f);
@@ -676,11 +727,21 @@ float Engine::processFilter(float input, int channel, int type)
     auto& first = filters[channel];
     auto& second = secondaryFilters[channel];
     const auto g = filterCoefficient;
-    if (type == 15 || type == 16)
+    if (isSvfHq(type) || isK20Hq(type))
     {
-        const auto low = first.process(input, g, bandDamping, 0);
-        return type == 15 ? low : -low;
+        const auto [low, band] = first.advance(input, g, bandDamping, true);
+        switch (type)
+        {
+            case 15: return low;
+            case 16: return -low;
+            case 21: return band + hqBandGain * (input - low);
+            case 22: return hqBandGain * band;
+            case 27: return (1.f + hqBandGain * bandDamping) * (input - low - bandDamping * band);
+            default: return input - low - hqBandGain * band;
+        }
     }
+    if (type == 24)
+        return ladders[channel].processBandPass2(input, g / (1.0 + g), .03958206 * settings[resonance]);
     if (type == 19 || type == 20 || type == 25 || type == 26)
     {
         const auto angle = .9965 * static_cast<double>(g);
@@ -690,7 +751,8 @@ float Engine::processFilter(float input, int channel, int type)
     }
     if (type >= 17 && type <= 32)
     {
-        const auto index = type - 17 - (type > 20 ? 2 : 0) - (type > 26 ? 2 : 0);
+        // The entries here cover only the remaining calibrated parallel sections.
+        const auto index = type < 19 ? type - 17 : type == 23 ? 2 : type - 26;
         const auto& points = extendedFilterCalibration[index];
         const auto resonanceAmount = std::clamp(settings[resonance] * .01f, 0.f, .85f);
         const int lower = resonanceAmount < .5f ? 0 : 1;
@@ -704,12 +766,8 @@ float Engine::processFilter(float input, int channel, int type)
             const auto corner = std::min(std::atan(g) * value(index), static_cast<float>(tau * .225));
             const auto coefficient = std::tan(corner);
             const auto damping = std::max(.01f, value(index + 1));
-            const auto v1 = (state.s1 + coefficient * (input - state.s2))
-                / (1.f + coefficient * (coefficient + damping));
-            const auto v2 = state.s2 + coefficient * v1;
-            state.s1 = 2.f * v1 - state.s1;
-            state.s2 = 2.f * v2 - state.s2;
-            return value(index + 2) * v2 + value(index + 3) * v1;
+            const auto [low, band] = state.advance(input, coefficient, damping);
+            return value(index + 2) * low + value(index + 3) * band;
         };
         return value(0) * input + section(first, 1) + section(second, 5);
     }
@@ -724,12 +782,12 @@ float Engine::processFilter(float input, int channel, int type)
     }
     if (type == 33)
     {
-        if (legacyBandGain == 0.f)
+        if (primaryCoefficients.b0 == 0.0)
         {
             primaryBiquads[channel] = {};
             return 0.f;
         }
-        return legacyBandGain * primaryBiquads[channel].process(input, primaryCoefficients);
+        return primaryBiquads[channel].process(input, primaryCoefficients);
     }
     const auto primary = primaryBiquads[channel].process(input, primaryCoefficients);
     switch (type)
@@ -863,7 +921,7 @@ void Engine::process(float& left, float& right)
         }
         else if (settings[filterOn] && type != 9)
             updateControl();
-        controlCountdown = (type <= 8 || type == 33) ? 15 : 7;
+        controlCountdown = (type <= 8 || isSvfHq(type) || isK20Hq(type) || type == 24 || type == 33) ? 15 : 7;
     }
 
     float ring = 0.f;
