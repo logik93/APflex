@@ -100,6 +100,7 @@ private:
     void updateStepControl();
     double lfoPhase(double& freePhase, Param sync, Param division, Param feel, double frequency);
     void updateControl();
+    float rawCutoffFrequency() const;
     float cutoffFrequency() const;
     float processFilter(float input, int channel, int type);
     void processReverb(float& left, float& right);
@@ -128,7 +129,7 @@ private:
     float gateMix = 0, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
     bool initialiseMaster = true;
-    float bitRedSteps = 1.f, driveGain = 1.f, driveSlope = 1.f, driveKnee = 1.f;
+    float bitRedSteps = 1.f, driveGain = 1.f, driveKnee = 1.f, mechSlope = 1.f;
     float filterCoefficient = 0, damping = 1, bandDamping = 1;
     float cutoffControlDistance = 1, hqBandGain = 1;
     float exciterCoefficient = 0, exciterDamping = 1, exciterEnvelope = 0;

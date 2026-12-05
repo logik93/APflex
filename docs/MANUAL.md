@@ -157,9 +157,9 @@ Deterministic Auto Pan and Filter Mod derive their LFOs from 100-point periodic 
 
 ### Filters and modulation
 
-Conventional filter modes use direct-form I biquads with coefficients refreshed every 16 samples. LP4 and BP4 XP/MG HQ use a four-stage ladder with feedback. BP2 MG HQ advances the ladder twice per input frame. The SVF and K20 HQ families select their low-pass, band-pass and high-pass taps from a shared core per channel. Comb selects a whole-sample feedback tap and crossfades tap changes over 10 ms. RingMod starts with a short cutoff ramp and averages two carrier samples per output frame. It interpolates a 200-point sine curve and reads the modulation 3.5 frames behind the control grid. Moving cutoff can still introduce carrier phase differences against the reference.
+Conventional filter modes use direct-form I biquads with coefficients refreshed every 16 samples. LP4 and BP4 XP/MG HQ use a four-stage ladder with feedback. BP2 MG HQ advances the ladder twice per input frame. The SVF and K20 HQ families select their low-pass, band-pass and high-pass taps from a shared core per channel. Comb selects a whole-sample feedback tap and crossfades tap changes over 10 ms. RingMod starts with a short cutoff ramp and averages two carrier samples per output frame. It interpolates a 200-point sine curve and reads the modulation 3.5 frames behind the control grid. Moving cutoff can still introduce carrier phase differences against the reference. Fat saturation follows Resonance. Tube, Mech and Bit Red follow the legacy Cutoff curve on the 16-frame filter clock.
 
-[Biquad recurrence](<code:src/Engine.cpp#Engine::Biquad::process>) · [Ladder feedback](<code:src/Engine.cpp#Engine::Ladder::advance>) · [BP2 MG substeps](<code:src/Engine.cpp#Engine::Ladder::processBandPass2>) · [Coefficient update](<code:src/Engine.cpp#Engine::updateControl>) · [RingMod carrier](<code:src/Engine.cpp#Engine::RingCarrier::process>) · [DSP chain](<code:src/Engine.cpp#Engine::process(float>)
+[Biquad recurrence](<code:src/Engine.cpp#Engine::Biquad::process>) · [Ladder feedback](<code:src/Engine.cpp#Engine::Ladder::advance>) · [BP2 MG substeps](<code:src/Engine.cpp#Engine::Ladder::processBandPass2>) · [Coefficient update](<code:src/Engine.cpp#Engine::updateControl>) · [Fat saturation](<code:src/Engine.cpp#float%20compressFatFilter>) · [RingMod carrier](<code:src/Engine.cpp#Engine::RingCarrier::process>) · [DSP chain](<code:src/Engine.cpp#Engine::process(float>)
 
 ### Delay and reverb
 
@@ -179,13 +179,13 @@ The wet mix laws differ by stage. For a normalized Mix `m`, flanger uses `dry ×
 
 ### Interpreting fidelity results
 
-The [v0.3.0 audit]({{source}}/docs/TECHNICAL.md#resonant-hq-filters-in-v030) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **97.89%**. The median for programs that use an updated filter and have no random LFO is **97.55%**, up from **78.81%**. The supplied 1234 preset averages **99.93%**. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original.
+The [v0.3.1 audit]({{source}}/docs/TECHNICAL.md#fat-saturation-and-nonlinear-filter-calibration-in-v031) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **97.96%**. The nine programs using Tube, Mech or Bit Red reach a median of **99.00%**, up from **81.70%**. The supplied 1234 preset averages **99.93%**. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original.
 
 ### Isolate a modulation path
 
 Disable downstream effects to measure one stage at a time. Drive Auto Pan with equal constant inputs and recover its pan position from half the difference between the two normalized outputs. For LP2 BQ, use stereo broadband excitation and solve for the cutoff coefficient over each 16-sample hold. Separate RingMod tests with constant input expose carrier phase and wrap timing directly.
 
-[Filter coefficients](<code:src/Engine.cpp#Engine::Biquad::coefficients>) · [LFO cutoff regression](<code:tests/EngineTest.cpp#void%20testFilterLfoControlRamp>) · [HQ sine and square regression](<code:tests/EngineTest.cpp#void%20testHqResonantWaveforms>) · [RingMod modulation regression](<code:tests/EngineTest.cpp#void%20testRingCarrierModulation>) · [Comb crossfade regression](<code:tests/EngineTest.cpp#void%20testModulatedCombCrossfade>)
+[Filter coefficients](<code:src/Engine.cpp#Engine::Biquad::coefficients>) · [LFO cutoff regression](<code:tests/EngineTest.cpp#void%20testFilterLfoControlRamp>) · [Fat saturation regression](<code:tests/EngineTest.cpp#void%20testFatFilterSaturation>) · [Drive and quantization regression](<code:tests/EngineTest.cpp#void%20testWaveshaperTransfer>) · [RingMod modulation regression](<code:tests/EngineTest.cpp#void%20testRingCarrierModulation>) · [Comb crossfade regression](<code:tests/EngineTest.cpp#void%20testModulatedCombCrossfade>)
 
 ---
 

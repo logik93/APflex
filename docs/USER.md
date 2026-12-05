@@ -204,3 +204,8 @@ BP2 BQ, BP2 Fat, Peaking, and Notch retain calibrated filter behaviour during cu
 ## Playback changes in v0.3.0
 
 The SVF and K20 HQ filter families retain more of the reference response at high Resonance. BP2 MG HQ follows the measured high-resonance response more closely during cutoff sweeps. The legacy selector labelled 33 applies its resonance gain throughout modulation. Imported CamelSpace banks and saved APflex projects use these updated responses automatically.
+
+
+## Playback changes in v0.3.1
+
+Resonance controls the saturation curve of LP2 Fat, BP2 Fat and HP2 Fat. Cutoff changes the drive and shape in Tube and Mech, and moves between 16-bit and 1-bit resolution in Bit Red. The imported parameter values stay the same. Presets such as Driven Tempo Trem, Scampering Interference and the two Glitcher programs follow the measured reference more closely.

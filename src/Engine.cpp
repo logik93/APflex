@@ -18,22 +18,19 @@ double wrap(double x) { return x - std::floor(x); }
 
 bool isSvfHq(int type) { return type == 15 || type == 21 || type == 27; }
 bool isK20Hq(int type) { return type == 16 || type == 22 || type == 28; }
+bool isWaveshaper(int type) { return type >= 12 && type <= 14; }
 
-// Calibration positions use the legacy cutoff dial, which has a logarithmic taper.
-float filterCalibration(float position, const std::array<float, 3>& values)
+float compressFatFilter(float sample, float damping)
 {
-    if (position < .38f)
-        return interpolate(values[0], values[1], std::clamp((position - .25f) / .13f, 0.f, 1.f));
-    return interpolate(values[1], values[2], std::clamp((position - .38f) / .32f, 0.f, 1.f));
-}
-
-float compressFatFilter(float sample)
-{
+    constexpr float knee = .7f;
     const auto magnitude = std::abs(sample);
-    const auto excess = magnitude - .7f;
+    const auto excess = magnitude - knee;
     if (excess <= 0.f)
         return sample;
-    return std::copysign(.7f + .183f * excess / (1.f + .18f * excess), sample);
+    // The curve reaches unity at the reciprocal of the filter damping.
+    const auto amount = excess * damping / (1.f - knee * damping);
+    const auto shaped = knee + (1.f - knee) * amount * (2.f - amount);
+    return sample < 0.f ? -shaped : shaped;
 }
 
 float softSaturate(float sample, float gain)
@@ -592,19 +589,50 @@ double Engine::lfoPhase(double& phase, Param sync, Param division, Param feel, d
         : free;
 }
 
-float Engine::cutoffFrequency() const
+float Engine::rawCutoffFrequency() const
 {
     // Modulation stops at the reference dial's 80 Hz floor. Native values below
     // 80 Hz can still be set directly and can be modulated upwards.
     const auto distance = std::clamp(cutoffControlDistance - .5f * modValue,
                                      std::min(.0001f, cutoffControlDistance),
                                      std::max(1.f, cutoffControlDistance));
-    const auto frequency = 80.f - 3980.f * std::log10(distance);
-    return std::clamp(frequency, 20.f, static_cast<float>(std::min(20000.0, rate * .45)));
+    return 80.f - 3980.f * std::log10(distance);
+}
+
+float Engine::cutoffFrequency() const
+{
+    return std::clamp(rawCutoffFrequency(), 20.f, static_cast<float>(std::min(20000.0, rate * .45)));
 }
 
 void Engine::updateControl()
 {
+    const auto type = static_cast<int>(settings[filterType]);
+    if (isWaveshaper(type))
+    {
+        // These modes use the full legacy dial range as a shape control.
+        const auto frequency = std::clamp(rawCutoffFrequency(), 80.f, 16000.f);
+        const auto logRatio = std::log(frequency / 80.f) / std::log(200.f);
+        if (type == 14)
+        {
+            bitRedSteps = std::ldexp(1.f, static_cast<int>(16.f - 15.f * logRatio));
+            return;
+        }
+
+        const auto position = 2.f * logRatio / (1.f + logRatio);
+        if (type == 12)
+        {
+            driveGain = 1.5f + 2.25f * position;
+            driveKnee = (.9f - .45f * position) / driveGain;
+        }
+        else
+        {
+            driveGain = 1.5f + 6.75f * position;
+            driveKnee = (1.125f - .5625f * position) / driveGain;
+            mechSlope = (1.5f + position * (6.f - 3.375f * position)) / (1.f + 19.5f * position);
+        }
+        return;
+    }
+
     const auto modulated = cutoffFrequency();
     const auto angle = static_cast<float>(tau * modulated / rate);
     const auto bandwidthScale = .3465735903f * angle / std::sin(angle);
@@ -614,13 +642,12 @@ void Engine::updateControl()
     };
     const auto resonanceAmount = settings[resonance] * .01f;
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
-    const auto type = static_cast<int>(settings[filterType]);
     if (isSvfHq(type))
     {
         const auto g = static_cast<float>(std::tan(tau * .5 * .7854 * modulated / rate));
         const auto loss = 1.f - resonanceAmount;
         filterCoefficient = g;
-        bandDamping = std::max(type == 15 ? .08f : .0125f, 2.f * loss * (1.f + .63f * g * loss));
+        bandDamping = std::max(type == 15 ? .02f : .0125f, 2.f * loss * (1.f + .63f * g * loss));
         hqBandGain = .5f * g * (1.f + g * loss);
         return;
     }
@@ -640,27 +667,6 @@ void Engine::updateControl()
     {
         // BP2 MG advances the ladder twice per input frame.
         filterCoefficient = static_cast<float>(1.000024 * std::tan(tau * .25 * modulated / rate));
-        return;
-    }
-    if (type >= 12 && type <= 14)
-    {
-        const auto position = std::clamp(1.f - cutoffControlDistance + .5f * modValue, 0.f, 1.f);
-        if (type == 14)
-        {
-            bitRedSteps = std::ldexp(1.f, std::clamp(static_cast<int>(std::round(12.f - 8.f * position)), 4, 12));
-        }
-        else if (type == 12)
-        {
-            driveGain = filterCalibration(position, {2.7225f, 2.91386f, 3.22588f});
-            driveSlope = filterCalibration(position, {1.14319f, 1.01523f, .84537f});
-            driveKnee = filterCalibration(position, {.24078f, .21194f, .17231f});
-        }
-        else
-        {
-            driveGain = filterCalibration(position, {5.16750f, 5.74157f, 6.67769f});
-            driveSlope = filterCalibration(position, {.32459f, .29710f, .25797f});
-            driveKnee = filterCalibration(position, {.15856f, .13438f, .10386f});
-        }
         return;
     }
     if (settings[filterType] == 33.f)
@@ -776,9 +782,15 @@ float Engine::processFilter(float input, int channel, int type)
     if (type == 12 || type == 13)
     {
         const auto magnitude = std::abs(input);
-        const auto driven = std::min(magnitude, driveKnee) * driveGain
-            + std::max(0.f, magnitude - driveKnee) * driveSlope;
-        return std::copysign(driven, input);
+        if (magnitude <= driveKnee)
+            return input * driveGain;
+        const auto excess = magnitude - driveKnee;
+        const auto kneeOutput = driveKnee * driveGain;
+        if (type == 13)
+            return std::copysign(kneeOutput + excess * mechSlope, input);
+        const auto amount = excess / (1.f - driveKnee);
+        const auto driven = kneeOutput + (2.f / 3.f) * kneeOutput * amount * (2.f - amount);
+        return input < 0.f ? -driven : driven;
     }
     if (type == 33)
     {
@@ -795,9 +807,9 @@ float Engine::processFilter(float input, int channel, int type)
         case 0: return primary;
         case 1: return secondaryBiquads[channel].process(primary, secondaryCoefficients);
         case 2: return primary;
-        case 3: return compressFatFilter(secondaryBiquads[channel].process(primary, secondaryCoefficients));
-        case 4: return compressFatFilter(secondaryBiquads[channel].process(primary, secondaryCoefficients));
-        case 5: return compressFatFilter(primary);
+        case 3:
+        case 4: return compressFatFilter(secondaryBiquads[channel].process(primary, secondaryCoefficients), damping);
+        case 5: return compressFatFilter(primary, damping);
         case 6: case 7: return primary;
         default: return input;
     }
@@ -921,7 +933,8 @@ void Engine::process(float& left, float& right)
         }
         else if (settings[filterOn] && type != 9)
             updateControl();
-        controlCountdown = (type <= 8 || isSvfHq(type) || isK20Hq(type) || type == 24 || type == 33) ? 15 : 7;
+        controlCountdown = (type <= 8 || isWaveshaper(type) || isSvfHq(type) || isK20Hq(type)
+                            || type == 24 || type == 33) ? 15 : 7;
     }
 
     float ring = 0.f;

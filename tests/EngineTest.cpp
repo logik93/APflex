@@ -202,12 +202,13 @@ void testBandPassCoefficientChanges()
     float peak = 0.f;
     for (int n = 0; n < 8000; ++n)
     {
-        float left = .11f * std::sin(n * .18f) + .09f * std::sin(n * .521f);
+        // Keep this coefficient test below the Fat saturation knee.
+        float left = .044f * std::sin(n * .18f) + .036f * std::sin(n * .521f);
         float right = 0.f;
         engine.process(left, right);
         peak = std::max(peak, std::abs(left));
     }
-    require(std::abs(peak - .81134f) < .01f,
+    require(std::abs(peak - .55330f) < .01f,
             "BP2 Fat retains the band-pass state across changing cutoff and damping");
 }
 
@@ -792,6 +793,79 @@ void testPrimaryFilters()
     }
 }
 
+void testFatFilterSaturation()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.49f);
+    settings.values[resonance] = 72.f;
+    // Measured with a 2.5-amplitude 640 Hz sine and an 887 Hz square.
+    constexpr std::array<std::array<float, 3>, 3> reference {{
+        {3.f, .49049f, .34481f},
+        {4.f, .49880f, .32445f},
+        {5.f, .30045f, .32261f}
+    }};
+    for (const auto& [mode, sineGain, squareGain] : reference)
+    {
+        engine.reset();
+        settings.values[filterType] = mode;
+        engine.beginBlock(settings, {});
+        std::array<double, 2> inputEnergy {}, outputEnergy {};
+        for (int n = 147456; n < 155648; ++n)
+        {
+            const auto time = 6.283185307179586 * n / rate;
+            const auto sine = 2.5f * static_cast<float>(std::sin(640.0 * time));
+            const auto square = std::sin(887.0 * time) < 0.f ? -2.5f : 2.5f;
+            float left = sine, right = square;
+            engine.process(left, right);
+            if (n >= 151552)
+            {
+                inputEnergy[0] += sine * sine;
+                inputEnergy[1] += square * square;
+                outputEnergy[0] += left * left;
+                outputEnergy[1] += right * right;
+            }
+        }
+        require(std::abs(std::sqrt(outputEnergy[0] / inputEnergy[0]) - sineGain) < .003
+                && std::abs(std::sqrt(outputEnergy[1] / inputEnergy[1]) - squareGain) < .003,
+                "The Fat filters match the resonance-dependent compression of the reference");
+    }
+}
+
+void testWaveshaperTransfer()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+
+    constexpr std::array<std::array<float, 4>, 6> reference {{
+        {12.f, .38f,  .3999414f, .79020935f},
+        {12.f, .38f, 2.3999414f, -.26944998f},
+        {13.f, .38f,  .3999414f, .85043544f},
+        {13.f, 1.f,  2.3999414f, 1.0316955f},
+        {14.f, 0.f,   .2000122f, .30001831f},
+        {14.f, 1.f,   .3999414f, .75f}
+    }};
+    for (const auto& [mode, cutoffPosition, input, measured] : reference)
+    {
+        settings.values[filterType] = mode;
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(std::max(.0001f, 1.f - cutoffPosition));
+        engine.reset();
+        engine.beginBlock(settings, {});
+        float left = input, right = -input;
+        engine.process(left, right);
+        require(std::abs(left - measured) < 3.e-6f && std::abs(right + measured) < 3.e-6f,
+                "Tube, Mech and Bit Red reproduce the measured shape and polarity");
+    }
+}
+
 void testLegacyBandpass()
 {
     auto s = defaults();
@@ -1176,6 +1250,8 @@ int main()
     testReverbLongTail();
     testDrivenRoomDecay();
     testPrimaryFilters();
+    testFatFilterSaturation();
+    testWaveshaperTransfer();
     testLegacyBandpass();
     testHqLowPassGain();
     testHqResonantWaveforms();

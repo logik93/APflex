@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.1
+
+- Match the resonance-dependent saturation curve in LP2 Fat, BP2 Fat and HP2 Fat.
+- Match the Tube and Mech transfer curves and the 16-to-1-bit mapping of Bit Red across the legacy Cutoff dial.
+- Track cutoff modulation in those nonlinear modes on the 16-sample filter grid.
+- Improve high-resonance LP2 SVF HQ response and update the English manual.
+
 ## v0.3.0
 
 - Rework the SVF and K20 HQ filter families and the BP2 MG HQ ladder to match measured resonance and modulation behaviour.
