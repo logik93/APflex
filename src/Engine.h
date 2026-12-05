@@ -43,6 +43,17 @@ private:
         std::size_t head = 0, written = 0;
     };
 
+    struct EchoLine
+    {
+        void prepare(std::size_t capacity);
+        void clear();
+        void setLength(std::size_t samples);
+        float read() const;
+        void push(float value);
+        std::vector<float> data;
+        std::size_t head = 0, written = 0, length = 1;
+    };
+
     struct Filter
     {
         struct Outputs { float low, band; };
@@ -116,7 +127,8 @@ private:
     int stepControlFrame = 0;
     bool stepControlDirty = true;
     DelayLine flange;
-    std::array<DelayLine, 2> delay, comb;
+    std::array<DelayLine, 2> comb;
+    std::array<EchoLine, 2> delay;
     MeasuredReverb room;
     float configuredRoomSize = -1.f;
     std::array<Filter, 2> filters, secondaryFilters, echoLowFilters, echoHighFilters, exciterFilters;
@@ -125,7 +137,7 @@ private:
     RingCarrier ringCarrier;
     LfoRamp filterRamp, panRamp;
     Biquad::Coefficients primaryCoefficients, secondaryCoefficients;
-    std::array<float, 2> combDC {}, echoOffset {};
+    std::array<float, 2> combDC {};
     float gateMix = 0, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
     bool initialiseMaster = true;
@@ -138,7 +150,6 @@ private:
     float combOffset = 0.f, previousCombOffset = 0.f;
     float combTargetPeriod = 0.f, activeCombPeriod = 0.f;
     int combFadeSamples = 1, combFadeRemaining = 0;
-    float targetEcho[2] {};
     float flangeWet = 0.f, flangeLoop = 0.f, flangeBase = 0.f, flangeSweep = 0.f;
     float flangeTargetBase = 0.f, flangeTargetSweep = 0.f;
     float coefficient = 0, modCoefficient = 0;

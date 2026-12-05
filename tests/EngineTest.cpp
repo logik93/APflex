@@ -421,8 +421,44 @@ void testEchoAndReset()
         }
         return first;
     };
-    require(firstEcho(0) == std::array<int, 2>{8000, 8000}, "Existing delay timing applies to both channels by default");
+    require(firstEcho(0) == std::array<int, 2>{8000, 8000}, "Legacy Follow Left timing applies to both channels");
     require(firstEcho(3) == std::array<int, 2>{8000, 17999}, "Left triplet and right dotted echo run independently");
+}
+
+void testEchoResize()
+{
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[delayOn] = 1.f;
+    settings.values[delaySync] = 0.f;
+    settings.values[delayLeft] = 5.f;
+    settings.values[delayRight] = 7.f;
+    settings.values[delayFeedback] = 0.f;
+    settings.values[delayMix] = 100.f;
+    Engine engine;
+    engine.prepare(rate);
+
+    for (const auto& [newTime, firstExpected] : std::array<std::pair<float, int>, 2> {{{10.f, 480}, {2.f, 129}}})
+    {
+        engine.reset();
+        engine.beginBlock(settings, {});
+        int firstLeft = -1, firstRight = -1;
+        for (int n = 0; n < 800; ++n)
+        {
+            if (n == 128)
+            {
+                auto changed = settings;
+                changed.values[delayLeft] = newTime;
+                engine.beginBlock(changed, {});
+            }
+            float left = n == 0 ? 1.f : 0.f, right = left;
+            engine.process(left, right);
+            if (n != 0 && firstLeft < 0 && std::abs(left) > .0001f) firstLeft = n;
+            if (n != 0 && firstRight < 0 && std::abs(right) > .0001f) firstRight = n;
+        }
+        require(firstLeft == firstExpected && firstRight == 336,
+                "Changing an echo length preserves or wraps only that channel's buffer cursor");
+    }
 }
 
 void testEchoDamping()
@@ -1239,6 +1275,7 @@ int main()
     testRingCarrierModulation();
     testPanLaws();
     testEchoAndReset();
+    testEchoResize();
     testEchoDamping();
     testCombResponse();
     testModulatedCombCrossfade();

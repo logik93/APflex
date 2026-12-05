@@ -600,10 +600,12 @@ bool Processor::restore(const juce::ValueTree& tree)
         auto* control = state.getParameter(id);
         if (control == nullptr)
             continue;
-        const auto saved = incoming.contains(id) ? static_cast<float>(incoming[id])
-                                                   : control->convertFrom0to1(control->getDefaultValue());
+        // States that predate the right timing parameter used the left feel on both channels.
+        const auto fallback = id == specs[delayRightFeel].id ? specs[delayRightFeel].initial
+                                                            : control->convertFrom0to1(control->getDefaultValue());
+        const auto saved = incoming.contains(id) ? static_cast<float>(incoming[id]) : fallback;
         const auto value = std::isfinite(saved) ? control->getNormalisableRange().snapToLegalValue(saved)
-                                               : control->convertFrom0to1(control->getDefaultValue());
+                                               : fallback;
         child.setProperty("value", value, nullptr);
     }
     state.replaceState(replacement);

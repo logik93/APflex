@@ -209,3 +209,10 @@ The SVF and K20 HQ filter families retain more of the reference response at high
 ## Playback changes in v0.3.1
 
 Resonance controls the saturation curve of LP2 Fat, BP2 Fat and HP2 Fat. Cutoff changes the drive and shape in Tube and Mech, and moves between 16-bit and 1-bit resolution in Bit Red. The imported parameter values stay the same. Presets such as Driven Tempo Trem, Scampering Interference and the two Glitcher programs follow the measured reference more closely.
+
+
+## Playback changes in v0.3.2
+
+L Rate and R Rate are independent in Init and factory presets. In Sync, selecting a dotted or triplet division on one side leaves the other Rate as set. In Free, each side has its own time in milliseconds. If a saved project uses Follow Left for the right timing, it keeps that link. Turn R Rate to select a separate rhythm, or choose Straight, Triplet or Dotted with the host's Delay Right Timing parameter.
+
+When you edit a Rate while a delay is playing, APflex adjusts the corresponding echo buffer at its current position. This matches the measured behaviour of CamelSpace more closely during tempo or Rate changes.

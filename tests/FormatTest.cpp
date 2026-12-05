@@ -229,7 +229,7 @@ void clapTest(const char* path, bool gui, int hold)
         return static_cast<int64_t>(size);
     };
     require(state->save(plugin, &stream) && !bytes.empty(), "CLAP project state save");
-    clap_param_info_t bypassInfo {}, flangeDelayInfo {}, stepInfo {};
+    clap_param_info_t bypassInfo {}, flangeDelayInfo {}, stepInfo {}, leftTiming {}, rightTiming {};
     for (uint32_t i = 0; i < params->count(plugin); ++i)
     {
         clap_param_info_t candidate {};
@@ -241,6 +241,10 @@ void clapTest(const char* path, bool gui, int hold)
             flangeDelayInfo = candidate;
         if (std::strcmp(candidate.name, "Step 1") == 0)
             stepInfo = candidate;
+        if (std::strcmp(candidate.name, "Delay Timing") == 0)
+            leftTiming = candidate;
+        if (std::strcmp(candidate.name, "Delay Right Timing") == 0)
+            rightTiming = candidate;
     }
     require(std::strcmp(bypassInfo.name, "Bypass") == 0, "CLAP host sees bypass");
     require(std::strcmp(flangeDelayInfo.name, "Flange Delay") == 0, "CLAP host sees Flange Delay");
@@ -260,6 +264,21 @@ void clapTest(const char* path, bool gui, int hold)
     params->flush(plugin, &events, &outputEvents);
     double value = 0;
     require(params->get_value(plugin, bypassInfo.id, &value) && value == 0, "CLAP bypass receives host automation");
+
+    char rightLabel[32] {};
+    double rightFeel = 0;
+    require(rightTiming.name[0] && params->get_value(plugin, rightTiming.id, &rightFeel)
+            && params->value_to_text(plugin, rightTiming.id, rightFeel, rightLabel, sizeof(rightLabel))
+            && std::strcmp(rightLabel, "Straight") == 0, "Init has independent straight timing on the right");
+    auto leftFeel = bypass;
+    leftFeel.param_id = leftTiming.id;
+    require(leftTiming.name[0] && params->text_to_value(plugin, leftTiming.id, "Dotted", &leftFeel.value),
+            "CLAP exposes left delay timing");
+    events.ctx = &leftFeel;
+    params->flush(plugin, &events, &outputEvents);
+    require(params->get_value(plugin, leftTiming.id, &value) && value == leftFeel.value
+            && params->get_value(plugin, rightTiming.id, &value) && value == rightFeel,
+            "Changing left delay feel leaves the right timing independent in Init");
 
     auto flangeDelay = bypass;
     flangeDelay.param_id = flangeDelayInfo.id;

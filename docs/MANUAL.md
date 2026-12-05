@@ -163,9 +163,9 @@ Conventional filter modes use direct-form I biquads with coefficients refreshed 
 
 ### Delay and reverb
 
-Flanger uses two swept taps on one shared mono feedback buffer. Delay and Depth jointly determine its base tap. Stereo Delay uses two independent delay lines and whole-sample offsets at rest. Its repeat path combines a variable low-pass and fixed 300 Hz high-pass. The room convolves a summed input with separate stereo kernels, using a direct head and FFT partitions. Size interpolates between measured responses. The embedded responses were measured at 48 kHz and are resampled during preparation. The plug-in reports zero latency and a settings-dependent tail.
+Flanger uses two swept taps on one shared mono feedback buffer. Delay and Depth jointly determine its base tap. Stereo Delay uses two independent integer-length rings. Each Rate edits only its own channel in Init and factory presets. A Rate change retains that ring’s cursor and updates its wrap point. Saved Follow Left timing remains available through the host. Its repeat path combines a variable low-pass and fixed 300 Hz high-pass. The room convolves a summed input with separate stereo kernels, using a direct head and FFT partitions. Size interpolates between measured responses. The embedded responses were measured at 48 kHz and are resampled during preparation. The plug-in reports zero latency and a settings-dependent tail.
 
-[Delay interpolation](<code:src/Engine.cpp#Engine::DelayLine::read>) · [Room preparation](<code:src/MeasuredReverb.cpp#MeasuredReverb::prepare>) · [FFT partition](<code:src/MeasuredReverb.cpp#MeasuredReverb::Partition::tick>) · [Tail reporting](<code:src/Processor.cpp#Processor::getTailLengthSeconds>)
+[Flanger interpolation](<code:src/Engine.cpp#Engine::DelayLine::read>) · [Echo wrap](<code:src/Engine.cpp#Engine::EchoLine::push>) · [Room preparation](<code:src/MeasuredReverb.cpp#MeasuredReverb::prepare>) · [FFT partition](<code:src/MeasuredReverb.cpp#MeasuredReverb::Partition::tick>) · [Tail reporting](<code:src/Processor.cpp#Processor::getTailLengthSeconds>)
 
 ---
 
@@ -179,7 +179,7 @@ The wet mix laws differ by stage. For a normalized Mix `m`, flanger uses `dry ×
 
 ### Interpreting fidelity results
 
-The [v0.3.1 audit]({{source}}/docs/TECHNICAL.md#fat-saturation-and-nonlinear-filter-calibration-in-v031) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **97.96%**. The nine programs using Tube, Mech or Bit Red reach a median of **99.00%**, up from **81.70%**. The supplied 1234 preset averages **99.93%**. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original.
+The [v0.3.1 audit]({{source}}/docs/TECHNICAL.md#fat-saturation-and-nonlinear-filter-calibration-in-v031) compares 542 distinct legacy programs against the original VST2 at 48 kHz. The fixtures use triangle and transients at 120 BPM and tones and noise at 97 BPM. The median waveform score is **97.96%**. The nine programs using Tube, Mech or Bit Red reach a median of **99.00%**, up from **81.70%**. The supplied 1234 preset averages **99.93%**. The score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over the 2.73-second fixture. Random LFO trajectories can differ across repeated runs of the original. The [v0.3.2 delay comparison]({{source}}/docs/TECHNICAL.md#independent-stereo-delay-rates-in-v032) covers separate Rate edits and repeats the fixed-setting bank check.
 
 ### Isolate a modulation path
 

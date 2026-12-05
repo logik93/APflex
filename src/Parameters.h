@@ -132,6 +132,7 @@ inline Settings initPreset()
     result.values[bypass] = 1.f;
     result.values[gateOn] = 0.f;
     result.values[filterModOn] = 0.f;
+    result.values[delayRightFeel] = 1.f; // Straight, with an independent right clock.
     result.patterns[0].routes[gate] = false;
     result.patterns[0].levels.fill(1.f);
     return result;

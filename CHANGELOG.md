@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.2
+
+- Give Init and factory presets independent left and right Stereo Delay timing.
+- Preserve saved Follow Left settings and support older projects with a shared timing feel.
+- Match the measured Stereo Delay buffer behaviour when changing Rate or tempo.
+- Verify both formats, update the English manual, and confirm stable preset audio across both full-bank fixtures.
+
 ## v0.3.1
 
 - Match the resonance-dependent saturation curve in LP2 Fat, BP2 Fat and HP2 Fat.

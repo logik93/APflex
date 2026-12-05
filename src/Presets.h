@@ -114,6 +114,8 @@ inline Settings factoryPreset(int index)
             v[colorOn] = variant > 9 ? 1.f : 0.f;
             break;
     }
+    // Keep the factory rhythm and store it explicitly so each Rate can be edited independently.
+    v[delayRightFeel] = v[delayFeel] + 1.f;
     return settings;
 }
 }

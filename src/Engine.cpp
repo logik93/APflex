@@ -168,6 +168,38 @@ void Engine::DelayLine::push(float value)
         head = 0;
 }
 
+void Engine::EchoLine::prepare(std::size_t capacity)
+{
+    data.assign(std::max(std::size_t {1}, capacity), 0.f);
+    length = 1;
+    clear();
+}
+
+void Engine::EchoLine::clear()
+{
+    head = written = 0;
+}
+
+void Engine::EchoLine::setLength(std::size_t samples)
+{
+    length = std::clamp(samples, std::size_t {1}, data.size());
+}
+
+float Engine::EchoLine::read() const
+{
+    return head < written ? data[head] : 0.f;
+}
+
+void Engine::EchoLine::push(float value)
+{
+    data[head++] = value;
+    written = std::max(written, head);
+    // On a time change the current slot still supplies this sample.
+    // The following sample starts at the new wrap point.
+    if (head >= length)
+        head = 0;
+}
+
 Engine::Filter::Outputs Engine::Filter::advance(float input, float g, float k, bool boundState)
 {
     const auto v1 = (s1 + g * (input - s2)) / (1.f + g * (g + k));
@@ -336,7 +368,7 @@ void Engine::reset()
     filters = secondaryFilters = echoLowFilters = echoHighFilters = exciterFilters = {};
     primaryBiquads = secondaryBiquads = {};
     ladders = {};
-    combDC = echoOffset = {};
+    combDC = {};
     exciterEnvelope = 0.f;
     active = mix = gain = 1.f;
     gateMix = 0.f;
@@ -370,7 +402,6 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     {
         for (auto& line : delay) line.clear();
         echoLowFilters = echoHighFilters = {};
-        echoOffset = {};
     }
     if (!settings[colorOn] && newSettings[colorOn])
     {
@@ -454,9 +485,7 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         auto samples = seconds * rate;
         if (settings[delaySync] && feel == 2)
             samples = std::nextafter(samples, 0.0);
-        targetEcho[ch] = static_cast<float>(std::floor(samples));
-        if (echoOffset[ch] == 0.f)
-            echoOffset[ch] = targetEcho[ch];
+        delay[ch].setLength(static_cast<std::size_t>(samples));
     }
 
     if (settings[reverbOn] && settings[reverbSize] != configuredRoomSize)
@@ -1035,8 +1064,7 @@ void Engine::process(float& left, float& right)
 
         if (settings[delayOn])
         {
-            echoOffset[c] += coefficient * (targetEcho[c] - echoOffset[c]);
-            const auto tap = delay[c].read(echoOffset[c]);
+            const auto tap = delay[c].read();
             const auto lowPassed = echoLowFilters[c].process(tap, echoLowPass, echoDamping, 0);
             const auto wet = echoHighFilters[c].process(lowPassed, echoHighPass, 1.0875f, 2);
             delay[c].push(x + wet * settings[delayFeedback] * .008f);
