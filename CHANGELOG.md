@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.6
+
+- Replace the HP4 XP HQ and HP4 MG HQ parallel approximations with the oversampled feedback ladder.
+- Match the measured HP4 high-pass readouts and input-dependent response. Preserve the larger HP4 XP HQ wet peaks.
+- Add reference onset tests at 48 and 96 kHz and update the English manual.
+
 ## v0.3.5
 
 - Rebuild BP2 XP HQ around the oversampled feedback ladder and match its measured band-pass taps.

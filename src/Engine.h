@@ -76,6 +76,7 @@ private:
     struct Ladder
     {
         double processFourthOrder(float input, double coefficient, double feedback, bool bandPass, double drive);
+        double processHighPass4(float input, double coefficient, double feedback, double drive, bool xp);
         double processTwoPole(float input, double coefficient, double feedback, double drive, bool highPass);
         float processBandPass2(float input, double coefficient, double feedback, double drive, bool xp);
         std::array<double, 4> advance(double input, double coefficient, double feedback, double drive = 0.0);
@@ -132,7 +133,7 @@ private:
     std::array<EchoLine, 2> delay;
     MeasuredReverb room;
     float configuredRoomSize = -1.f;
-    std::array<Filter, 2> filters, secondaryFilters, echoLowFilters, echoHighFilters, exciterFilters;
+    std::array<Filter, 2> filters, echoLowFilters, echoHighFilters, exciterFilters;
     std::array<Biquad, 2> primaryBiquads, secondaryBiquads;
     std::array<Ladder, 2> ladders;
     RingCarrier ringCarrier;

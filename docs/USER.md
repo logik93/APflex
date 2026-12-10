@@ -231,3 +231,8 @@ LP2 XP HQ, LP2 MG HQ, HP2 XP HQ and HP2 MG HQ use an updated resonant response. 
 ## Playback changes in v0.3.5
 
 BP2 XP HQ follows the measured CamelSpace response more closely during Cutoff modulation. Try Lazy Auto-Wah, Wonk or SpiderDecay to hear the updated response. BP2 XP HQ and BP4 XP HQ can produce larger peaks on louder resonant signals. Saved parameter values and imported presets carry over, and Master Vol still controls the output level.
+
+
+## Playback changes in v0.3.6
+
+HP4 XP HQ and HP4 MG HQ follow the measured high-pass response more closely during transients and cutoff sweeps. HP4 XP HQ can produce larger peaks on louder resonant audio. The updated response applies automatically to saved APflex projects and imported CamelSpace presets.

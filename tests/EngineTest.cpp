@@ -1056,6 +1056,61 @@ void testFourthOrderLadderOnset()
     }
 }
 
+void testFourthOrderHighPass()
+{
+    Engine engine;
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    const auto compare = [&](double sampleRate, float cutoffPosition, float q,
+                             const auto& input, const auto& reference)
+    {
+        engine.prepare(sampleRate);
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - cutoffPosition);
+        settings.values[resonance] = q;
+        for (std::size_t mode = 0; mode < reference.size(); ++mode)
+        {
+            engine.reset();
+            settings.values[filterType] = static_cast<float>(31 + mode);
+            engine.beginBlock(settings, {});
+            double error = 0.0, energy = 0.0;
+            for (std::size_t n = 0; n < input.size(); ++n)
+            {
+                float left = input[n], right = 0.f;
+                engine.process(left, right);
+                const auto target = reference[mode][n];
+                error += (left - target) * (left - target);
+                energy += target * target;
+                require(right == 0.f, "The fourth-order high-pass ladder preserves independent stereo histories");
+            }
+            require(std::sqrt(error / energy) < .025,
+                    "The fourth-order high-pass ladder matches the measured response onset");
+        }
+    };
+
+    constexpr std::array<float, 12> pulse {.15f, -.15f, -.15f, .15f};
+    constexpr std::array<std::array<float, 12>, 2> reference48 {{
+        {.60090697f, -1.06562591f, -.38157302f, 1.19844902f, -.14516792f, -.09191725f,
+         -.05599631f, -.03275897f, -.01835532f, -.00983391f, -.00505791f, -.00255093f},
+        {.08565457f, -.15290050f, -.05320489f, .17241965f, -.02124469f, -.01345999f,
+         -.00820768f, -.00480898f, -.00270155f, -.00145409f, -.00075367f, -.00038506f}
+    }};
+    compare(48000.0, .60f, 75.f, pulse, reference48);
+
+    constexpr std::array<float, 16> noise {
+        -.05630575f, -.03121072f, -.21483985f, -.07490944f, .02792042f, .00659953f, .08606898f, .02334338f,
+        -.05427900f, -.03803864f, -.01354955f, -.06412391f, .02487152f, .02567117f, .01089531f, -.07827643f
+    };
+    constexpr std::array<std::array<float, 16>, 2> reference96 {{
+        {-.28992730f, -.00432613f, -.91953397f, .32010275f, .81504405f, .38340402f, .62794220f, -.02967390f,
+         -.47987098f, -.20876926f, .00231008f, -.26865211f, .32214773f, .16664129f, -.02119731f, -.51338756f},
+        {-.03883206f, -.00053081f, -.12258087f, .04503583f, .11061164f, .05219245f, .08434077f, -.00417429f,
+         -.06452487f, -.02818343f, .00010462f, -.03619596f, .04297081f, .02208418f, -.00308614f, -.06898897f}
+    }};
+    compare(96000.0, .71f, 81.2f, noise, reference96);
+}
+
 void testTwoPoleLadderLevels()
 {
     Engine engine;
@@ -1422,6 +1477,7 @@ int main()
     testHqLowPassGain();
     testHqResonantWaveforms();
     testFourthOrderLadderOnset();
+    testFourthOrderHighPass();
     testTwoPoleLadderLevels();
     testXpBandPassHeadroom();
     testEnhancer();
