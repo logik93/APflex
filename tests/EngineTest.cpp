@@ -1056,6 +1056,54 @@ void testFourthOrderLadderOnset()
     }
 }
 
+void testTwoPoleLadderLevels()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[resonance] = 90.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - .454f);
+
+    struct Probe { int mode; float amplitude; double sineRms, squareRms, tolerance; };
+    // Settled 1125 Hz measurements from the reference at 48 kHz.
+    constexpr std::array<Probe, 6> probes {{
+        {17, .0075f, .19383, .24383, .015},
+        {18, .0075f, .02402, .03040, .002},
+        {29, .0075f, .18777, .23786, .015},
+        {30, .0075f, .02345, .03000, .002},
+        {18, .4f, .32872, .35935, .065},
+        {29, .4f, 2.91375, 3.81553, .6},
+    }};
+    for (const auto& probe : probes)
+    {
+        engine.reset();
+        settings.values[filterType] = static_cast<float>(probe.mode);
+        engine.beginBlock(settings, {});
+        double sineEnergy = 0.0, squareEnergy = 0.0;
+        constexpr int settle = 2048, measure = 4096;
+        for (int n = 0; n < settle + measure; ++n)
+        {
+            const auto cycle = (n * 3) % 128;
+            const auto phase = 6.283185307179586 * cycle / 128.0;
+            float left = probe.amplitude * static_cast<float>(std::sin(phase));
+            float right = cycle == 0 ? 0.f : cycle <= 64 ? probe.amplitude : -probe.amplitude;
+            engine.process(left, right);
+            if (n >= settle)
+            {
+                sineEnergy += left * left;
+                squareEnergy += right * right;
+            }
+        }
+        require(std::abs(std::sqrt(sineEnergy / measure) - probe.sineRms) < probe.tolerance,
+                "The two-pole ladder matches the measured resonant sine level");
+        require(std::abs(std::sqrt(squareEnergy / measure) - probe.squareRms) < probe.tolerance,
+                "The two-pole ladder matches the measured resonant square level");
+    }
+}
+
 void testEnhancer()
 {
     auto settings = defaults();
@@ -1338,6 +1386,7 @@ int main()
     testHqLowPassGain();
     testHqResonantWaveforms();
     testFourthOrderLadderOnset();
+    testTwoPoleLadderLevels();
     testEnhancer();
     testFilterBeforeEnhancer();
     testMasterInitialGain();

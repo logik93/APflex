@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.4
+
+- Match the measured low-pass and high-pass taps of LP2 XP HQ, LP2 MG HQ, HP2 XP HQ and HP2 MG HQ using the oversampled feedback ladder.
+- Match the measured saturation at different input levels and allow the two XP modes to retain their larger wet peaks.
+- Add a sine and square regression at two input amplitudes and update the English manual.
+
 ## v0.3.3
 
 - Recalibrate LP4 XP HQ, LP4 MG HQ, BP4 XP HQ and BP4 MG HQ from isolated CamelSpace measurements.

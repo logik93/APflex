@@ -221,3 +221,8 @@ When you edit a Rate while a delay is playing, APflex adjusts the corresponding 
 ## Playback changes in v0.3.3
 
 LP4 and BP4 in the XP HQ and MG HQ families use updated feedback and Cutoff timing based on measurements of CamelSpace. Try FiltrPlucks or AComplex to hear the updated response. APflex applies it automatically to existing projects and imported presets while preserving the saved control values.
+
+
+## Playback changes in v0.3.4
+
+LP2 XP HQ, LP2 MG HQ, HP2 XP HQ and HP2 MG HQ use an updated resonant response. LP2 MG HQ rounds off louder resonant signals more gradually. LP2 XP HQ and HP2 XP HQ can produce larger wet peaks at high Resonance. Try PAN Ray Pan or DoubleVerb to hear the updated LP2 MG HQ response. Your saved settings, automation and imported presets carry over.

@@ -20,6 +20,7 @@ bool isSvfHq(int type) { return type == 15 || type == 21 || type == 27; }
 bool isK20Hq(int type) { return type == 16 || type == 22 || type == 28; }
 bool isWaveshaper(int type) { return type >= 12 && type <= 14; }
 bool isFourthOrderLadder(int type) { return type == 19 || type == 20 || type == 25 || type == 26; }
+bool isTwoPoleLadder(int type) { return type == 17 || type == 18 || type == 29 || type == 30; }
 
 float compressFatFilter(float sample, float damping)
 {
@@ -247,13 +248,18 @@ float Engine::Biquad::process(float input, const Coefficients& c)
     return static_cast<float>(y1);
 }
 
-std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, double feedback)
+std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, double feedback, double drive)
 {
     const auto loss = 1.0 - coefficient;
     const auto last = loss * (states[3] + coefficient * (states[2] + coefficient
         * (states[1] + coefficient * states[0])));
     const auto square = coefficient * coefficient;
     auto signal = (input - feedback * last) / (1.0 + feedback * square * square);
+    if (drive > 0.0)
+    {
+        const auto level = drive * signal;
+        signal /= std::sqrt(1.0 + level * level);
+    }
     std::array<double, 4> taps;
     for (std::size_t i = 0; i < states.size(); ++i)
     {
@@ -270,6 +276,22 @@ double Engine::Ladder::processFourthOrder(float input, double coefficient, doubl
     advance(input, coefficient, feedback);
     const auto taps = advance(input, coefficient, feedback);
     return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
+}
+
+double Engine::Ladder::processTwoPole(float input, double coefficient, double feedback,
+                                      double drive, bool highPass)
+{
+    const auto early = advance(input, coefficient, feedback, drive);
+    const auto late = advance(input, coefficient, feedback, drive);
+    if (!highPass)
+        return .975 * late[1];
+
+    // The high-pass tap subtracts the feedback and the first two low-pass stages.
+    const auto readHighPass = [input, feedback](const std::array<double, 4>& taps)
+    {
+        return input - feedback * taps[3] - 2.0 * taps[0] + taps[1];
+    };
+    return .25 * readHighPass(early) + .75 * readHighPass(late);
 }
 
 float Engine::Ladder::processBandPass2(float input, double coefficient, double feedback)
@@ -695,7 +717,7 @@ void Engine::updateControl()
         bandDamping = (2.f - 1.98f * resonanceAmount) * hqBandGain;
         return;
     }
-    if (isFourthOrderLadder(type) || type == 24)
+    if (isFourthOrderLadder(type) || isTwoPoleLadder(type) || type == 24)
     {
         // The ladder advances at twice the input rate.
         filterCoefficient = static_cast<float>(1.000024 * std::tan(tau * .25 * modulated / rate));
@@ -780,6 +802,15 @@ float Engine::processFilter(float input, int channel, int type)
     }
     if (type == 24)
         return ladders[channel].processBandPass2(input, g / (1.0 + g), .03958206 * settings[resonance]);
+    if (isTwoPoleLadder(type))
+    {
+        const auto amount = settings[resonance] * .01;
+        const auto xp = type == 17 || type == 29;
+        const auto drive = xp ? .28 + 1.65 * amount * amount : type == 18 ? .72 + .28 * amount : .15 * amount;
+        const auto output = ladders[channel].processTwoPole(input, g / (1.0 + g),
+            .03958 * settings[resonance], drive, type >= 29);
+        return static_cast<float>(output * (xp ? 1.0 + 7.92 * amount : 1.0));
+    }
     if (isFourthOrderLadder(type))
     {
         const auto resonanceAmount = settings[resonance] * .01;
@@ -797,7 +828,7 @@ float Engine::processFilter(float input, int channel, int type)
     if (type >= 17 && type <= 32)
     {
         // The entries here cover only the remaining calibrated parallel sections.
-        const auto index = type < 19 ? type - 17 : type == 23 ? 2 : type - 26;
+        const auto index = type == 23 ? 0 : type - 30;
         const auto& points = extendedFilterCalibration[index];
         const auto resonanceAmount = std::clamp(settings[resonance] * .01f, 0.f, .85f);
         const int lower = resonanceAmount < .5f ? 0 : 1;
@@ -973,7 +1004,7 @@ void Engine::process(float& left, float& right)
         else if (settings[filterOn] && type != 9)
             updateControl();
         controlCountdown = (type <= 8 || isWaveshaper(type) || isSvfHq(type) || isK20Hq(type)
-                            || isFourthOrderLadder(type) || type == 24 || type == 33) ? 15 : 7;
+                            || isFourthOrderLadder(type) || isTwoPoleLadder(type) || type == 24 || type == 33) ? 15 : 7;
     }
 
     float ring = 0.f;
@@ -1018,7 +1049,10 @@ void Engine::process(float& left, float& right)
             else if (type == 9)
                 wet = x * ring;
             else
-                wet = std::clamp(processFilter(x, c, type), -2.f, 2.f);
+            {
+                const auto wetLimit = type == 29 ? 8.f : type == 17 ? 4.f : 2.f;
+                wet = std::clamp(processFilter(x, c, type), -wetLimit, wetLimit);
+            }
             x = interpolate(x, wet, settings[filterMix] * .01f);
         }
     }
