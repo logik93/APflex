@@ -1011,6 +1011,51 @@ void testHqResonantWaveforms()
     }
 }
 
+void testFourthOrderLadderOnset()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[resonance] = 75.f;
+
+    constexpr std::array<int, 4> modes {19, 20, 25, 26};
+    constexpr std::array<float, 4> cutoffPositions {.60f, .82f, .60f, .82f};
+    constexpr std::array<float, 12> excitation {.15f, -.15f, -.15f, .15f};
+    // The first twelve samples of the original response at 48 kHz.
+    constexpr std::array<std::array<float, 12>, 4> reference {{
+        {.00013768f, .00101223f, .00244600f, .00318309f, .00283697f, .00189574f,
+         .00076367f, -.00033443f, -.00128467f, -.00203718f, -.00257754f, -.00291014f},
+        {.00017919f, .00114157f, .00216629f, .00171327f, .00015448f, -.00134933f,
+         -.00231698f, -.00268312f, -.00252458f, -.00196373f, -.00113970f, -.00019730f},
+        {.03447282f, .05785507f, -.02401496f, -.07792999f, -.04322562f, -.01542360f,
+         .00001881f, .00798066f, .01159512f, .01278910f, .01269324f, .01193501f},
+        {.01246119f, .01177147f, -.02343530f, -.02779199f, -.00158715f, .00892946f,
+         .01072530f, .00961242f, .00758776f, .00522874f, .00272640f, .00024224f}
+    }};
+    for (std::size_t c = 0; c < modes.size(); ++c)
+    {
+        engine.reset();
+        settings.values[filterType] = static_cast<float>(modes[c]);
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - cutoffPositions[c]);
+        engine.beginBlock(settings, {});
+        double error = 0.0, energy = 0.0;
+        for (std::size_t n = 0; n < excitation.size(); ++n)
+        {
+            float left = excitation[n], right = 0.f;
+            engine.process(left, right);
+            const auto target = reference[c][n];
+            const auto delta = left - target;
+            error += delta * delta;
+            energy += target * target;
+            require(right == 0.f, "The fourth-order ladder preserves independent stereo histories");
+        }
+        require(std::sqrt(error / energy) < .18, "The fourth-order ladder matches the measured response onset");
+    }
+}
+
 void testEnhancer()
 {
     auto settings = defaults();
@@ -1292,6 +1337,7 @@ int main()
     testLegacyBandpass();
     testHqLowPassGain();
     testHqResonantWaveforms();
+    testFourthOrderLadderOnset();
     testEnhancer();
     testFilterBeforeEnhancer();
     testMasterInitialGain();

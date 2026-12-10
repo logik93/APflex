@@ -216,3 +216,8 @@ Resonance controls the saturation curve of LP2 Fat, BP2 Fat and HP2 Fat. Cutoff 
 L Rate and R Rate are independent in Init and factory presets. In Sync, selecting a dotted or triplet division on one side leaves the other Rate as set. In Free, each side has its own time in milliseconds. If a saved project uses Follow Left for the right timing, it keeps that link. Turn R Rate to select a separate rhythm, or choose Straight, Triplet or Dotted with the host's Delay Right Timing parameter.
 
 When you edit a Rate while a delay is playing, APflex adjusts the corresponding echo buffer at its current position. This matches the measured behaviour of CamelSpace more closely during tempo or Rate changes.
+
+
+## Playback changes in v0.3.3
+
+LP4 and BP4 in the XP HQ and MG HQ families use updated feedback and Cutoff timing based on measurements of CamelSpace. Try FiltrPlucks or AComplex to hear the updated response. APflex applies it automatically to existing projects and imported presets while preserving the saved control values.

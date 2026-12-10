@@ -19,6 +19,7 @@ double wrap(double x) { return x - std::floor(x); }
 bool isSvfHq(int type) { return type == 15 || type == 21 || type == 27; }
 bool isK20Hq(int type) { return type == 16 || type == 22 || type == 28; }
 bool isWaveshaper(int type) { return type >= 12 && type <= 14; }
+bool isFourthOrderLadder(int type) { return type == 19 || type == 20 || type == 25 || type == 26; }
 
 float compressFatFilter(float sample, float damping)
 {
@@ -263,10 +264,12 @@ std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, 
     return taps;
 }
 
-float Engine::Ladder::process(float input, double coefficient, double feedback, bool bandPass)
+double Engine::Ladder::processFourthOrder(float input, double coefficient, double feedback, bool bandPass)
 {
+    // Both substeps see the same input. Read the taps after the second step.
+    advance(input, coefficient, feedback);
     const auto taps = advance(input, coefficient, feedback);
-    return static_cast<float>(bandPass ? 3.0 * (taps[1] - 2.0 * taps[2] + taps[3]) : taps[3]);
+    return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
 }
 
 float Engine::Ladder::processBandPass2(float input, double coefficient, double feedback)
@@ -692,9 +695,9 @@ void Engine::updateControl()
         bandDamping = (2.f - 1.98f * resonanceAmount) * hqBandGain;
         return;
     }
-    if (type == 24)
+    if (isFourthOrderLadder(type) || type == 24)
     {
-        // BP2 MG advances the ladder twice per input frame.
+        // The ladder advances at twice the input rate.
         filterCoefficient = static_cast<float>(1.000024 * std::tan(tau * .25 * modulated / rate));
         return;
     }
@@ -777,12 +780,19 @@ float Engine::processFilter(float input, int channel, int type)
     }
     if (type == 24)
         return ladders[channel].processBandPass2(input, g / (1.0 + g), .03958206 * settings[resonance]);
-    if (type == 19 || type == 20 || type == 25 || type == 26)
+    if (isFourthOrderLadder(type))
     {
-        const auto angle = .9965 * static_cast<double>(g);
-        const auto feedback = .0396 * settings[resonance];
-        const auto output = ladders[channel].process(input, angle / (1.0 + angle), feedback, type >= 25);
-        return static_cast<float>(output * ((type == 19 || type == 25) ? 1.0 + 2.0 * feedback : 1.0));
+        const auto resonanceAmount = settings[resonance] * .01;
+        const auto feedback = .03958 * settings[resonance];
+        const auto output = ladders[channel].processFourthOrder(input, g / (1.0 + g), feedback, type >= 25);
+        const auto xpGain = 1.0 + 7.92 * resonanceAmount;
+        switch (type)
+        {
+            case 19: return static_cast<float>(output * xpGain);
+            case 20: return static_cast<float>(output * .98);
+            case 25: return static_cast<float>(output * 2.85 * xpGain);
+            default: return static_cast<float>(output * 2.75);
+        }
     }
     if (type >= 17 && type <= 32)
     {
@@ -963,7 +973,7 @@ void Engine::process(float& left, float& right)
         else if (settings[filterOn] && type != 9)
             updateControl();
         controlCountdown = (type <= 8 || isWaveshaper(type) || isSvfHq(type) || isK20Hq(type)
-                            || type == 24 || type == 33) ? 15 : 7;
+                            || isFourthOrderLadder(type) || type == 24 || type == 33) ? 15 : 7;
     }
 
     float ring = 0.f;

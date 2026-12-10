@@ -75,7 +75,7 @@ private:
 
     struct Ladder
     {
-        float process(float input, double coefficient, double feedback, bool bandPass);
+        double processFourthOrder(float input, double coefficient, double feedback, bool bandPass);
         float processBandPass2(float input, double coefficient, double feedback);
         std::array<double, 4> advance(double input, double coefficient, double feedback);
         std::array<double, 4> states {};

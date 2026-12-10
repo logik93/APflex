@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.3
+
+- Recalibrate LP4 XP HQ, LP4 MG HQ, BP4 XP HQ and BP4 MG HQ from isolated CamelSpace measurements.
+- Advance the four-stage ladders twice per input frame and refresh Cutoff on the measured 16-frame clock.
+- Add a reference onset regression for all four modes and update the English manual.
+
 ## v0.3.2
 
 - Give Init and factory presets independent left and right Stereo Delay timing.
