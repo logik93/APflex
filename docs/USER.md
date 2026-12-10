@@ -226,3 +226,8 @@ LP4 and BP4 in the XP HQ and MG HQ families use updated feedback and Cutoff timi
 ## Playback changes in v0.3.4
 
 LP2 XP HQ, LP2 MG HQ, HP2 XP HQ and HP2 MG HQ use an updated resonant response. LP2 MG HQ rounds off louder resonant signals more gradually. LP2 XP HQ and HP2 XP HQ can produce larger wet peaks at high Resonance. Try PAN Ray Pan or DoubleVerb to hear the updated LP2 MG HQ response. Your saved settings, automation and imported presets carry over.
+
+
+## Playback changes in v0.3.5
+
+BP2 XP HQ follows the measured CamelSpace response more closely during Cutoff modulation. Try Lazy Auto-Wah, Wonk or SpiderDecay to hear the updated response. BP2 XP HQ and BP4 XP HQ can produce larger peaks on louder resonant signals. Saved parameter values and imported presets carry over, and Master Vol still controls the output level.

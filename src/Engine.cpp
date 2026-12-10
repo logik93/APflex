@@ -270,11 +270,11 @@ std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, 
     return taps;
 }
 
-double Engine::Ladder::processFourthOrder(float input, double coefficient, double feedback, bool bandPass)
+double Engine::Ladder::processFourthOrder(float input, double coefficient, double feedback, bool bandPass, double drive)
 {
     // Both substeps see the same input. Read the taps after the second step.
-    advance(input, coefficient, feedback);
-    const auto taps = advance(input, coefficient, feedback);
+    advance(input, coefficient, feedback, drive);
+    const auto taps = advance(input, coefficient, feedback, drive);
     return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
 }
 
@@ -294,17 +294,25 @@ double Engine::Ladder::processTwoPole(float input, double coefficient, double fe
     return .25 * readHighPass(early) + .75 * readHighPass(late);
 }
 
-float Engine::Ladder::processBandPass2(float input, double coefficient, double feedback)
+float Engine::Ladder::processBandPass2(float input, double coefficient, double feedback, double drive, bool xp)
 {
-    // The two substeps share the ladder's feedback. Their weighted output
-    // recovers the measured onset and the two-pole band-pass response.
+    const auto early = advance(interpolate(input, previousInput, .16423f), coefficient, feedback, drive);
+    previousInput = input;
+    const auto late = advance(input, coefficient, feedback, drive);
+    if (xp)
+    {
+        // Differences from the last tap make the XP readout reject DC.
+        const auto last = late[3];
+        return static_cast<float>(.1298 * (early[0] - last) + .2754 * (early[1] - last)
+            - .6098 * (early[2] - last) + .0793 * (early[3] - last)
+            + 1.3739 * (late[0] - last) - 1.8269 * (late[1] - last) + .6763 * (late[2] - last));
+    }
+
     const auto weightedTaps = [](const std::array<double, 4>& taps)
     {
         return 1.471001 * taps[0] - 1.633539 * taps[1] + .28929 * taps[2] - .128157 * taps[3];
     };
-    const auto firstHalf = weightedTaps(advance(interpolate(input, previousInput, .16423f), coefficient, feedback));
-    previousInput = input;
-    return static_cast<float>(firstHalf * .164234 + weightedTaps(advance(input, coefficient, feedback)) * .835766);
+    return static_cast<float>(weightedTaps(early) * .164234 + weightedTaps(late) * .835766);
 }
 
 void Engine::LfoRamp::retarget(float target, double sampleRate)
@@ -717,7 +725,7 @@ void Engine::updateControl()
         bandDamping = (2.f - 1.98f * resonanceAmount) * hqBandGain;
         return;
     }
-    if (isFourthOrderLadder(type) || isTwoPoleLadder(type) || type == 24)
+    if (isFourthOrderLadder(type) || isTwoPoleLadder(type) || type == 23 || type == 24)
     {
         // The ladder advances at twice the input rate.
         filterCoefficient = static_cast<float>(1.000024 * std::tan(tau * .25 * modulated / rate));
@@ -800,8 +808,15 @@ float Engine::processFilter(float input, int channel, int type)
             default: return input - low - hqBandGain * band;
         }
     }
-    if (type == 24)
-        return ladders[channel].processBandPass2(input, g / (1.0 + g), .03958206 * settings[resonance]);
+    if (type == 23 || type == 24)
+    {
+        const auto amount = settings[resonance] * .01;
+        const auto xp = type == 23;
+        const auto feedback = (xp ? .03958 : .03958206) * settings[resonance];
+        const auto output = ladders[channel].processBandPass2(input, g / (1.0 + g), feedback,
+            xp ? 1.65 * amount : 0.0, xp);
+        return output * static_cast<float>(xp ? 1.0 + 7.92 * amount : 1.0);
+    }
     if (isTwoPoleLadder(type))
     {
         const auto amount = settings[resonance] * .01;
@@ -815,7 +830,8 @@ float Engine::processFilter(float input, int channel, int type)
     {
         const auto resonanceAmount = settings[resonance] * .01;
         const auto feedback = .03958 * settings[resonance];
-        const auto output = ladders[channel].processFourthOrder(input, g / (1.0 + g), feedback, type >= 25);
+        const auto drive = type == 25 ? 2.1 * resonanceAmount * resonanceAmount : 0.0;
+        const auto output = ladders[channel].processFourthOrder(input, g / (1.0 + g), feedback, type >= 25, drive);
         const auto xpGain = 1.0 + 7.92 * resonanceAmount;
         switch (type)
         {
@@ -825,11 +841,10 @@ float Engine::processFilter(float input, int channel, int type)
             default: return static_cast<float>(output * 2.75);
         }
     }
-    if (type >= 17 && type <= 32)
+    if (type == 31 || type == 32)
     {
         // The entries here cover only the remaining calibrated parallel sections.
-        const auto index = type == 23 ? 0 : type - 30;
-        const auto& points = extendedFilterCalibration[index];
+        const auto& points = extendedFilterCalibration[type - 31];
         const auto resonanceAmount = std::clamp(settings[resonance] * .01f, 0.f, .85f);
         const int lower = resonanceAmount < .5f ? 0 : 1;
         const auto fraction = (resonanceAmount - (lower == 0 ? 0.f : .5f)) / (lower == 0 ? .5f : .35f);
@@ -1004,7 +1019,8 @@ void Engine::process(float& left, float& right)
         else if (settings[filterOn] && type != 9)
             updateControl();
         controlCountdown = (type <= 8 || isWaveshaper(type) || isSvfHq(type) || isK20Hq(type)
-                            || isFourthOrderLadder(type) || isTwoPoleLadder(type) || type == 24 || type == 33) ? 15 : 7;
+                            || isFourthOrderLadder(type) || isTwoPoleLadder(type)
+                            || type == 23 || type == 24 || type == 33) ? 15 : 7;
     }
 
     float ring = 0.f;
@@ -1050,7 +1066,7 @@ void Engine::process(float& left, float& right)
                 wet = x * ring;
             else
             {
-                const auto wetLimit = type == 29 ? 8.f : type == 17 ? 4.f : 2.f;
+                const auto wetLimit = type == 23 || type == 25 || type == 29 ? 8.f : type == 17 ? 4.f : 2.f;
                 wet = std::clamp(processFilter(x, c, type), -wetLimit, wetLimit);
             }
             x = interpolate(x, wet, settings[filterMix] * .01f);

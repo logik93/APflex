@@ -1069,11 +1069,12 @@ void testTwoPoleLadderLevels()
 
     struct Probe { int mode; float amplitude; double sineRms, squareRms, tolerance; };
     // Settled 1125 Hz measurements from the reference at 48 kHz.
-    constexpr std::array<Probe, 6> probes {{
+    constexpr std::array<Probe, 7> probes {{
         {17, .0075f, .19383, .24383, .015},
         {18, .0075f, .02402, .03040, .002},
         {29, .0075f, .18777, .23786, .015},
         {30, .0075f, .02345, .03000, .002},
+        {23, .0075f, .28602, .36009, .012},
         {18, .4f, .32872, .35935, .065},
         {29, .4f, 2.91375, 3.81553, .6},
     }};
@@ -1101,6 +1102,41 @@ void testTwoPoleLadderLevels()
                 "The two-pole ladder matches the measured resonant sine level");
         require(std::abs(std::sqrt(squareEnergy / measure) - probe.squareRms) < probe.tolerance,
                 "The two-pole ladder matches the measured resonant square level");
+    }
+}
+
+void testXpBandPassHeadroom()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[resonance] = 50.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - .454f);
+
+    // The original's settled 1125 Hz square peaks at 0.4 input amplitude.
+    constexpr std::array<int, 2> modes {23, 25};
+    constexpr std::array<float, 2> reference {2.77874f, 2.75488f};
+    for (std::size_t i = 0; i < modes.size(); ++i)
+    {
+        engine.reset();
+        settings.values[filterType] = static_cast<float>(modes[i]);
+        engine.beginBlock(settings, {});
+        float peak = 0.f;
+        for (int n = 0; n < 6144; ++n)
+        {
+            const auto cycle = (n * 3) % 128;
+            float left = 0.f;
+            float right = cycle == 0 ? 0.f : cycle <= 64 ? .4f : -.4f;
+            engine.process(left, right);
+            require(left == 0.f, "The XP band-pass ladder preserves independent stereo histories");
+            if (n >= 2048)
+                peak = std::max(peak, std::abs(right));
+        }
+        require(std::abs(peak - reference[i]) < .55f,
+                "The XP band-pass ladder retains the measured peak above the old wet ceiling");
     }
 }
 
@@ -1387,6 +1423,7 @@ int main()
     testHqResonantWaveforms();
     testFourthOrderLadderOnset();
     testTwoPoleLadderLevels();
+    testXpBandPassHeadroom();
     testEnhancer();
     testFilterBeforeEnhancer();
     testMasterInitialGain();

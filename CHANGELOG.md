@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.5
+
+- Rebuild BP2 XP HQ around the oversampled feedback ladder and match its measured band-pass taps.
+- Calibrate resonance-dependent saturation in BP2 XP HQ and BP4 XP HQ. Preserve wet peaks observed above the previous ceiling.
+- Add a reference headroom regression and update the English manual.
+
 ## v0.3.4
 
 - Match the measured low-pass and high-pass taps of LP2 XP HQ, LP2 MG HQ, HP2 XP HQ and HP2 MG HQ using the oversampled feedback ladder.

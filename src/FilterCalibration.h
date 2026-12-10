@@ -5,13 +5,7 @@ namespace apflex
 {
 // Parallel second-order responses fitted to public-interface impulse renders.
 // Each row contains feedthrough and two frequency, damping, low-pass, band-pass sections.
-inline constexpr float extendedFilterCalibration[3][3][9] {
-    // BP2 XP HQ
-    {
-        {0.017478998f, 0.99644244f, 2.000017f, -0.0174929f, 1.4480017f, 1.1863546f, 0.043486281f, 5.4145366e-06f, -5.9350664e-06f},
-        {0.086903386f, 0.85281879f, 0.3771572f, -2.2155763f, 1.718085f, 2.0118757f, 1.8212265f, 2.1286597f, 2.8373302f},
-        {0.13547969f, 0.95755085f, 0.087915078f, -3.0326953f, 2.8338503f, 2.1696684f, 1.7983973f, 2.8972554f, 3.9036154f},
-    },
+inline constexpr float extendedFilterCalibration[2][3][9] {
     // HP4 XP HQ
     {
         {0.95288091f, 0.7918601f, 1.8475081f, -2.9525466f, -2.1164994f, 1.3103449f, 1.950031f, 1.9992589f, -1.6200082f},
