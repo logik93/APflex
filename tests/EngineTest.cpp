@@ -361,6 +361,38 @@ void testSequencerControlGrid()
     require(processConstant(engine, 5000) == 0.f, "A tie to a muted step does not extend the preceding step");
 }
 
+void testTripletPatternBoundary()
+{
+    auto settings = defaults();
+    settings.values[length] = 2.f;
+    settings.values[lengthFeel] = 1.f;
+    settings.values[attack] = settings.values[decay] = 0.f;
+    settings.values[sustain] = 100.f;
+    settings.patterns[0].routes[gate] = settings.patterns[1].routes[gate] = true;
+    settings.patterns[0].levels.fill(1.f);
+    settings.patterns[1].levels.fill(.25f);
+    settings.patterns[0].ties.fill(true);
+    settings.patterns[1].ties.fill(true);
+    Engine engine;
+    engine.prepare(rate);
+
+    // A half-bar triplet at 120 BPM lasts exactly 32,000 frames. Its new
+    // value is the right endpoint of the preceding 64-frame control ramp.
+    constexpr int midpoint = 31968;
+    for (const int blockSize : {256, 173})
+    {
+        engine.reset();
+        float output = 0.f;
+        for (int offset = 0; offset <= midpoint; offset += blockSize)
+        {
+            engine.beginBlock(settings, {120, 4, offset / 24000., true, true});
+            output = processConstant(engine, std::min(blockSize, midpoint + 1 - offset));
+        }
+        require(std::abs(output - .625f) < 2.e-6f,
+                "The sequencer reaches the next triplet pattern at an exact control-grid boundary");
+    }
+}
+
 void testEchoAndReset()
 {
     auto s = defaults();
@@ -1674,6 +1706,7 @@ int main()
     testSwingAndRelease();
     testSequenceEditingAndEnvelope();
     testSequencerControlGrid();
+    testTripletPatternBoundary();
     testFilterLfoControlRamp();
     testBandPassCoefficientChanges();
     testRingCarrierStartup();

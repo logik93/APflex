@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.11
+
+- Correct sequencer timing when a triplet pattern ends exactly on the control grid.
+- Keep on-grid pattern endpoints stable across host block sizes and update the English manual.
+
 ## v0.3.10
 
 - Match the level-dependent BP2 MG HQ response at high Resonance.

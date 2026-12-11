@@ -548,9 +548,10 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     settings = newSettings;
     bpm = std::clamp(time.bpm, 20.0, 400.0);
     beatIncrement = bpm / (60.0 * rate);
+    const auto feel = static_cast<int>(settings[lengthFeel]);
+    const auto patternTiming = feel == 1 ? 2.0 / 3.0 : static_cast<double>(timing[feel]);
     beatsPerPattern = std::clamp(time.beatsPerBar, .25, 32.0)
-                    * std::ldexp(1.0, static_cast<int>(settings[length]) - 3)
-                    * timing[static_cast<int>(settings[lengthFeel])];
+                    * std::ldexp(1.0, static_cast<int>(settings[length]) - 3) * patternTiming;
     const bool positioned = time.playing && time.hasPosition;
     const bool seek = positioned && (!wasPositioned || std::abs(time.beat - beat) > .25);
     if (positioned)
@@ -701,6 +702,10 @@ float Engine::sequence(Destination destination, double position, Playheads* head
         return destination == gate ? 1.f : .5f;
     }
 
+    // Keep an on-grid pattern endpoint in the new cycle despite PPQ roundoff.
+    const auto boundary = std::round(position);
+    if (std::abs(position - boundary) < 1.e-10)
+        position = boundary;
     const auto cycle = std::floor(position);
     const auto index = static_cast<int>(std::fmod(cycle, std::max(1, route.count)));
     const auto actualPattern = route.triggered >= 0 ? route.triggered

@@ -253,3 +253,7 @@ LP2 Fat follows the measured CamelSpace response more closely while Cutoff sweep
 ## Playback changes in v0.3.10
 
 BP2 MG HQ follows the measured CamelSpace response more closely at high Resonance, especially when Cutoff moves while the filter is ringing. Try FiltrEchos to hear the change. Resonant audio can produce larger peaks in this mode. Use Master Vol to set the final output level. Saved settings and imported programs use the updated response automatically.
+
+## Playback changes in v0.3.11
+
+Triplet patterns now hand off to the next pattern at the intended beat when a loop reaches a sequencer control point. FiltrEchos sounds closer to CamelSpace at 120 BPM. The timing correction applies to Gate, Auto Pan and Filter Mod sequences in saved and imported projects.

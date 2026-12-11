@@ -47,29 +47,29 @@ endobj
 endobj
 10 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 61 0 R /Fit ] /Rect [ 54 281.8898 541.2756 298.8898 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 63 0 R /Fit ] /Rect [ 54 281.8898 541.2756 298.8898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 11 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 85 0 R /Fit ] /Rect [ 54 252.8898 541.2756 269.8898 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 88 0 R /Fit ] /Rect [ 54 252.8898 541.2756 269.8898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 12 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 94 0 R /Fit ] /Rect [ 54 223.8898 541.2756 240.8898 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 97 0 R /Fit ] /Rect [ 54 223.8898 541.2756 240.8898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 13 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/releases/tag/v0.3.10)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/releases/tag/v0.3.11)
 >> /Border [ 0 0 0 ] /Rect [ 54 51 228 66 ] /Subtype /Link /Type /Annot
 >>
 endobj
 14 0 obj
 <<
-/Annots [ 4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R ] /Contents 108 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
+/Annots [ 4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R ] /Contents 111 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -80,7 +80,7 @@ endobj
 15 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/releases/tag/v0.3.10)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/releases/tag/v0.3.11)
 >> /Border [ 0 0 0 ] /Rect [ 282.2192 631.1498 354.4368 644.5898 ] /Subtype /Link /Type /Annot
 >>
 endobj
@@ -96,7 +96,7 @@ endobj
 endobj
 18 0 obj
 <<
-/Annots [ 15 0 R ] /Contents 109 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
+/Annots [ 15 0 R ] /Contents 112 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -114,7 +114,7 @@ s4IA0!"_al8O`[\!<<*#!!*'"s4[N@!!30%!W`<'!WiE)!WiE*"Tni/!s8`1"9Sf4"pYA<"pYA=#n%%F
 endobj
 20 0 obj
 <<
-/Contents 110 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
+/Contents 113 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ] /XObject <<
 /FormXob.b6c0dcac498a7624224e51dc06ff60b3 19 0 R
 >>
@@ -126,7 +126,7 @@ endobj
 endobj
 21 0 obj
 <<
-/Contents 111 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
+/Contents 114 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 /Trans <<
 
@@ -136,7 +136,7 @@ endobj
 endobj
 22 0 obj
 <<
-/Contents 112 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
+/Contents 115 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 /Trans <<
 
@@ -147,20 +147,20 @@ endobj
 23 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Appearance.h#L64-L75)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Appearance.h#L64-L75)
 >> /Border [ 0 0 0 ] /Rect [ 60 207.0498 158.3472 220.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 24 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Appearance.h#L311-L322)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Appearance.h#L311-L322)
 >> /Border [ 0 0 0 ] /Rect [ 167.688 207.0498 233.6672 220.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 25 0 obj
 <<
-/Annots [ 23 0 R 24 0 R ] /Contents 113 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
+/Annots [ 23 0 R 24 0 R ] /Contents 116 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -171,105 +171,105 @@ endobj
 26 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Processor.cpp#L234-L245)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Processor.cpp#L234-L245)
 >> /Border [ 0 0 0 ] /Rect [ 60 598.9498 170.1744 612.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 27 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Processor.cpp#L250-L261)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Processor.cpp#L250-L261)
 >> /Border [ 0 0 0 ] /Rect [ 179.5152 598.9498 231.808 612.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 28 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Processor.cpp#L257-L268)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Processor.cpp#L257-L268)
 >> /Border [ 0 0 0 ] /Rect [ 241.1488 598.9498 299.0416 612.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 29 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L465-L476)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L465-L476)
 >> /Border [ 0 0 0 ] /Rect [ 308.3824 598.9498 403.0112 612.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 30 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L516-L527)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L516-L527)
 >> /Border [ 0 0 0 ] /Rect [ 60 409.0498 167.072 422.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 31 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L675-L686)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L676-L687)
 >> /Border [ 0 0 0 ] /Rect [ 176.4128 409.0498 234.2944 422.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 32 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L694-L705)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L695-L706)
 >> /Border [ 0 0 0 ] /Rect [ 243.6352 409.0498 290.328 422.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 33 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Processor.cpp#L495-L506)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Processor.cpp#L495-L506)
 >> /Border [ 0 0 0 ] /Rect [ 299.6688 409.0498 368.1344 422.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 34 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Parameters.h#L36-L47)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Parameters.h#L36-L47)
 >> /Border [ 0 0 0 ] /Rect [ 60 291.5498 165.8176 304.9898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 35 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Processor.cpp#L586-L597)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Processor.cpp#L586-L597)
 >> /Border [ 0 0 0 ] /Rect [ 175.1584 291.5498 239.2784 304.9898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 36 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/LegacyPreset.cpp#L208-L219)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/LegacyPreset.cpp#L208-L219)
 >> /Border [ 0 0 0 ] /Rect [ 248.6192 291.5498 347.6048 304.9898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 37 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Editor.cpp#L1644-L1655)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Editor.cpp#L1644-L1655)
 >> /Border [ 0 0 0 ] /Rect [ 356.9456 291.5498 400.5136 304.9898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 38 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/ReferenceControls.h#L30-L41)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/ReferenceControls.h#L30-L41)
 >> /Border [ 0 0 0 ] /Rect [ 60 141.8498 136.552 155.2898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 39 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/ReferenceControls.h#L47-L58)
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/ReferenceControls.h#L47-L58)
 >> /Border [ 0 0 0 ] /Rect [ 145.8928 141.8498 228.6832 155.2898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 40 0 obj
 <<
 /Annots [ 26 0 R 27 0 R 28 0 R 29 0 R 30 0 R 31 0 R 32 0 R 33 0 R 34 0 R 35 0 R 
-  36 0 R 37 0 R 38 0 R 39 0 R ] /Contents 114 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
+  36 0 R 37 0 R 38 0 R 39 0 R ] /Contents 117 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -280,386 +280,342 @@ endobj
 41 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L117-L128)
->> /Border [ 0 0 0 ] /Rect [ 318.3392 555.0498 433.4864 568.4898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L117-L128)
+>> /Border [ 0 0 0 ] /Rect [ 299.064 538.9498 414.2112 552.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 42 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L378-L389)
->> /Border [ 0 0 0 ] /Rect [ 442.8272 555.0498 504.4384 568.4898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L378-L389)
+>> /Border [ 0 0 0 ] /Rect [ 423.552 538.9498 485.1632 552.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 43 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L264-L275)
->> /Border [ 0 0 0 ] /Rect [ 60 340.9498 151.504 354.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L364-L375)
+>> /Border [ 0 0 0 ] /Rect [ 494.504 538.9498 525.6176 552.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 44 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L283-L294)
->> /Border [ 0 0 0 ] /Rect [ 160.8448 340.9498 244.2736 354.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L364-L375)
+>> /Border [ 0 0 0 ] /Rect [ 60 522.8498 150.2608 536.2898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 45 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L314-L325)
->> /Border [ 0 0 0 ] /Rect [ 253.6144 340.9498 355.7024 354.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L264-L275)
+>> /Border [ 0 0 0 ] /Rect [ 60 308.7498 151.504 322.1898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 46 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L322-L333)
->> /Border [ 0 0 0 ] /Rect [ 365.0432 340.9498 435.3792 354.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L283-L294)
+>> /Border [ 0 0 0 ] /Rect [ 160.8448 308.7498 244.2736 322.1898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 47 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L338-L349)
->> /Border [ 0 0 0 ] /Rect [ 444.72 340.9498 490.7856 354.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L314-L325)
+>> /Border [ 0 0 0 ] /Rect [ 253.6144 308.7498 355.7024 322.1898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 48 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L355-L366)
->> /Border [ 0 0 0 ] /Rect [ 500.1264 340.9498 521.2944 354.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L322-L333)
+>> /Border [ 0 0 0 ] /Rect [ 365.0432 308.7498 435.3792 322.1898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 49 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L355-L366)
->> /Border [ 0 0 0 ] /Rect [ 60 324.8498 104.8224 338.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L338-L349)
+>> /Border [ 0 0 0 ] /Rect [ 444.72 308.7498 490.7856 322.1898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 50 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L234-L245)
->> /Border [ 0 0 0 ] /Rect [ 114.1632 324.8498 183.8832 338.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L355-L366)
+>> /Border [ 0 0 0 ] /Rect [ 500.1264 308.7498 521.2944 322.1898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 51 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L777-L788)
->> /Border [ 0 0 0 ] /Rect [ 193.224 324.8498 283.496 338.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L355-L366)
+>> /Border [ 0 0 0 ] /Rect [ 60 292.6498 104.8224 306.0898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 52 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L29-L40)
->> /Border [ 0 0 0 ] /Rect [ 292.8368 324.8498 361.3136 338.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L234-L245)
+>> /Border [ 0 0 0 ] /Rect [ 114.1632 292.6498 183.8832 306.0898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 53 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L274-L285)
->> /Border [ 0 0 0 ] /Rect [ 370.6544 324.8498 437.272 338.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L782-L793)
+>> /Border [ 0 0 0 ] /Rect [ 193.224 292.6498 283.496 306.0898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 54 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L429-L440)
->> /Border [ 0 0 0 ] /Rect [ 446.6128 324.8498 526.2672 338.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L29-L40)
+>> /Border [ 0 0 0 ] /Rect [ 292.8368 292.6498 361.3136 306.0898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 55 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L1012-L1023)
->> /Border [ 0 0 0 ] /Rect [ 60 308.7498 112.9088 322.1898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L274-L285)
+>> /Border [ 0 0 0 ] /Rect [ 370.6544 292.6498 437.272 306.0898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 56 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L158-L169)
->> /Border [ 0 0 0 ] /Rect [ 60 110.7498 162.088 124.1898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L429-L440)
+>> /Border [ 0 0 0 ] /Rect [ 446.6128 292.6498 526.2672 306.0898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 57 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L199-L210)
->> /Border [ 0 0 0 ] /Rect [ 171.4288 110.7498 224.3376 124.1898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L1017-L1028)
+>> /Border [ 0 0 0 ] /Rect [ 60 276.5498 112.9088 289.9898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 58 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/MeasuredReverb.cpp#L228-L239)
->> /Border [ 0 0 0 ] /Rect [ 233.6784 110.7498 323.312 124.1898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L158-L169)
+>> /Border [ 0 0 0 ] /Rect [ 60 78.54976 162.088 91.98976 ] /Subtype /Link /Type /Annot
 >>
 endobj
 59 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/MeasuredReverb.cpp#L189-L200)
->> /Border [ 0 0 0 ] /Rect [ 332.6528 110.7498 396.1344 124.1898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L199-L210)
+>> /Border [ 0 0 0 ] /Rect [ 171.4288 78.54976 224.3376 91.98976 ] /Subtype /Link /Type /Annot
 >>
 endobj
 60 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Processor.cpp#L319-L330)
->> /Border [ 0 0 0 ] /Rect [ 405.4752 110.7498 470.8272 124.1898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/MeasuredReverb.cpp#L228-L239)
+>> /Border [ 0 0 0 ] /Rect [ 233.6784 78.54976 323.312 91.98976 ] /Subtype /Link /Type /Annot
 >>
 endobj
 61 0 obj
 <<
-/Annots [ 41 0 R 42 0 R 43 0 R 44 0 R 45 0 R 46 0 R 47 0 R 48 0 R 49 0 R 50 0 R 
-  51 0 R 52 0 R 53 0 R 54 0 R 55 0 R 56 0 R 57 0 R 58 0 R 59 0 R 60 0 R ] /Contents 115 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 
-  /Trans <<
-
->> /Type /Page
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/MeasuredReverb.cpp#L189-L200)
+>> /Border [ 0 0 0 ] /Rect [ 332.6528 78.54976 396.1344 91.98976 ] /Subtype /Link /Type /Annot
 >>
 endobj
 62 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L1225-L1236)
->> /Border [ 0 0 0 ] /Rect [ 60 615.0498 182.0016 628.4898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Processor.cpp#L319-L330)
+>> /Border [ 0 0 0 ] /Rect [ 405.4752 78.54976 470.8272 91.98976 ] /Subtype /Link /Type /Annot
 >>
 endobj
 63 0 obj
 <<
-/A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L1004-L1015)
->> /Border [ 0 0 0 ] /Rect [ 191.3424 615.0498 241.7424 628.4898 ] /Subtype /Link /Type /Annot
+/Annots [ 41 0 R 42 0 R 43 0 R 44 0 R 45 0 R 46 0 R 47 0 R 48 0 R 49 0 R 50 0 R 
+  51 0 R 52 0 R 53 0 R 54 0 R 55 0 R 56 0 R 57 0 R 58 0 R 59 0 R 60 0 R 
+  61 0 R 62 0 R ] /Contents 118 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 
+  /Trans <<
+
+>> /Type /Page
 >>
 endobj
 64 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/docs/TECHNICAL.md#lp2-fat-history-during-cutoff-changes-in-v039)
->> /Border [ 0 0 0 ] /Rect [ 282.88 481.4498 399.2816 494.8898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L1230-L1241)
+>> /Border [ 0 0 0 ] /Rect [ 60 615.0498 182.0016 628.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 65 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/docs/TECHNICAL.md#oversampled-state-variable-filters-in-v038)
->> /Border [ 0 0 0 ] /Rect [ 313.9824 465.3498 432.8592 478.7898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L1009-L1020)
+>> /Border [ 0 0 0 ] /Rect [ 191.3424 615.0498 241.7424 628.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 66 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/docs/TECHNICAL.md#bp2-mg-hq-at-high-resonance-in-v0310)
->> /Border [ 0 0 0 ] /Rect [ 301.5392 449.2498 440.9568 462.6898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/docs/TECHNICAL.md#lp2-fat-history-during-cutoff-changes-in-v039)
+>> /Border [ 0 0 0 ] /Rect [ 282.88 481.4498 399.2816 494.8898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 67 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/docs/TECHNICAL.md)
->> /Border [ 0 0 0 ] /Rect [ 315.2256 417.0498 389.9296 430.4898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/docs/TECHNICAL.md#oversampled-state-variable-filters-in-v038)
+>> /Border [ 0 0 0 ] /Rect [ 313.9824 465.3498 432.8592 478.7898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 68 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1335-L1346)
->> /Border [ 0 0 0 ] /Rect [ 60 392.9498 187.5444 406.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/docs/TECHNICAL.md#bp2-mg-hq-at-high-resonance-in-v0310)
+>> /Border [ 0 0 0 ] /Rect [ 301.5392 449.2498 440.9568 462.6898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 69 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1384-L1395)
->> /Border [ 0 0 0 ] /Rect [ 196.9312 392.9498 322.5357 406.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/docs/TECHNICAL.md#triplet-pattern-timing-in-v0311)
+>> /Border [ 0 0 0 ] /Rect [ 488.8704 433.1498 516.2544 446.5898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 70 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1058-L1069)
->> /Border [ 0 0 0 ] /Rect [ 332.0144 392.9498 460.6293 406.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/docs/TECHNICAL.md#triplet-pattern-timing-in-v0311)
+>> /Border [ 0 0 0 ] /Rect [ 60 417.0498 167.0496 430.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 71 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1184-L1195)
->> /Border [ 0 0 0 ] /Rect [ 470.2 392.9498 535.2986 406.3898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1367-L1378)
+>> /Border [ 0 0 0 ] /Rect [ 60 392.9498 187.5444 406.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 72 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1184-L1195)
->> /Border [ 0 0 0 ] /Rect [ 60 376.8498 112.2816 390.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1416-L1427)
+>> /Border [ 0 0 0 ] /Rect [ 196.9312 392.9498 322.5357 406.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 73 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1280-L1291)
->> /Border [ 0 0 0 ] /Rect [ 121.6224 376.8498 198.8016 390.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1090-L1101)
+>> /Border [ 0 0 0 ] /Rect [ 332.0144 392.9498 460.6293 406.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 74 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1229-L1240)
->> /Border [ 0 0 0 ] /Rect [ 208.1424 376.8498 335.128 390.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1216-L1227)
+>> /Border [ 0 0 0 ] /Rect [ 470.2 392.9498 535.2986 406.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 75 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1120-L1131)
->> /Border [ 0 0 0 ] /Rect [ 344.4688 376.8498 473.3024 390.2898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1216-L1227)
+>> /Border [ 0 0 0 ] /Rect [ 60 376.8498 112.2816 390.2898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 76 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/src/Engine.cpp#L253-L264)
->> /Border [ 0 0 0 ] /Rect [ 60 243.2498 144.0224 256.6898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1312-L1323)
+>> /Border [ 0 0 0 ] /Rect [ 121.6224 376.8498 198.8016 390.2898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 77 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L155-L166)
->> /Border [ 0 0 0 ] /Rect [ 153.3632 243.2498 261.0512 256.6898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1261-L1272)
+>> /Border [ 0 0 0 ] /Rect [ 208.1424 376.8498 335.128 390.2898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 78 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L832-L843)
->> /Border [ 0 0 0 ] /Rect [ 270.392 243.2498 394.264 256.6898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1152-L1163)
+>> /Border [ 0 0 0 ] /Rect [ 344.4688 376.8498 473.3024 390.2898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 79 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L875-L886)
->> /Border [ 0 0 0 ] /Rect [ 403.6048 243.2498 484.5248 256.6898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/src/Engine.cpp#L253-L264)
+>> /Border [ 0 0 0 ] /Rect [ 60 243.2498 144.0224 256.6898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 80 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L875-L886)
->> /Border [ 0 0 0 ] /Rect [ 60 227.1498 112.2816 240.5898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L155-L166)
+>> /Border [ 0 0 0 ] /Rect [ 153.3632 243.2498 261.0512 256.6898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 81 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L919-L930)
->> /Border [ 0 0 0 ] /Rect [ 121.6224 227.1498 288.4464 240.5898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L864-L875)
+>> /Border [ 0 0 0 ] /Rect [ 270.392 243.2498 394.264 256.6898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 82 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L243-L254)
->> /Border [ 0 0 0 ] /Rect [ 297.7872 227.1498 455.8864 240.5898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L907-L918)
+>> /Border [ 0 0 0 ] /Rect [ 403.6048 243.2498 484.5248 256.6898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 83 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L537-L548)
->> /Border [ 0 0 0 ] /Rect [ 465.2272 227.1498 495.0976 240.5898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L907-L918)
+>> /Border [ 0 0 0 ] /Rect [ 60 227.1498 112.2816 240.5898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 84 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L537-L548)
->> /Border [ 0 0 0 ] /Rect [ 60 211.0498 163.9472 224.4898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L951-L962)
+>> /Border [ 0 0 0 ] /Rect [ 121.6224 227.1498 288.4464 240.5898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 85 0 obj
 <<
-/Annots [ 62 0 R 63 0 R 64 0 R 65 0 R 66 0 R 67 0 R 68 0 R 69 0 R 70 0 R 71 0 R 
-  72 0 R 73 0 R 74 0 R 75 0 R 76 0 R 77 0 R 78 0 R 79 0 R 80 0 R 81 0 R 
-  82 0 R 83 0 R 84 0 R ] /Contents 116 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 
-  /Trans <<
-
->> /Type /Page
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L243-L254)
+>> /Border [ 0 0 0 ] /Rect [ 297.7872 227.1498 455.8864 240.5898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 86 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L1671-L1682)
->> /Border [ 0 0 0 ] /Rect [ 60 477.7498 193.8288 491.1898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L569-L580)
+>> /Border [ 0 0 0 ] /Rect [ 465.2272 227.1498 495.0976 240.5898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 87 0 obj
 <<
 /A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/EngineTest.cpp#L328-L339)
->> /Border [ 0 0 0 ] /Rect [ 203.1696 477.7498 279.7216 491.1898 ] /Subtype /Link /Type /Annot
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L569-L580)
+>> /Border [ 0 0 0 ] /Rect [ 60 211.0498 163.9472 224.4898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 88 0 obj
 <<
-/A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/tests/FormatTest.cpp#L412-L419)
->> /Border [ 0 0 0 ] /Rect [ 289.0624 477.7498 393.6256 491.1898 ] /Subtype /Link /Type /Annot
->>
-endobj
-89 0 obj
-<<
-/A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/.github/workflows/build-release.yml#L17-L28)
->> /Border [ 0 0 0 ] /Rect [ 402.9664 477.7498 461.464 491.1898 ] /Subtype /Link /Type /Annot
->>
-endobj
-90 0 obj
-<<
-/A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/docs/MANUAL.md)
->> /Border [ 0 0 0 ] /Rect [ 60 252.9498 133.4496 266.3898 ] /Subtype /Link /Type /Annot
->>
-endobj
-91 0 obj
-<<
-/A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/scripts/build-manual.py#L235-L246)
->> /Border [ 0 0 0 ] /Rect [ 142.7904 252.9498 216.24 266.3898 ] /Subtype /Link /Type /Annot
->>
-endobj
-92 0 obj
-<<
-/A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/scripts/package.py#L19-L30)
->> /Border [ 0 0 0 ] /Rect [ 225.5808 252.9498 308.3824 266.3898 ] /Subtype /Link /Type /Annot
->>
-endobj
-93 0 obj
-<<
-/A <<
-/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.10/LICENSE)
->> /Border [ 0 0 0 ] /Rect [ 317.7232 252.9498 356.3184 266.3898 ] /Subtype /Link /Type /Annot
->>
-endobj
-94 0 obj
-<<
-/Annots [ 86 0 R 87 0 R 88 0 R 89 0 R 90 0 R 91 0 R 92 0 R 93 0 R ] /Contents 117 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 107 0 R /Resources <<
+/Annots [ 64 0 R 65 0 R 66 0 R 67 0 R 68 0 R 69 0 R 70 0 R 71 0 R 72 0 R 73 0 R 
+  74 0 R 75 0 R 76 0 R 77 0 R 78 0 R 79 0 R 80 0 R 81 0 R 82 0 R 83 0 R 
+  84 0 R 85 0 R 86 0 R 87 0 R ] /Contents 119 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -667,73 +623,139 @@ endobj
 >> /Type /Page
 >>
 endobj
+89 0 obj
+<<
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L1703-L1714)
+>> /Border [ 0 0 0 ] /Rect [ 60 477.7498 193.8288 491.1898 ] /Subtype /Link /Type /Annot
+>>
+endobj
+90 0 obj
+<<
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/EngineTest.cpp#L328-L339)
+>> /Border [ 0 0 0 ] /Rect [ 203.1696 477.7498 279.7216 491.1898 ] /Subtype /Link /Type /Annot
+>>
+endobj
+91 0 obj
+<<
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/tests/FormatTest.cpp#L412-L419)
+>> /Border [ 0 0 0 ] /Rect [ 289.0624 477.7498 393.6256 491.1898 ] /Subtype /Link /Type /Annot
+>>
+endobj
+92 0 obj
+<<
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/.github/workflows/build-release.yml#L17-L28)
+>> /Border [ 0 0 0 ] /Rect [ 402.9664 477.7498 461.464 491.1898 ] /Subtype /Link /Type /Annot
+>>
+endobj
+93 0 obj
+<<
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/docs/MANUAL.md)
+>> /Border [ 0 0 0 ] /Rect [ 60 252.9498 133.4496 266.3898 ] /Subtype /Link /Type /Annot
+>>
+endobj
+94 0 obj
+<<
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/scripts/build-manual.py#L235-L246)
+>> /Border [ 0 0 0 ] /Rect [ 142.7904 252.9498 216.24 266.3898 ] /Subtype /Link /Type /Annot
+>>
+endobj
 95 0 obj
 <<
-/Outlines 97 0 R /PageMode /UseNone /Pages 107 0 R /Type /Catalog
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/scripts/package.py#L19-L30)
+>> /Border [ 0 0 0 ] /Rect [ 225.5808 252.9498 308.3824 266.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 96 0 obj
 <<
-/Author (wavelogik) /CreationDate (D:20000101000000+00'00') /Creator (\(unspecified\)) /Keywords () /ModDate (D:20000101000000+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
-  /Subject (Operation, DSP, compatibility, and release engineering) /Title (APflex v0.3.10 User & Engineering Manual) /Trapped /False
+/A <<
+/S /URI /Type /Action /URI (https://github.com/logik93/APflex/blob/v0.3.11/LICENSE)
+>> /Border [ 0 0 0 ] /Rect [ 317.7232 252.9498 356.3184 266.3898 ] /Subtype /Link /Type /Annot
 >>
 endobj
 97 0 obj
 <<
-/Count 9 /First 98 0 R /Last 106 0 R /Type /Outlines
+/Annots [ 89 0 R 90 0 R 91 0 R 92 0 R 93 0 R 94 0 R 95 0 R 96 0 R ] /Contents 120 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 110 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 
+  /Trans <<
+
+>> /Type /Page
 >>
 endobj
 98 0 obj
 <<
-/Dest [ 18 0 R /Fit ] /Next 99 0 R /Parent 97 0 R /Title (Install and make your first rhythm)
+/Outlines 100 0 R /PageMode /UseNone /Pages 110 0 R /Type /Catalog
 >>
 endobj
 99 0 obj
 <<
-/Dest [ 20 0 R /Fit ] /Next 100 0 R /Parent 97 0 R /Prev 98 0 R /Title (Find your way around the editor)
+/Author (wavelogik) /CreationDate (D:20000101000000+00'00') /Creator (\(unspecified\)) /Keywords () /ModDate (D:20000101000000+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (Operation, DSP, compatibility, and release engineering) /Title (APflex v0.3.11 User & Engineering Manual) /Trapped /False
 >>
 endobj
 100 0 obj
 <<
-/Dest [ 21 0 R /Fit ] /Next 101 0 R /Parent 97 0 R /Prev 99 0 R /Title (Program movement and control it live)
+/Count 9 /First 101 0 R /Last 109 0 R /Type /Outlines
 >>
 endobj
 101 0 obj
 <<
-/Dest [ 22 0 R /Fit ] /Next 102 0 R /Parent 97 0 R /Prev 100 0 R /Title (Shape the sound and tails)
+/Dest [ 18 0 R /Fit ] /Next 102 0 R /Parent 100 0 R /Title (Install and make your first rhythm)
 >>
 endobj
 102 0 obj
 <<
-/Dest [ 25 0 R /Fit ] /Next 103 0 R /Parent 97 0 R /Prev 101 0 R /Title (Save, find, and migrate sounds)
+/Dest [ 20 0 R /Fit ] /Next 103 0 R /Parent 100 0 R /Prev 101 0 R /Title (Find your way around the editor)
 >>
 endobj
 103 0 obj
 <<
-/Dest [ 40 0 R /Fit ] /Next 104 0 R /Parent 97 0 R /Prev 102 0 R /Title (Engineering \267 host, state, and timing)
+/Dest [ 21 0 R /Fit ] /Next 104 0 R /Parent 100 0 R /Prev 102 0 R /Title (Program movement and control it live)
 >>
 endobj
 104 0 obj
 <<
-/Dest [ 61 0 R /Fit ] /Next 105 0 R /Parent 97 0 R /Prev 103 0 R /Title (Engineering \267 signal path and calibration)
+/Dest [ 22 0 R /Fit ] /Next 105 0 R /Parent 100 0 R /Prev 103 0 R /Title (Shape the sound and tails)
 >>
 endobj
 105 0 obj
 <<
-/Dest [ 85 0 R /Fit ] /Next 106 0 R /Parent 97 0 R /Prev 104 0 R /Title (Engineering \267 measuring fidelity)
+/Dest [ 25 0 R /Fit ] /Next 106 0 R /Parent 100 0 R /Prev 104 0 R /Title (Save, find, and migrate sounds)
 >>
 endobj
 106 0 obj
 <<
-/Dest [ 94 0 R /Fit ] /Parent 97 0 R /Prev 105 0 R /Title (Engineering \267 build, validate, and release)
+/Dest [ 40 0 R /Fit ] /Next 107 0 R /Parent 100 0 R /Prev 105 0 R /Title (Engineering \267 host, state, and timing)
 >>
 endobj
 107 0 obj
 <<
-/Count 10 /Kids [ 14 0 R 18 0 R 20 0 R 21 0 R 22 0 R 25 0 R 40 0 R 61 0 R 85 0 R 94 0 R ] /Type /Pages
+/Dest [ 63 0 R /Fit ] /Next 108 0 R /Parent 100 0 R /Prev 106 0 R /Title (Engineering \267 signal path and calibration)
 >>
 endobj
 108 0 obj
+<<
+/Dest [ 88 0 R /Fit ] /Next 109 0 R /Parent 100 0 R /Prev 107 0 R /Title (Engineering \267 measuring fidelity)
+>>
+endobj
+109 0 obj
+<<
+/Dest [ 97 0 R /Fit ] /Parent 100 0 R /Prev 108 0 R /Title (Engineering \267 build, validate, and release)
+>>
+endobj
+110 0 obj
+<<
+/Count 10 /Kids [ 14 0 R 18 0 R 20 0 R 21 0 R 22 0 R 25 0 R 40 0 R 63 0 R 88 0 R 97 0 R ] /Type /Pages
+>>
+endobj
+111 0 obj
 <<
 /Length 2505
 >>
@@ -744,7 +766,7 @@ n 0 0 595.2756 841.8898 re f*
 .278431 .854902 .92549 rg
 n 54 771.8898 42 3 re f*
 BT /F2 11 Tf 13.2 TL ET
-BT 1 0 0 1 54 747.8898 Tm (v0.3.10   /   VST3 + CLAP) Tj T* ET
+BT 1 0 0 1 54 747.8898 Tm (v0.3.11   /   VST3 + CLAP) Tj T* ET
 1 1 1 rg
 BT /F2 64 Tf 76.8 TL ET
 BT 1 0 0 1 51 654.8898 Tm (APflex) Tj T* ET
@@ -813,7 +835,7 @@ Q
  
 endstream
 endobj
-109 0 obj
+112 0 obj
 <<
 /Length 5304
 >>
@@ -825,7 +847,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 536.2716 29 Tm (2) Tj T* ET
@@ -855,7 +877,7 @@ q
 q
 0 .415686 .513725 RG
 n 222.2192 35.7 m 294.4368 35.7 l S
-BT 1 0 0 1 0 37.1 Tm 16.1 TL /F1 11.2 Tf .090196 .105882 .188235 rg (Download the package for your system from ) Tj 0 .415686 .513725 rg (APflex v0.3.10) Tj .090196 .105882 .188235 rg (. Extract the archive and copy the) Tj T* (complete VST3 bundle or CLAP file or bundle into a location scanned by your DAW. Use the) Tj T* (format your host supports, then rescan its plug-ins.) Tj T* ET
+BT 1 0 0 1 0 37.1 Tm 16.1 TL /F1 11.2 Tf .090196 .105882 .188235 rg (Download the package for your system from ) Tj 0 .415686 .513725 rg (APflex v0.3.11) Tj .090196 .105882 .188235 rg (. Extract the archive and copy the) Tj T* (complete VST3 bundle or CLAP file or bundle into a location scanned by your DAW. Use the) Tj T* (format your host supports, then rescan its plug-ins.) Tj T* ET
 Q
 Q
 q
@@ -966,7 +988,7 @@ Q
  
 endstream
 endobj
-110 0 obj
+113 0 obj
 <<
 /Length 3197
 >>
@@ -978,7 +1000,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 536.2716 29 Tm (3) Tj T* ET
@@ -1060,7 +1082,7 @@ Q
  
 endstream
 endobj
-111 0 obj
+114 0 obj
 <<
 /Length 4870
 >>
@@ -1072,7 +1094,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 536.2716 29 Tm (4) Tj T* ET
@@ -1178,7 +1200,7 @@ Q
  
 endstream
 endobj
-112 0 obj
+115 0 obj
 <<
 /Length 4152
 >>
@@ -1190,7 +1212,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 536.2716 29 Tm (5) Tj T* ET
@@ -1267,7 +1289,7 @@ Q
  
 endstream
 endobj
-113 0 obj
+116 0 obj
 <<
 /Length 5174
 >>
@@ -1279,7 +1301,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 536.2716 29 Tm (6) Tj T* ET
@@ -1396,7 +1418,7 @@ Q
  
 endstream
 endobj
-114 0 obj
+117 0 obj
 <<
 /Length 5763
 >>
@@ -1408,7 +1430,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 536.2716 29 Tm (7) Tj T* ET
@@ -1523,9 +1545,9 @@ Q
  
 endstream
 endobj
-115 0 obj
+118 0 obj
 <<
-/Length 6054
+/Length 6319
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -1535,7 +1557,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 536.2716 29 Tm (8) Tj T* ET
@@ -1560,30 +1582,32 @@ BT 1 0 0 1 0 21 Tm /F1 11.2 Tf 16.1 TL (Filter Mod changes the cutoff control en
 Q
 Q
 q
-1 0 0 1 60 552.3898 cm
+1 0 0 1 60 520.1898 cm
 q
 0 .415686 .513725 RG
-n 258.3392 3.5 m 373.4864 3.5 l S
-n 382.8272 3.5 m 444.4384 3.5 l S
-BT 1 0 0 1 0 37.1 Tm 16.1 TL /F1 11.2 Tf .090196 .105882 .188235 rg (Deterministic Auto Pan and Filter Mod derive their LFOs from 100-point periodic curves. A) Tj T* (shared 64-frame control grid interpolates the constrained change between targets. At full scale,) Tj T* (moving between the extremes takes at least 10 ms. ) Tj 0 .415686 .513725 rg (Waveform interpolation) Tj .090196 .105882 .188235 rg ( \267 ) Tj 0 .415686 .513725 rg (Control slew) Tj T* ET
+n 239.064 19.6 m 354.2112 19.6 l S
+n 363.552 19.6 m 425.1632 19.6 l S
+n 434.504 19.6 m 465.6176 19.6 l S
+n 0 3.5 m 90.2608 3.5 l S
+BT 1 0 0 1 0 69.3 Tm 16.1 TL /F1 11.2 Tf .090196 .105882 .188235 rg (Deterministic Auto Pan and Filter Mod derive their LFOs from 100-point periodic curves. A) Tj T* (shared 64-frame control grid interpolates the constrained change between targets. At full scale,) Tj T* (moving between the extremes takes at least 10 ms. Triplet patterns use double-precision beat) Tj T* (lengths so handoffs at a grid point start on time. ) Tj 0 .415686 .513725 rg (Waveform interpolation) Tj .090196 .105882 .188235 rg ( \267 ) Tj 0 .415686 .513725 rg (Control slew) Tj .090196 .105882 .188235 rg ( \267 ) Tj 0 .415686 .513725 rg (Triplet) Tj T* (pattern regression) Tj T* ET
 Q
 Q
 q
-1 0 0 1 60 528.3898 cm
+1 0 0 1 60 496.1898 cm
 q
 0 .415686 .513725 rg
 BT 1 0 0 1 0 4 Tm /F2 12 Tf 16 TL (Filters and modulation) Tj T* ET
 Q
 Q
 q
-1 0 0 1 60 362.3898 cm
+1 0 0 1 60 330.1898 cm
 q
 .090196 .105882 .188235 rg
 BT 1 0 0 1 0 149.8 Tm /F1 11.2 Tf 16.1 TL (Cutoff edits ramp over about 10 ms in normalized dial space. Conventional biquads and the XP,) Tj T* (MG and SVF HQ filters refresh their coefficients every 16 samples. LP2 Fat applies both section) Tj T* (gains before its cascade to preserve the gain of past inputs during Cutoff changes. The XP and) Tj T* (MG HQ modes advance a four-stage ladder twice per input frame. BP2 MG HQ slows each) Tj T* (stage\222s state update as its input rises and retains measured peaks up to the wet limit. SVF HQ) Tj T* (runs two state-variable substeps and averages the selected tap. K20 HQ uses its own) Tj T* (state-variable response. Comb crossfades whole-sample feedback taps over 10 ms. RingMod) Tj T* (averages two samples from a 200-point sine curve and reads modulation 3.5 frames behind the) Tj T* (control grid. Moving Cutoff can still introduce carrier phase differences against the reference.) Tj T* (Fat saturation follows Resonance. Tube, Mech and Bit Red follow the legacy Cutoff curve.) Tj T* ET
 Q
 Q
 q
-1 0 0 1 60 306.0898 cm
+1 0 0 1 60 273.8898 cm
 q
 0 .415686 .513725 RG
 n 0 35.7 m 91.504 35.7 l S
@@ -1603,21 +1627,21 @@ BT 1 0 0 1 0 37.1 Tm 16.1 TL /F1 11.2 Tf 0 .415686 .513725 rg (Biquad recurrence
 Q
 Q
 q
-1 0 0 1 60 282.0898 cm
+1 0 0 1 60 249.8898 cm
 q
 0 .415686 .513725 rg
 BT 1 0 0 1 0 4 Tm /F2 12 Tf 16 TL (Delay and reverb) Tj T* ET
 Q
 Q
 q
-1 0 0 1 60 132.1898 cm
+1 0 0 1 60 99.98976 cm
 q
 .090196 .105882 .188235 rg
 BT 1 0 0 1 0 133.7 Tm /F1 11.2 Tf 16.1 TL (Flanger uses two swept taps on one shared mono feedback buffer. Delay and Depth jointly) Tj T* (determine its base tap. Stereo Delay uses two independent integer-length rings. Each Rate) Tj T* (edits only its own channel in Init and factory presets. A Rate change retains that ring\222s cursor) Tj T* (and updates its wrap point. Saved Follow Left timing remains available through the host. Its) Tj T* (repeat path combines a variable low-pass and fixed 300 Hz high-pass. The room convolves a) Tj T* (summed input with separate stereo kernels, using a direct head and FFT partitions. Size) Tj T* (interpolates between measured responses. The embedded responses were measured at 48) Tj T* (kHz and are resampled during preparation. The plug-in reports zero latency and a) Tj T* (settings-dependent tail.) Tj T* ET
 Q
 Q
 q
-1 0 0 1 60 108.0898 cm
+1 0 0 1 60 75.88976 cm
 q
 0 .415686 .513725 RG
 n 0 3.5 m 102.088 3.5 l S
@@ -1631,9 +1655,9 @@ Q
  
 endstream
 endobj
-116 0 obj
+119 0 obj
 <<
-/Length 6286
+/Length 6319
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -1643,7 +1667,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 536.2716 29 Tm (9) Tj T* ET
@@ -1696,8 +1720,9 @@ q
 n 222.88 67.9 m 339.2816 67.9 l S
 n 253.9824 51.8 m 372.8592 51.8 l S
 n 241.5392 35.7 m 380.9568 35.7 l S
-n 255.2256 3.5 m 329.9296 3.5 l S
-BT 1 0 0 1 0 85.4 Tm 16.1 TL /F1 11.2 Tf .090196 .105882 .188235 rg (In v0.3.10 the median is ) Tj /F2 11.2 Tf (98.35%) Tj /F1 11.2 Tf ( overall and ) Tj /F2 11.2 Tf (99.09%) Tj /F1 11.2 Tf ( for the 427 deterministic programs. The) Tj T* (supplied 1234 preset averages ) Tj /F2 11.2 Tf (99.93%) Tj /F1 11.2 Tf (. The ) Tj 0 .415686 .513725 rg (LP2 Fat measurements) Tj .090196 .105882 .188235 rg ( show a mean of ) Tj /F2 11.2 Tf (97.48%) Tj /F1 11.2 Tf  T* (for the 29 deterministic presets using LP2 Fat. The ) Tj 0 .415686 .513725 rg (SVF HQ measurements) Tj .090196 .105882 .188235 rg ( cover sine and) Tj T* (square inputs through all three SVF modes. The ) Tj 0 .415686 .513725 rg (BP2 MG HQ measurements) Tj .090196 .105882 .188235 rg ( include the) Tj T* (isolated FiltrEchos filter, with waveform agreement rising from ) Tj /F2 11.2 Tf (35.70%) Tj /F1 11.2 Tf ( to ) Tj /F2 11.2 Tf (95.50%) Tj /F1 11.2 Tf (. Earlier delay,) Tj T* (ladder filter and automation comparisons are in the ) Tj 0 .415686 .513725 rg (technical guide) Tj .090196 .105882 .188235 rg (.) Tj T* ET
+n 428.8704 19.6 m 456.2544 19.6 l S
+n 0 3.5 m 107.0496 3.5 l S
+BT 1 0 0 1 0 85.4 Tm 16.1 TL /F1 11.2 Tf .090196 .105882 .188235 rg (In v0.3.11 the median is ) Tj /F2 11.2 Tf (98.41%) Tj /F1 11.2 Tf ( overall and ) Tj /F2 11.2 Tf (99.14%) Tj /F1 11.2 Tf ( for the 427 deterministic programs. The) Tj T* (supplied 1234 preset averages ) Tj /F2 11.2 Tf (99.93%) Tj /F1 11.2 Tf (. The ) Tj 0 .415686 .513725 rg (LP2 Fat measurements) Tj .090196 .105882 .188235 rg ( show a mean of ) Tj /F2 11.2 Tf (97.48%) Tj /F1 11.2 Tf  T* (for the 29 deterministic presets using LP2 Fat. The ) Tj 0 .415686 .513725 rg (SVF HQ measurements) Tj .090196 .105882 .188235 rg ( cover sine and) Tj T* (square inputs through all three SVF modes. The ) Tj 0 .415686 .513725 rg (BP2 MG HQ measurements) Tj .090196 .105882 .188235 rg ( include the) Tj T* (isolated FiltrEchos filter, with waveform agreement rising from ) Tj /F2 11.2 Tf (35.70%) Tj /F1 11.2 Tf ( to ) Tj /F2 11.2 Tf (95.50%) Tj /F1 11.2 Tf (. The ) Tj 0 .415686 .513725 rg (triplet) Tj T* (timing measurements) Tj .090196 .105882 .188235 rg ( cover FiltrEchos on the triangle and transient fixture.) Tj T* ET
 Q
 Q
 q
@@ -1748,7 +1773,7 @@ Q
  
 endstream
 endobj
-117 0 obj
+120 0 obj
 <<
 /Length 3996
 >>
@@ -1760,7 +1785,7 @@ n 54 43 m 541.2756 43 l S
 .270588 .317647 .415686 rg
 BT /F2 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 805.8898 Tm (APflex  /  USER & ENGINEERING MANUAL) Tj T* ET
-BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.10) Tj T* ET
+BT 1 0 0 1 511.2516 805.8898 Tm (v0.3.11) Tj T* ET
 BT /F1 9 Tf 10.8 TL ET
 BT 1 0 0 1 54 29 Tm (wavelogik) Tj T* ET
 BT 1 0 0 1 531.2676 29 Tm (10) Tj T* ET
@@ -1849,7 +1874,7 @@ Q
 endstream
 endobj
 xref
-0 118
+0 121
 0000000000 65535 f 
 0000000061 00000 n 
 0000000124 00000 n 
@@ -1892,92 +1917,95 @@ xref
 0000140204 00000 n 
 0000140435 00000 n 
 0000140756 00000 n 
-0000140980 00000 n 
-0000141204 00000 n 
-0000141421 00000 n 
-0000141645 00000 n 
-0000141869 00000 n 
-0000142093 00000 n 
-0000142315 00000 n 
-0000142539 00000 n 
-0000142757 00000 n 
-0000142981 00000 n 
-0000143203 00000 n 
-0000143425 00000 n 
-0000143648 00000 n 
-0000143872 00000 n 
-0000144092 00000 n 
-0000144309 00000 n 
-0000144533 00000 n 
-0000144764 00000 n 
-0000144996 00000 n 
-0000145223 00000 n 
-0000145586 00000 n 
-0000145806 00000 n 
-0000146032 00000 n 
-0000146293 00000 n 
-0000146553 00000 n 
-0000146807 00000 n 
-0000147024 00000 n 
-0000147250 00000 n 
-0000147482 00000 n 
-0000147714 00000 n 
-0000147943 00000 n 
-0000148169 00000 n 
-0000148401 00000 n 
-0000148632 00000 n 
-0000148864 00000 n 
-0000149082 00000 n 
-0000149312 00000 n 
-0000149540 00000 n 
-0000149770 00000 n 
-0000149994 00000 n 
-0000150224 00000 n 
-0000150454 00000 n 
-0000150684 00000 n 
-0000150908 00000 n 
-0000151295 00000 n 
-0000151521 00000 n 
-0000151751 00000 n 
-0000151981 00000 n 
-0000152223 00000 n 
-0000152431 00000 n 
-0000152662 00000 n 
-0000152888 00000 n 
-0000153095 00000 n 
-0000153371 00000 n 
-0000153459 00000 n 
-0000153802 00000 n 
-0000153877 00000 n 
-0000153993 00000 n 
-0000154120 00000 n 
-0000154253 00000 n 
-0000154376 00000 n 
-0000154504 00000 n 
-0000154642 00000 n 
-0000154784 00000 n 
-0000154917 00000 n 
-0000155046 00000 n 
-0000155172 00000 n 
-0000157730 00000 n 
-0000163087 00000 n 
-0000166337 00000 n 
-0000171260 00000 n 
-0000175465 00000 n 
-0000180692 00000 n 
-0000186508 00000 n 
-0000192615 00000 n 
-0000198954 00000 n 
+0000140979 00000 n 
+0000141202 00000 n 
+0000141431 00000 n 
+0000141655 00000 n 
+0000141872 00000 n 
+0000142096 00000 n 
+0000142320 00000 n 
+0000142544 00000 n 
+0000142766 00000 n 
+0000142990 00000 n 
+0000143208 00000 n 
+0000143432 00000 n 
+0000143654 00000 n 
+0000143876 00000 n 
+0000144099 00000 n 
+0000144323 00000 n 
+0000144543 00000 n 
+0000144760 00000 n 
+0000144984 00000 n 
+0000145215 00000 n 
+0000145447 00000 n 
+0000145674 00000 n 
+0000146054 00000 n 
+0000146274 00000 n 
+0000146500 00000 n 
+0000146761 00000 n 
+0000147021 00000 n 
+0000147275 00000 n 
+0000147524 00000 n 
+0000147767 00000 n 
+0000147993 00000 n 
+0000148225 00000 n 
+0000148457 00000 n 
+0000148686 00000 n 
+0000148912 00000 n 
+0000149144 00000 n 
+0000149375 00000 n 
+0000149607 00000 n 
+0000149825 00000 n 
+0000150055 00000 n 
+0000150283 00000 n 
+0000150513 00000 n 
+0000150737 00000 n 
+0000150967 00000 n 
+0000151197 00000 n 
+0000151427 00000 n 
+0000151651 00000 n 
+0000152045 00000 n 
+0000152271 00000 n 
+0000152501 00000 n 
+0000152731 00000 n 
+0000152973 00000 n 
+0000153181 00000 n 
+0000153412 00000 n 
+0000153638 00000 n 
+0000153845 00000 n 
+0000154121 00000 n 
+0000154210 00000 n 
+0000154553 00000 n 
+0000154630 00000 n 
+0000154749 00000 n 
+0000154879 00000 n 
+0000155014 00000 n 
+0000155138 00000 n 
+0000155267 00000 n 
+0000155406 00000 n 
+0000155549 00000 n 
+0000155683 00000 n 
+0000155813 00000 n 
+0000155939 00000 n 
+0000158497 00000 n 
+0000163854 00000 n 
+0000167104 00000 n 
+0000172027 00000 n 
+0000176232 00000 n 
+0000181459 00000 n 
+0000187275 00000 n 
+0000193647 00000 n 
+0000200019 00000 n 
 trailer
 <<
 /ID 
-[<409ac0ce4c8da02af0378ec26e327790><409ac0ce4c8da02af0378ec26e327790>]
+[<03f61e7cfc9faf07a938337c0da70368><03f61e7cfc9faf07a938337c0da70368>]
 % ReportLab generated PDF document -- digest (opensource)
 
-/Info 96 0 R
-/Root 95 0 R
-/Size 118
+/Info 99 0 R
+/Root 98 0 R
+/Size 121
 >>
 startxref
-203003
+204068
 %%EOF

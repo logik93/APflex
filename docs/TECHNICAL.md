@@ -530,3 +530,13 @@ The high-resonance regression compares sample values and wet peaks using a 553 H
 Across the seven fixed settings and 84 channel windows per rate, the median residual improves from −23.15 dB to −33.85 dB at 48 kHz and from −22.09 dB to −32.17 dB at 96 kHz. One low-frequency sine window far below the selected cutoff moves from −39.14 dB to −25.15 dB at 48 kHz. Its reference peak is about 0.039.
 
 Across the two 48 kHz bank fixtures, FiltrEchos rises from 67.95% to 79.66%. The other 541 programs produce identical audio on both fixtures. The 542-program mean is 87.11% and the median is 98.35%. On the full-rate triangle and transient fixture, the isolated filter still reaches only 64.51%. The largest remaining error on that fixture occurs in the final 8,192 frames of the dry input. These figures describe the recorded signals and settings.
+
+## Triplet pattern timing in v0.3.11
+
+The sequencer uses a double-precision two-thirds multiplier for triplet Pattern Timing. It selects the new cycle at a control endpoint that falls on an integer pattern position within PPQ roundoff. The Gate, Auto Pan and Filter Mod paths use the same 64-frame control grid. Cutoff coefficients retain their own update clock. The stored pattern divisions and sync rates use their existing mappings.
+
+At 120 BPM, a half-bar triplet in 4/4 lasts exactly 32,000 frames. A single-precision multiplier made the prior endpoint land just before the next cycle, so the interpolation moved 64 frames late at coincident pattern and grid boundaries. A stereo-noise probe recovers the Cutoff trajectory using LP2 BQ with the same Filter Mod pattern as FiltrEchos. Across 8,191 coefficient holds, 28 exceeded 1 Hz absolute error in v0.3.10. All were within 0.03 Hz in v0.3.11. The DSP regression checks the same triplet duration with two host block sizes.
+
+On the full-rate triangle and transient fixture, the isolated FiltrEchos filter improves from 64.51% to 95.90%. With all effects enabled, it improves from 65.49% to 96.16%.
+
+Across the two 48 kHz bank fixtures, FiltrEchos rises from 79.66% to 94.82%. On the 120 BPM fixture it rises from 65.88% to 96.22%. Tamales rises from 86.30% to 99.93%, and Extremebeat from 92.25% to 99.80%. The median across all 542 programs is 98.41% and the mean is 87.21%. The median and mean across the 427 programs without random LFOs are 99.14% and 98.06%.
