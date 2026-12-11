@@ -60,6 +60,7 @@ private:
         Outputs advance(float input, float coefficient, float damping, bool boundState = false);
         float s1 = 0, s2 = 0;
         float process(float input, float coefficient, float damping, int type);
+        float processSvfHq(float input, float coefficient, float damping, int type);
     };
 
     struct Biquad

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.8
+
+- Rebuild LP2, BP2 and HP2 SVF HQ with two filter substeps per input sample and calibrate damping at high Resonance.
+- Preserve the larger wet peaks measured in the reference SVF filters.
+- Add sine and square reference tests and update the English manual.
+
 ## v0.3.7
 
 - Match the measured Cutoff automation ramp on the normalized legacy dial.

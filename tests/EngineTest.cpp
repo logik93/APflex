@@ -1011,6 +1011,70 @@ void testHqResonantWaveforms()
     }
 }
 
+void testSvfHqResonantWaveforms()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.443f);
+    settings.values[resonance] = 99.2f;
+
+    constexpr std::array<int, 3> modes {15, 21, 27};
+    constexpr std::array<float, 6> levels {.001f, .0075f, .04f, .15f, .4f, 1.05f};
+    // Samples eight frames apart, from the 48 kHz reference at 99.2% Resonance.
+    // Each pair carries the steady-state sine and square responses at 1125 Hz.
+    constexpr std::array<std::array<std::array<float, 2>, 8>, 3> reference {{
+        {{{-.24300784f, -.35882649f}, {.32763797f, .33823365f}, {.49459440f, .61643213f},
+          {.04985800f, .13746457f}, {-.45513314f, -.51335740f}, {-.39935225f, -.52645421f},
+          {.15051499f, .10920385f}, {.51398796f, .61367691f}}},
+        {{{.44994831f, .50291848f}, {.37233961f, .50010395f}, {-.16167225f, -.13063711f},
+          {-.49849951f, -.59724599f}, {-.21863165f, -.32777590f}, {.33133733f, .34212548f},
+          {.47066236f, .59808600f}, {.03159795f, .10605477f}}},
+        {{{.22669151f, .29838145f}, {-.30420136f, -.32315043f}, {-.46395320f, -.57487512f},
+          {-.04323714f, -.14518096f}, {.42107040f, .48494411f}, {.37592980f, .47817868f},
+          {-.14276031f, -.10404867f}, {-.47809082f, -.57644224f}}}
+    }};
+    constexpr std::array<float, 3> referenceSquarePeaks {2.6971f, 2.6670f, 3.7565f};
+    for (std::size_t c = 0; c < modes.size(); ++c)
+    {
+        engine.reset();
+        settings.values[filterType] = static_cast<float>(modes[c]);
+        engine.beginBlock(settings, {});
+        std::array<double, 2> error {}, energy {};
+        float squarePeak = 0.f;
+        for (int n = 0; n < 49152; ++n)
+        {
+            const auto time = n % 8192 - 1024;
+            const auto wave = std::sin((6.283185307179586 * 1125.0) * (time / rate));
+            const auto level = time >= 0 && time < 6144 ? levels[static_cast<std::size_t>(n / 8192)] : 0.f;
+            float left = level * static_cast<float>(wave);
+            float right = wave < 0.0 ? -level : wave > 0.0 ? level : 0.f;
+            engine.process(left, right);
+            if (n >= 19456 && n < 19520 && n % 8 == 0)
+            {
+                const auto& expected = reference[c][static_cast<std::size_t>((n - 19456) / 8)];
+                const std::array<float, 2> actual {left, right};
+                for (std::size_t channel = 0; channel < actual.size(); ++channel)
+                {
+                    const auto residual = actual[channel] - expected[channel];
+                    error[channel] += residual * residual;
+                    energy[channel] += expected[channel] * expected[channel];
+                }
+            }
+            if (n >= 44032 && n < 48128)
+                squarePeak = std::max(squarePeak, std::abs(right));
+        }
+        for (std::size_t channel = 0; channel < error.size(); ++channel)
+            require(std::sqrt(error[channel] / energy[channel]) < .10,
+                    "The high-resonance SVF waveform matches the 48 kHz reference");
+        require(std::abs(squarePeak - referenceSquarePeaks[c]) < .45f,
+                "The SVF square-wave peaks retain measured wet headroom");
+    }
+}
+
 void testFourthOrderLadderOnset()
 {
     Engine engine;
@@ -1527,6 +1591,7 @@ int main()
     testLegacyBandpass();
     testHqLowPassGain();
     testHqResonantWaveforms();
+    testSvfHqResonantWaveforms();
     testFourthOrderLadderOnset();
     testFilterCutoffRetarget();
     testFourthOrderHighPass();

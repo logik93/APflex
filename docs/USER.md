@@ -241,3 +241,7 @@ HP4 XP HQ and HP4 MG HQ follow the measured high-pass response more closely duri
 ## Playback changes in v0.3.7
 
 Turning Cutoff or sending Cutoff automation during playback moves the filter toward the new value over approximately 10 ms. If another value arrives during the move, APflex starts from the current dial position. Preset values, host automation ranges and Filter Mod depth retain their existing mappings.
+
+## Playback changes in v0.3.8
+
+LP2, BP2 and HP2 SVF HQ follow the measured CamelSpace response more closely at high Resonance. Try RiderFilter or Q-tronic with a sustained tone to hear the updated response. These filters can produce larger peaks on louder signals. Master Vol controls the final level. The new response applies automatically to saved APflex projects and imported presets.

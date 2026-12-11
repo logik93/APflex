@@ -231,6 +231,25 @@ float Engine::Filter::process(float input, float g, float k, int type)
     }
 }
 
+float Engine::Filter::processSvfHq(float input, float g, float damping, int type)
+{
+    const auto drive = .12f * g * std::clamp(1.f - 4.f * damping, .25f, 1.f);
+    constexpr float stateLimit = 3.f;
+    float sum = 0.f;
+    // Both substeps see the same input. Averaging the taps preserves their onset timing.
+    for (int step = 0; step < 2; ++step)
+    {
+        s2 += g * s1 / (1.f + .018f * s1 * s1);
+        const auto high = input - s2 - damping * s1;
+        const auto band = s1 + g * high;
+        const auto drivenBand = std::clamp(band, -stateLimit, stateLimit);
+        s1 = std::clamp(band - drive * drivenBand * drivenBand * drivenBand, -stateLimit, stateLimit);
+        s2 = std::clamp(s2, -stateLimit, stateLimit);
+        sum += type == 15 ? s2 : type == 21 ? s1 : high;
+    }
+    return sum * .5f;
+}
+
 Engine::Biquad::Coefficients Engine::Biquad::coefficients(double g, double damping, int response)
 {
     const auto square = g * g;
@@ -775,11 +794,10 @@ void Engine::updateControl()
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
     if (isSvfHq(type))
     {
-        const auto g = static_cast<float>(std::tan(tau * .5 * .7854 * modulated / rate));
-        const auto loss = 1.f - resonanceAmount;
-        filterCoefficient = g;
-        bandDamping = std::max(type == 15 ? .02f : .0125f, 2.f * loss * (1.f + .63f * g * loss));
-        hqBandGain = .5f * g * (1.f + g * loss);
+        const auto stepAngle = tau * .5 * .7854 * modulated / rate;
+        bandDamping = 2.f * (1.f - resonanceAmount);
+        filterCoefficient = static_cast<float>(2.0 * std::sin(.5 * stepAngle)
+            - stepAngle * stepAngle * bandDamping / 6.0);
         return;
     }
     if (isK20Hq(type))
@@ -863,16 +881,15 @@ float Engine::processFilter(float input, int channel, int type)
 {
     auto& first = filters[channel];
     const auto g = filterCoefficient;
-    if (isSvfHq(type) || isK20Hq(type))
+    if (isSvfHq(type))
+        return first.processSvfHq(input, g, bandDamping, type);
+    if (isK20Hq(type))
     {
         const auto [low, band] = first.advance(input, g, bandDamping, true);
         switch (type)
         {
-            case 15: return low;
             case 16: return -low;
-            case 21: return band + hqBandGain * (input - low);
             case 22: return hqBandGain * band;
-            case 27: return (1.f + hqBandGain * bandDamping) * (input - low - bandDamping * band);
             default: return input - low - hqBandGain * band;
         }
     }
@@ -1122,7 +1139,8 @@ void Engine::process(float& left, float& right)
                 wet = x * ring;
             else
             {
-                const auto wetLimit = type == 31 ? 16.f : type == 23 || type == 25 || type == 29 ? 8.f : type == 17 ? 4.f : 2.f;
+                const auto wetLimit = type == 31 ? 16.f : type == 23 || type == 25 || type == 29 ? 8.f
+                    : type == 17 || isSvfHq(type) ? 4.f : 2.f;
                 wet = std::clamp(processFilter(x, c, type), -wetLimit, wetLimit);
             }
             x = interpolate(x, wet, settings[filterMix] * .01f);
