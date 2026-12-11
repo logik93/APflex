@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.9
+
+- Match the LP2 Fat state carried through Cutoff coefficient updates.
+- Add an impulse regression for LP2 Fat and update the English manual.
+
 ## v0.3.8
 
 - Rebuild LP2, BP2 and HP2 SVF HQ with two filter substeps per input sample and calibrate damping at high Resonance.

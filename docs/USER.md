@@ -245,3 +245,7 @@ Turning Cutoff or sending Cutoff automation during playback moves the filter tow
 ## Playback changes in v0.3.8
 
 LP2, BP2 and HP2 SVF HQ follow the measured CamelSpace response more closely at high Resonance. Try RiderFilter or Q-tronic with a sustained tone to hear the updated response. These filters can produce larger peaks on louder signals. Master Vol controls the final level. The new response applies automatically to saved APflex projects and imported presets.
+
+## Playback changes in v0.3.9
+
+LP2 Fat follows the measured CamelSpace response more closely while Cutoff sweeps. The update applies to manual moves, host automation, and step or LFO modulation. Try Deep Space, Fastdrops, or Firestick to hear the difference. Very loud Cutoff sweeps can still differ because APflex limits the LP2 Fat wet signal.

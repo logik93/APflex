@@ -271,6 +271,15 @@ float Engine::Biquad::process(float input, const Coefficients& c)
     return static_cast<float>(y1);
 }
 
+double Engine::Biquad::processUnitLowPass(double input, const Coefficients& c)
+{
+    const auto state = std::clamp(input - c.a1 * y1 - c.a2 * y2, -1.0e6, 1.0e6);
+    const auto output = state + 2.0 * y1 + y2;
+    y2 = y1;
+    y1 = state;
+    return output;
+}
+
 std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, double feedback, double drive)
 {
     const auto loss = 1.0 - coefficient;
@@ -959,13 +968,20 @@ float Engine::processFilter(float input, int channel, int type)
         }
         return primaryBiquads[channel].process(input, primaryCoefficients);
     }
+    if (type == 3)
+    {
+        // Apply both gains before the cascade so coefficient edits preserve the gain of past inputs.
+        const auto driven = input * (primaryCoefficients.b0 * secondaryCoefficients.b0);
+        const auto primary = primaryBiquads[channel].processUnitLowPass(driven, primaryCoefficients);
+        const auto wet = secondaryBiquads[channel].processUnitLowPass(primary, secondaryCoefficients);
+        return compressFatFilter(static_cast<float>(wet), damping);
+    }
     const auto primary = primaryBiquads[channel].process(input, primaryCoefficients);
     switch (type)
     {
         case 0: return primary;
         case 1: return secondaryBiquads[channel].process(primary, secondaryCoefficients);
         case 2: return primary;
-        case 3:
         case 4: return compressFatFilter(secondaryBiquads[channel].process(primary, secondaryCoefficients), damping);
         case 5: return compressFatFilter(primary, damping);
         case 6: case 7: return primary;

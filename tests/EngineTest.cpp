@@ -872,6 +872,50 @@ void testFatFilterSaturation()
     }
 }
 
+void testLp2FatCutoffHistory()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 3.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[resonance] = 97.3f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.11f);
+    engine.beginBlock(settings, {});
+
+    // The reference used two staggered impulses just before the first
+    // coefficient change. Each channel received one impulse.
+    constexpr std::array<float, 12> referenceLeft {
+        .095581299f, .220118345f, .382279177f, .539218927f, .633664167f, .613315933f,
+        .452241620f, .161629596f, -.209676291f, -.585111848f, -.878300634f, -1.014396694f
+    };
+    constexpr std::array<float, 12> referenceRight {
+        0.f, .003693868f, .027497076f, .099119134f, .235749103f, .423400634f,
+        .616256657f, .751016341f, .767276651f, .627877016f, .333327080f, -.073834776f
+    };
+    constexpr float impulse = .0001f;
+    for (int n = 0; n < 538; ++n)
+    {
+        if (n == 512)
+        {
+            settings.values[cutoff] = 80.f - 3980.f * std::log10(.965f);
+            engine.beginBlock(settings, {});
+        }
+        float left = n == 524 ? impulse : 0.f;
+        float right = n == 527 ? impulse : 0.f;
+        engine.process(left, right);
+        if (n >= 526)
+        {
+            const auto i = static_cast<std::size_t>(n - 526);
+            require(std::abs(left / impulse - referenceLeft[i]) < .002f
+                        && std::abs(right / impulse - referenceRight[i]) < .002f,
+                    "LP2 Fat retains the measured impulse history across a Cutoff coefficient update");
+        }
+    }
+}
+
 void testWaveshaperTransfer()
 {
     Engine engine;
@@ -1587,6 +1631,7 @@ int main()
     testDrivenRoomDecay();
     testPrimaryFilters();
     testFatFilterSaturation();
+    testLp2FatCutoffHistory();
     testWaveshaperTransfer();
     testLegacyBandpass();
     testHqLowPassGain();
