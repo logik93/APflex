@@ -350,6 +350,43 @@ float Engine::LfoRamp::value(float fraction) const
     return interpolate(start, end, fraction);
 }
 
+void Engine::CutoffSlew::snap(float value)
+{
+    start = end = target = value;
+    increment = 0.f;
+    frame = stepControlFrames;
+    remaining = 0;
+}
+
+void Engine::CutoffSlew::retarget(float value, int duration)
+{
+    if (value == target)
+        return;
+
+    end = interpolate(start, end, static_cast<float>(frame) / stepControlFrames);
+    target = value;
+    increment = (value - end) / static_cast<float>(duration);
+    frame = stepControlFrames;
+    remaining = duration;
+}
+
+float Engine::CutoffSlew::advance()
+{
+    if (frame == stepControlFrames)
+    {
+        if (remaining == 0)
+            return end;
+
+        // The reference interpolates between 64-frame endpoints, including its final partial interval.
+        start = end;
+        end = remaining <= stepControlFrames ? target : start + stepControlFrames * increment;
+        remaining = std::max(0, remaining - stepControlFrames);
+        frame = 0;
+    }
+
+    return interpolate(start, end, static_cast<float>(frame++) / stepControlFrames);
+}
+
 float Engine::RingCarrier::process(double cutoffDistance, float modulation, float targetModulation, double sampleRate)
 {
     constexpr int startupFrames = 64;
@@ -417,6 +454,7 @@ void Engine::reset()
     flangePhase = 0.f;
     ringCarrier = {};
     filterRamp = panRamp = {};
+    cutoffSlew = {};
     wasPositioned = false;
     routes = {};
     filters = echoLowFilters = echoHighFilters = exciterFilters = {};
@@ -439,7 +477,8 @@ void Engine::reset()
 void Engine::beginBlock(const Settings& newSettings, Transport time)
 {
     // Clear history when a module is re-enabled so muted tails cannot reappear.
-    if (!settings[filterOn] || settings[filterType] != newSettings[filterType])
+    const auto resetFilter = !settings[filterOn] || settings[filterType] != newSettings[filterType];
+    if (resetFilter)
     {
         filters = {};
         primaryBiquads = secondaryBiquads = {};
@@ -526,7 +565,16 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     echoDamping = static_cast<float>(2.0 * std::sinh(.75 * std::log(2.0) * echoAngle / std::sin(echoAngle)));
     const auto q = settings[resonance] * .01f;
     damping = 1.f / (1.f + 6.f * q);
-    cutoffControlDistance = std::pow(10.f, (80.f - settings[cutoff]) / 3980.f);
+    const auto targetCutoffDistance = std::pow(10.f, (80.f - settings[cutoff]) / 3980.f);
+    if (resetFilter || cutoffSlew.target < 0.f)
+    {
+        cutoffSlew.snap(targetCutoffDistance);
+        cutoffControlDistance = targetCutoffDistance;
+    }
+    else
+    {
+        cutoffSlew.retarget(targetCutoffDistance, std::max(1, static_cast<int>(std::round(.010 * rate)) - 1));
+    }
     const auto leftFeel = static_cast<int>(settings[delayFeel]);
     const auto rightFeel = static_cast<int>(settings[delayRightFeel]);
     for (int ch = 0; ch < 2; ++ch)
@@ -919,6 +967,7 @@ void Engine::processReverb(float& left, float& right)
 void Engine::process(float& left, float& right)
 {
     const float dryL = left, dryR = right;
+    cutoffControlDistance = cutoffSlew.advance();
     if (stepControlDirty || stepControlFrame == 0)
         updateStepControl();
     const auto stepFraction = static_cast<float>(stepControlFrame) / stepControlFrames;

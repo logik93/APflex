@@ -236,3 +236,8 @@ BP2 XP HQ follows the measured CamelSpace response more closely during Cutoff mo
 ## Playback changes in v0.3.6
 
 HP4 XP HQ and HP4 MG HQ follow the measured high-pass response more closely during transients and cutoff sweeps. HP4 XP HQ can produce larger peaks on louder resonant audio. The updated response applies automatically to saved APflex projects and imported CamelSpace presets.
+
+
+## Playback changes in v0.3.7
+
+Turning Cutoff or sending Cutoff automation during playback moves the filter toward the new value over approximately 10 ms. If another value arrives during the move, APflex starts from the current dial position. Preset values, host automation ranges and Filter Mod depth retain their existing mappings.

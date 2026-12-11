@@ -1056,6 +1056,57 @@ void testFourthOrderLadderOnset()
     }
 }
 
+void testFilterCutoffRetarget()
+{
+    Engine engine;
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[filterType] = 0.f;
+    settings.values[resonance] = 93.f;
+    constexpr std::array<double, 2> sampleRates {48000.0, 96000.0};
+    constexpr std::array<double, 5> frequencies {229.0, 703.0, 1121.0, 1913.0, 3229.0};
+    constexpr std::array<int, 12> frames {8195, 8224, 8257, 8295, 8320, 8337, 8368, 8415, 8480, 8560, 8656, 8800};
+    // Original LP2 BQ output after Cutoff moves from .43 to .95 then retargets to .13.
+    constexpr std::array<std::array<float, 12>, 2> reference {{
+        {.08202093f, -.05953886f, -.08664907f, -.08710505f, .07382325f, -.08048970f,
+         -.01075365f, .05932294f, -.02468414f, .01349187f, -.04761532f, .04862817f},
+        {.05088459f, -.07052872f, .06955092f, -.13304842f, -.03355972f, .08553426f,
+         -.01894200f, .09123830f, -.04612377f, -.14866710f, -.10379548f, .04309375f}
+    }};
+    const auto setCutoff = [&](float position)
+    {
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - position);
+        engine.beginBlock(settings, {});
+    };
+    for (std::size_t sampleRateIndex = 0; sampleRateIndex < sampleRates.size(); ++sampleRateIndex)
+    {
+        const auto sampleRate = sampleRates[sampleRateIndex];
+        engine.prepare(sampleRate);
+        setCutoff(.43f);
+        std::size_t readout = 0;
+        for (int n = 0; n <= frames.back(); ++n)
+        {
+            if (n == 8192) setCutoff(.95f);
+            if (n == 8320) setCutoff(.13f);
+            double input = 0.0;
+            if (n >= 4096)
+                for (std::size_t tone = 0; tone < frequencies.size(); ++tone)
+                    input += .02 * std::sin(6.283185307179586 * frequencies[tone] * n / sampleRate
+                                           + (static_cast<double>(tone) + 1.0) / 7.0);
+            float left = static_cast<float>(input), right = 0.f;
+            engine.process(left, right);
+            if (n == frames[readout])
+            {
+                require(std::abs(left - reference[sampleRateIndex][readout]) < .00015f,
+                        "Cutoff automation follows the measured ramp and retarget timing");
+                ++readout;
+            }
+        }
+    }
+}
+
 void testFourthOrderHighPass()
 {
     Engine engine;
@@ -1477,6 +1528,7 @@ int main()
     testHqLowPassGain();
     testHqResonantWaveforms();
     testFourthOrderLadderOnset();
+    testFilterCutoffRetarget();
     testFourthOrderHighPass();
     testTwoPoleLadderLevels();
     testXpBandPassHeadroom();

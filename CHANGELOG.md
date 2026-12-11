@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.7
+
+- Match the measured Cutoff automation ramp on the normalized legacy dial.
+- Retarget an active ramp from its current value and preserve the filter coefficient clock.
+- Add reference tests for rapid Cutoff changes at 48 and 96 kHz and update the English manual.
+
 ## v0.3.6
 
 - Replace the HP4 XP HQ and HP4 MG HQ parallel approximations with the oversampled feedback ladder.

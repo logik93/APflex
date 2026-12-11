@@ -92,6 +92,17 @@ private:
         bool ready = false;
     };
 
+    struct CutoffSlew
+    {
+        void snap(float value);
+        void retarget(float value, int duration);
+        float advance();
+
+        float target = -1.f;
+        float start = 1.f, end = 1.f, increment = 0.f;
+        int remaining = 0, frame = stepControlFrames;
+    };
+
     struct RingCarrier
     {
         float process(double cutoffDistance, float modulation, float targetModulation, double sampleRate);
@@ -138,6 +149,7 @@ private:
     std::array<Ladder, 2> ladders;
     RingCarrier ringCarrier;
     LfoRamp filterRamp, panRamp;
+    CutoffSlew cutoffSlew;
     Biquad::Coefficients primaryCoefficients, secondaryCoefficients;
     std::array<float, 2> combDC {};
     float gateMix = 0, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
