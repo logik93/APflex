@@ -249,3 +249,7 @@ LP2, BP2 and HP2 SVF HQ follow the measured CamelSpace response more closely at 
 ## Playback changes in v0.3.9
 
 LP2 Fat follows the measured CamelSpace response more closely while Cutoff sweeps. The update applies to manual moves, host automation, and step or LFO modulation. Try Deep Space, Fastdrops, or Firestick to hear the difference. Very loud Cutoff sweeps can still differ because APflex limits the LP2 Fat wet signal.
+
+## Playback changes in v0.3.10
+
+BP2 MG HQ follows the measured CamelSpace response more closely at high Resonance, especially when Cutoff moves while the filter is ringing. Try FiltrEchos to hear the change. Resonant audio can produce larger peaks in this mode. Use Master Vol to set the final output level. Saved settings and imported programs use the updated response automatically.

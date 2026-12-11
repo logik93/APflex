@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.10
+
+- Match the level-dependent BP2 MG HQ response at high Resonance.
+- Preserve the larger wet peaks measured in BP2 MG HQ.
+- Add a sine and square reference regression and update the English manual.
+
 ## v0.3.9
 
 - Match the LP2 Fat state carried through Cutoff coefficient updates.

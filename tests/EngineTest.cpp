@@ -1055,6 +1055,68 @@ void testHqResonantWaveforms()
     }
 }
 
+void testMgBandPassResonantWaveforms()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 24.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.76f);
+    settings.values[resonance] = 100.f;
+    engine.beginBlock(settings, {});
+
+    constexpr std::array<float, 6> levels {0.f, .0003f, .0075f, .035f, .15f, .65f};
+    // Sample pairs from the 48 kHz reference at 100% Resonance. The left input
+    // is a 553 Hz sine and the right a 633 Hz square, both with peak 0.65.
+    constexpr std::array<std::array<float, 2>, 8> reference {{
+        {-1.27078378f, -1.40677488f}, {-3.57016850f, .14615352f},
+        {-3.63920045f, 1.20124555f}, {-1.76752806f, 1.50790000f},
+        {1.44073415f, .38150746f}, {3.62893820f, -.80233079f},
+        {3.58635139f, -1.38511944f}, {1.61660290f, -.96317226f}
+    }};
+    constexpr int firstComparedFrame = 44032;
+    constexpr int stride = 11;
+    constexpr float referenceSinePeak = 3.86595f;
+    std::array<double, 2> error {}, energy {};
+    float sinePeak = 0.f;
+    for (int n = 0; n < firstComparedFrame + 4096; ++n)
+    {
+        const auto frame = n % 8192 - 1024;
+        const auto t = frame / rate;
+        const auto level = frame >= 0 && frame < 6144 ? levels[static_cast<std::size_t>(n / 8192)] : 0.f;
+        constexpr auto tau = 6.283185307179586;
+        const auto squarePhase = std::sin(tau * 633.0 * t);
+        float left = level * static_cast<float>(std::sin(tau * 553.0 * t));
+        float right = squarePhase < 0.0 ? -level : squarePhase > 0.0 ? level : 0.f;
+        engine.process(left, right);
+        const auto comparedFrame = n - firstComparedFrame;
+        if (comparedFrame >= 0)
+        {
+            sinePeak = std::max(sinePeak, std::abs(left));
+            const auto sample = static_cast<std::size_t>(comparedFrame / stride);
+            if (sample < reference.size() && comparedFrame % stride == 0)
+            {
+                const std::array<float, 2> actual {left, right};
+                for (std::size_t channel = 0; channel < actual.size(); ++channel)
+                {
+                    const auto expected = reference[sample][channel];
+                    const auto residual = actual[channel] - expected;
+                    error[channel] += residual * residual;
+                    energy[channel] += expected * expected;
+                }
+            }
+        }
+    }
+    for (std::size_t channel = 0; channel < error.size(); ++channel)
+        require(std::sqrt(error[channel] / energy[channel]) < .08,
+                "The full-resonance BP2 MG waveform follows the measured sine and square reference");
+    require(std::abs(sinePeak - referenceSinePeak) < .20f,
+            "BP2 MG retains the measured peak above the old wet limit");
+}
+
 void testSvfHqResonantWaveforms()
 {
     Engine engine;
@@ -1636,6 +1698,7 @@ int main()
     testLegacyBandpass();
     testHqLowPassGain();
     testHqResonantWaveforms();
+    testMgBandPassResonantWaveforms();
     testSvfHqResonantWaveforms();
     testFourthOrderLadderOnset();
     testFilterCutoffRetarget();

@@ -280,7 +280,8 @@ double Engine::Biquad::processUnitLowPass(double input, const Coefficients& c)
     return output;
 }
 
-std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, double feedback, double drive)
+std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, double feedback,
+                                             double drive, double stageDamping)
 {
     const auto loss = 1.0 - coefficient;
     const auto last = loss * (states[3] + coefficient * (states[2] + coefficient
@@ -295,8 +296,16 @@ std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, 
     std::array<double, 4> taps;
     for (std::size_t i = 0; i < states.size(); ++i)
     {
+        const auto stageInput = signal;
         signal = coefficient * signal + loss * states[i];
-        states[i] = 2.0 * signal - states[i];
+        if (stageDamping > 0.0)
+        {
+            // BP2 MG slows each stage's state update as the local input rises.
+            const auto response = std::sqrt(1.0 + stageDamping * stageInput * stageInput);
+            states[i] += 2.0 * (signal - states[i]) / response;
+        }
+        else
+            states[i] = 2.0 * signal - states[i];
         taps[i] = signal;
     }
     return taps;
@@ -345,9 +354,11 @@ double Engine::Ladder::processHighPass4(float input, double coefficient, double 
 
 float Engine::Ladder::processBandPass2(float input, double coefficient, double feedback, double drive, bool xp)
 {
-    const auto early = advance(interpolate(input, previousInput, .16423f), coefficient, feedback, drive);
+    const auto history = xp ? .16423f : .172f;
+    const auto stageDamping = xp ? 0.0 : .011107;
+    const auto early = advance(interpolate(input, previousInput, history), coefficient, feedback, drive, stageDamping);
     previousInput = input;
-    const auto late = advance(input, coefficient, feedback, drive);
+    const auto late = advance(input, coefficient, feedback, drive, stageDamping);
     if (xp)
     {
         // Differences from the last tap make the XP readout reject DC.
@@ -361,7 +372,7 @@ float Engine::Ladder::processBandPass2(float input, double coefficient, double f
     {
         return 1.471001 * taps[0] - 1.633539 * taps[1] + .28929 * taps[2] - .128157 * taps[3];
     };
-    return static_cast<float>(weightedTaps(early) * .164234 + weightedTaps(late) * .835766);
+    return static_cast<float>(1.0505 * (weightedTaps(early) * .164234 + weightedTaps(late) * .835766));
 }
 
 void Engine::LfoRamp::retarget(float target, double sampleRate)
@@ -906,8 +917,9 @@ float Engine::processFilter(float input, int channel, int type)
     {
         const auto amount = settings[resonance] * .01;
         const auto xp = type == 23;
-        const auto feedback = (xp ? .03958 : .03958206) * settings[resonance];
-        const auto output = ladders[channel].processBandPass2(input, g / (1.0 + g), feedback,
+        const auto step = xp ? static_cast<double>(g) : g * (.99843 + .01353 * g);
+        const auto feedback = (xp ? .03958 : .039623) * settings[resonance];
+        const auto output = ladders[channel].processBandPass2(input, step / (1.0 + step), feedback,
             xp ? 1.65 * amount : 0.0, xp);
         return output * static_cast<float>(xp ? 1.0 + 7.92 * amount : 1.0);
     }
@@ -1156,7 +1168,7 @@ void Engine::process(float& left, float& right)
             else
             {
                 const auto wetLimit = type == 31 ? 16.f : type == 23 || type == 25 || type == 29 ? 8.f
-                    : type == 17 || isSvfHq(type) ? 4.f : 2.f;
+                    : type == 17 || type == 24 || isSvfHq(type) ? 4.f : 2.f;
                 wet = std::clamp(processFilter(x, c, type), -wetLimit, wetLimit);
             }
             x = interpolate(x, wet, settings[filterMix] * .01f);
