@@ -279,3 +279,7 @@ BP4 MG HQ follows the measured high-resonance response more closely on presets s
 ## Playback changes in v0.4.3
 
 HP2 XP HQ follows the measured CamelSpace response more closely at high Cutoff. Try GrainCut to hear the difference during a Filter Mod sweep. Imported presets and saved APflex projects use the updated filter response.
+
+## Playback changes in v0.4.4
+
+LP2, BP2 and HP2 SVF HQ now decay closer to CamelSpace at maximum Resonance. Try Q-tronic with a short note followed by silence to hear the change.

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.4
+
+- Preserve the measured SVF HQ decay at maximum Resonance.
+- Add a long-tail regression for LP2 and BP2 SVF HQ and update the English manual.
+
 ## v0.4.3
 
 - Correct the HP2 XP HQ readout at high Cutoff, including the response to Filter Mod sweeps.

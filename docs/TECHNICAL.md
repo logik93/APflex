@@ -611,3 +611,11 @@ A stereo impulse of peak 0.002 was rendered at four Cutoff positions near the to
 | 96 kHz | 90.56% | 92.90% |
 
 GrainCut improves from 81.90% to 93.09% on the two bank fixtures. Its isolated filter improves from 63.93% to 85.58% on a separate long 48 kHz render at 97 BPM. The other 541 programs render identically on the bank fixtures. The overall median is 98.43% and the mean is 87.36%. The 427 programs without random LFOs reach a median of 99.16% and a mean of 98.25%. Loud impulses at high Cutoff and high Resonance can still differ substantially. The corrected tap mix accounts for the linear response and retains the existing drive model.
+
+## SVF HQ decay at maximum Resonance in v0.4.4
+
+The [SVF coefficient update](../src/Engine.cpp) uses a minimum linear damping coefficient of 0.0002. CamelSpace's impulse envelopes at 100% Resonance imply this small loss even after the level-dependent feedback contribution becomes negligible. The minimum applies to the low-pass, band-pass and high-pass taps of the shared SVF core. At lower Resonance, the existing relationship between the dial and damping applies.
+
+The [decay regression](../tests/EngineTest.cpp) measures the RMS ratio between two 1024-frame windows after an impulse at 48 kHz and 100% Resonance. The original LP2 and BP2 SVF HQ ratios from frames 4096 and 65536 are respectively 0.4194 and 0.4273. The captured stimulus reaches a peak of 0.28. Across the measured decay windows, the median absolute level error falls from 2.92 to 0.07 dB at 48 kHz and from 2.57 to 0.05 dB at 96 kHz. On a longer Q-tronic triangle and transient probe at 120 BPM with the full effect chain, the score for the window after the input stops improves from 18.13% to 89.62%.
+
+On the two 48 kHz bank fixtures, Q-tronic improves from 85.29% to 92.20% and RiderFilter from 94.84% to 97.89%. SirenCall moves from 46.97% to 51.15% on the independently seeded renders. The other 539 programs are sample-identical. The overall median is 98.43% and the mean is 87.39%. For the 427 programs without random LFOs, the median is 99.16% and the mean is 98.28%.

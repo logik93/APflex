@@ -861,7 +861,8 @@ void Engine::updateControl()
     if (isSvfHq(type))
     {
         const auto stepAngle = tau * .5 * .7854 * modulated / rate;
-        const auto loss = 2.f * (1.f - resonanceAmount);
+        // The reference still loses energy at maximum Resonance.
+        const auto loss = std::max(.0002f, 2.f * (1.f - resonanceAmount));
         const auto pole = static_cast<float>(2.0 * std::sin(.5 * stepAngle)
             - stepAngle * stepAngle * loss / 6.0);
         retargetHqFilter({pole, loss, 0.f});

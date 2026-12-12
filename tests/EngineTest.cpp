@@ -1292,6 +1292,41 @@ void testSvfHqResonantWaveforms()
     }
 }
 
+void testSvfMaximumResonanceDecay()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.54f);
+    settings.values[resonance] = 100.f;
+
+    constexpr std::array<int, 2> modes {15, 21};
+    // Ratio of the reference RMS between two equal windows after a single impulse.
+    constexpr std::array<double, 2> referenceRatio {.41936592, .42727818};
+    constexpr int first = 4096, second = 65536, window = 1024;
+    for (std::size_t test = 0; test < modes.size(); ++test)
+    {
+        engine.reset();
+        settings.values[filterType] = static_cast<float>(modes[test]);
+        engine.beginBlock(settings, {});
+        double earlyEnergy = 0.0, lateEnergy = 0.0;
+        for (int n = 0; n < second + window; ++n)
+        {
+            float left = 0.f, right = n == 2048 ? -.28f : 0.f;
+            engine.process(left, right);
+            if (n >= first && n < first + window)
+                earlyEnergy += static_cast<double>(right) * right;
+            if (n >= second)
+                lateEnergy += static_cast<double>(right) * right;
+        }
+        require(std::abs(std::sqrt(lateEnergy / earlyEnergy) - referenceRatio[test]) < .025,
+                "SVF HQ retains the measured decay at maximum Resonance");
+    }
+}
+
 void testFourthOrderLadderOnset()
 {
     Engine engine;
@@ -1900,6 +1935,7 @@ int main()
     testMgBandPassResonantWaveforms();
     testSvfCutoffRamp();
     testSvfHqResonantWaveforms();
+    testSvfMaximumResonanceDecay();
     testFourthOrderLadderOnset();
     testMgBandPass4Headroom();
     testFilterCutoffRetarget();
