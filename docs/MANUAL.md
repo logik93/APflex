@@ -119,6 +119,8 @@ An imported sound keeps its program name and the supported legacy settings. Chan
 
 Both wrappers use one JUCE processor. VST3 adds mono processing alongside stereo, and CLAP exposes the stereo layout. The processor reads the host playhead, snapshots cached atomic parameter values per block, and delivers MIDI notes at their offsets. It publishes block peaks and sequence playheads with atomics. Allocate delay and room storage during preparation. Keep file operations and UI work off the audio thread.
 
+VST3 supplies units through parameter metadata. CLAP includes them in the display text. This lets FL Studio show a single suffix in VST3 host hints.
+
 [Processor preparation](<code:src/Processor.cpp#Processor::prepareToPlay>) · [Bus layout](<code:src/Processor.cpp#Processor::isBusesLayoutSupported>) · [Audio block](<code:src/Processor.cpp#Processor::processBlock>) · [Engine preparation](<code:src/Engine.cpp#Engine::prepare>)
 
 ### Sequencer timebase

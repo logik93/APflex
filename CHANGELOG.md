@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.1
+
+- Fix duplicate unit suffixes in VST3 host readouts such as Filter Cutoff and Filter Mod Depth in FL Studio.
+- Document the random LFO generator measured in CamelSpace.
+
 ## v0.4.0
 
 - Interpolate LP2, BP2 and HP2 SVF HQ coefficients across eight host frames.

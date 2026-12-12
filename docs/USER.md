@@ -265,3 +265,7 @@ LP2, BP2 and HP2 K20 HQ follow the measured CamelSpace response more closely dur
 ## Playback changes in v0.4.0
 
 LP2, BP2 and HP2 SVF HQ now follow the measured CamelSpace response more closely when Cutoff moves or a strong signal drives the filter at high Resonance. Try Q-tronic or RiderFilter. Saved APflex projects and imported CamelSpace presets use the updated response automatically.
+
+## Host readouts in v0.4.1
+
+VST3 host hints in FL Studio display parameter units once. This applies to Cutoff in Hz, modulation Depth in percent, and the other controls with units.

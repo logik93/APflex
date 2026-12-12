@@ -37,6 +37,7 @@ public:
     void setStateInformation(const void*, int) override;
 
     juce::RangedAudioParameter& parameter(Param p) const { return *parameters[p].control; }
+    juce::String parameterText(Param p) const;
     juce::AudioProcessorValueTreeState& controls() { return state; }
     float get(Param p) const { return parameters[p].read(); }
     void set(Param, float);
@@ -104,7 +105,7 @@ private:
         Control velocity;
     };
 
-    static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout();
+    static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout(bool separateUnits);
     Settings readSettings() const;
     void applySettings(const Settings&);
     juce::ValueTree snapshot();

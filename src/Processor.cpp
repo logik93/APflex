@@ -17,6 +17,13 @@ constexpr auto maxFileBytes = 4 * 1024 * 1024;
 constexpr std::array<const char*, destinationCount> routeIDs {"gate", "pan", "filter"};
 constexpr std::array<const char*, destinationCount> routeNames {"Gate", "Pan", "Filter"};
 
+juce::String appendParameterUnit(const juce::String& text, const juce::String& unit)
+{
+    if (unit.isEmpty())
+        return text;
+    return text + (unit == "%" ? unit : " " + unit);
+}
+
 juce::String patternID(int p, const juce::String& field)
 {
     return "p" + juce::String(p + 1) + "_" + field;
@@ -104,7 +111,7 @@ void Processor::Control::write(float natural) const
     control->endChangeGesture();
 }
 
-juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
+juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout(bool separateUnits)
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     const auto initial = initPreset();
@@ -118,7 +125,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
         range.interval = interval;
         return range;
     };
-    const auto addEffectParameter = [&layout, &initial, &preciseRange](Param parameter, int version)
+    const auto addEffectParameter = [&layout, &initial, &preciseRange, separateUnits](Param parameter, int version)
     {
         const auto& spec = specs[parameter];
         const auto start = initial[parameter];
@@ -152,14 +159,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
             }
             const juce::String unit(spec.units);
             const auto attributes = juce::AudioParameterFloatAttributes().withLabel(unit)
-                .withStringFromValueFunction([unit, outputLevel = std::string_view(spec.id) == "output",
+                .withStringFromValueFunction([unit, separateUnits, outputLevel = parameter == output,
                     flangeTime = std::string_view(spec.id) == "flangeDelay"](float value, int maxLength)
                 {
-                    if (outputLevel && value <= -220.f) return juce::String("-inf dB");
                     const bool integerFrequency = unit == "Hz" && value >= 20.f;
                     if (integerFrequency) value = std::floor(value);
                     const auto precision = unit == "%" || outputLevel || integerFrequency || (unit == "ms" && !flangeTime) ? 0 : 1;
-                    const auto text = juce::String(value, precision) + (unit == "%" ? "%" : " " + unit);
+                    auto text = outputLevel && value <= -220.f ? juce::String("-inf") : juce::String(value, precision);
+                    if (!separateUnits)
+                        text = appendParameterUnit(text, unit);
                     return maxLength > 0 ? text.substring(0, maxLength) : text;
                 })
                 .withValueFromStringFunction([outputLevel = std::string_view(spec.id) == "output"](const juce::String& text)
@@ -201,7 +209,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout()
 Processor::Processor()
     : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), true)
                                      .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      state(*this, nullptr, stateID, makeLayout())
+      state(*this, nullptr, stateID, makeLayout(wrapperType == wrapperType_VST3))
 {
     for (std::size_t i = 0; i < paramCount; ++i)
     {
@@ -399,6 +407,13 @@ Settings Processor::readSettings() const
     for (int p = 0; p < patternCount; ++p)
         settings.patterns[p] = readPattern(p);
     return settings;
+}
+
+juce::String Processor::parameterText(Param p) const
+{
+    const auto& param = parameter(p);
+    const auto text = param.getCurrentValueAsText();
+    return wrapperType == wrapperType_VST3 ? appendParameterUnit(text, param.getLabel()) : text;
 }
 
 void Processor::applySettings(const Settings& settings)

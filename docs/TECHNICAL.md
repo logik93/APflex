@@ -568,3 +568,15 @@ Each substep uses the previous band state to slow the low integrator at high lev
 On the 48 kHz stereo-noise probe with Q-tronic modulation at 97 BPM, the isolated LP2 SVF HQ score rises from 88.65% to 95.01%. BP2 rises from 88.08% to 94.80%, and HP2 from 86.53% to 94.89%. RiderFilter's isolated LP2 response at 120 BPM improves from 94.94% to 96.72%.
 
 Across both bank fixtures, Q-tronic improves from 81.56% to 85.29% and RiderFilter from 91.87% to 94.84%. Odd Organism moves from 94.27% to 94.07%. The 13 presets with active SVF HQ and no random LFO average 97.22%, compared with 96.69% in v0.3.12. All 526 programs with no active SVF HQ render identically. Across all 542 programs, the median is 98.41% and the mean is 87.29%. The 427 programs without random LFOs reach a median of 99.14% and a mean of 98.17%. The remaining errors depend on the stimulus, including the input level and random modulation trajectory.
+
+## Host parameter strings in v0.4.1
+
+The [parameter layout](../src/Processor.cpp) gives VST3 hosts a formatted value and a separate unit field. FL Studio combines them in its hint bar. CLAP includes the suffix in its value string, and the APflex editor includes units in both formats. The [format test](../tests/FormatTest.cpp) checks the VST3 value strings and unit metadata for Cutoff and Filter Mod Depth.
+
+## CamelSpace random LFO measurements
+
+The supplied Windows VST2 render matches the 15-bit output of the Microsoft C runtime linear congruential generator. Update the state as `state = (214013 × state + 2531011) mod 2³²` and take `draw = (state >> 16) & 32767`. Measured Auto Pan and Filter Mod levels follow `1 − 2 × draw / 32767`. The output cannot distinguish the two possible values of the top bit of the internal state.
+
+Auto Pan tests recovered the first state by enumerating the missing low bits and testing consecutive held levels. Four levels identified the candidate state, which predicted all 240 held-out levels across four free-running Random Square captures. Two tempo-synced captures yielded another 38 matching held-out levels. Random Triangle joins consecutive target levels with a ramp. An independent LP2 BQ probe recovered all 256 Filter Mod Random Square draws from the measured Cutoff.
+
+The recovered seeds matched the Windows guest Unix time in whole seconds at instance creation. A separate Auto Pan run inserted delays between VSTPluginMain, opening the instance, loading the preset, and starting playback. Its recovered seed matched the VSTPluginMain call, seven seconds before the first audio block. APflex v0.4.1 still uses its repeatable streams. Matching the reference for an individual render also requires the same seed and phase.

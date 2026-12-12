@@ -649,7 +649,7 @@ public:
         const auto value = [this](int axis)
         {
             const auto id = processor.axis(axis);
-            return String(specs[id].name) + " " + processor.parameter(id).getCurrentValueAsText();
+            return String(specs[id].name) + " " + processor.parameterText(id);
         };
         return "X: " + value(0) + "   Y: " + value(1) + "\nDrag to perform. Right-click for MIDI.";
     }
@@ -1166,8 +1166,7 @@ private:
     void midiMenu(juce::Component& target, Param p)
     {
         juce::PopupMenu menu;
-        const auto& param = processor.parameter(p);
-        menu.addSectionHeader(juce::String(specs[p].name) + " / " + param.getCurrentValueAsText());
+        menu.addSectionHeader(juce::String(specs[p].name) + " / " + processor.parameterText(p));
         addMidiItems(menu, p, {}, 1);
         if (specs[p].choices.empty())
         {
@@ -1545,7 +1544,7 @@ private:
         auto readout = processor.presetName();
         for (std::size_t i = 0; i < controls.size(); ++i)
             if (controls[i] && controls[i]->isMouseOverOrDragging(true))
-                readout = juce::String(specs[i].name) + "  " + processor.parameter(static_cast<Param>(i)).getCurrentValueAsText();
+                readout = juce::String(specs[i].name) + "  " + processor.parameterText(static_cast<Param>(i));
         for (auto* dial : {&panClock, &modClock, &leftClock, &rightClock, &patternClock})
             if (dial->isVisible() && dial->isMouseOverOrDragging(true))
                 readout = dial->readout();

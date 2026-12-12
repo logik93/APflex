@@ -2,6 +2,8 @@
 #include <clap/clap.h>
 #include <pluginterfaces/base/ipluginbase.h>
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
+#include <pluginterfaces/vst/ivsteditcontroller.h>
+#include <pluginterfaces/vst/ivstmessage.h>
 #include <pluginterfaces/vst/ivstprocesscontext.h>
 #include <pluginterfaces/vst/vstspeaker.h>
 
@@ -16,6 +18,7 @@
 #include <iostream>
 #include <poll.h>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -201,10 +204,14 @@ void clapTest(const char* path, bool gui, int hold)
     const auto* params = static_cast<const clap_plugin_params_t*>(plugin->get_extension(plugin, CLAP_EXT_PARAMS));
     require(params && params->count(plugin) > 300, "CLAP automation includes sequencer steps");
     bool muteTextVerified = false;
+    int unitLabelsVerified = 0;
     for (uint32_t i = 0; i < params->count(plugin); ++i)
     {
         clap_param_info_t parameter {};
-        if (params->get_info(plugin, i, &parameter) && std::strcmp(parameter.name, "Output") == 0)
+        if (!params->get_info(plugin, i, &parameter))
+            continue;
+        const std::string_view name(parameter.name);
+        if (name == "Output")
         {
             double muted = -1;
             char label[64] {};
@@ -213,8 +220,20 @@ void clapTest(const char* path, bool gui, int hold)
                     && std::strcmp(label, "-inf dB") == 0, "CLAP master mute text round-trips");
             muteTextVerified = true;
         }
+        if (name == "Filter Cutoff" || name == "Filter Mod Depth")
+        {
+            char label[64] {};
+            require(params->value_to_text(plugin, parameter.id, parameter.default_value, label, sizeof(label)),
+                    "CLAP Cutoff and Depth expose their value text");
+            const std::string_view text(label);
+            const std::string_view unit = name == "Filter Cutoff" ? " Hz" : "%";
+            require(text.size() > unit.size() && text.find(unit) == text.size() - unit.size(),
+                    "CLAP value text retains one unit suffix");
+            ++unitLabelsVerified;
+        }
     }
     require(muteTextVerified, "CLAP exposes the master output parameter");
+    require(unitLabelsVerified == 2, "CLAP exposes Filter Cutoff and Filter Mod Depth");
     const auto* state = static_cast<const clap_plugin_state_t*>(plugin->get_extension(plugin, CLAP_EXT_STATE));
     require(state != nullptr, "CLAP state extension");
 
@@ -346,6 +365,49 @@ void clapTest(const char* path, bool gui, int hold)
     if (display) XCloseDisplay(display);
 }
 
+void checkVstParameterUnits(Steinberg::IPluginFactory& factory, Steinberg::Vst::IComponent& component)
+{
+    using namespace Steinberg;
+    using namespace Steinberg::Vst;
+    TUID controllerId {};
+    IEditController* controller = nullptr;
+    require(component.getControllerClassId(controllerId) == kResultOk
+            && factory.createInstance(controllerId, INLINE_UID_OF(IEditController),
+                                      reinterpret_cast<void**>(&controller)) == kResultOk
+            && controller && controller->initialize(nullptr) == kResultOk, "VST3 edit controller");
+
+    IConnectionPoint* componentConnection = nullptr;
+    IConnectionPoint* controllerConnection = nullptr;
+    require(component.queryInterface(INLINE_UID_OF(IConnectionPoint), reinterpret_cast<void**>(&componentConnection)) == kResultOk
+            && controller->queryInterface(INLINE_UID_OF(IConnectionPoint), reinterpret_cast<void**>(&controllerConnection)) == kResultOk
+            && componentConnection->connect(controllerConnection) == kResultOk
+            && controllerConnection->connect(componentConnection) == kResultOk, "Connect the VST3 controller");
+
+    int checked = 0;
+    for (int32 i = 0; i < controller->getParameterCount(); ++i)
+    {
+        ParameterInfo info {};
+        require(controller->getParameterInfo(i, info) == kResultOk, "VST3 parameter metadata");
+        const std::u16string_view title(info.title);
+        if (title != u"Filter Cutoff" && title != u"Filter Mod Depth")
+            continue;
+        const std::u16string_view unit = title == u"Filter Cutoff" ? u"Hz" : u"%";
+        String128 value {};
+        require(std::u16string_view(info.units) == unit
+                && controller->getParamStringByValue(info.id, info.defaultNormalizedValue, value) == kResultOk
+                && std::u16string_view(value).find_first_not_of(u"0123456789.-") == std::u16string_view::npos
+                && value[0] != 0, "VST3 Cutoff and Depth expose their unit only through parameter metadata");
+        ++checked;
+    }
+    require(checked == 2, "VST3 exposes Filter Cutoff and Filter Mod Depth");
+    controllerConnection->disconnect(componentConnection);
+    componentConnection->disconnect(controllerConnection);
+    controllerConnection->release();
+    componentConnection->release();
+    controller->terminate();
+    controller->release();
+}
+
 void vstTest(const char* path, bool mono)
 {
     using namespace Steinberg;
@@ -363,6 +425,8 @@ void vstTest(const char* path, bool mono)
             factory->createInstance(info.cid, INLINE_UID_OF(IComponent), reinterpret_cast<void**>(&component));
     }
     require(component && component->initialize(nullptr) == kResultOk, "VST3 audio component");
+    if (!mono)
+        checkVstParameterUnits(*factory, *component);
     IAudioProcessor* processor = nullptr;
     require(component->queryInterface(INLINE_UID_OF(IAudioProcessor), reinterpret_cast<void**>(&processor)) == kResultOk,
             "VST3 audio processor interface");
