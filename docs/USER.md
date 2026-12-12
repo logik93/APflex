@@ -287,3 +287,7 @@ LP2, BP2 and HP2 SVF HQ now decay closer to CamelSpace at maximum Resonance. Try
 ## Playback changes in v0.4.5
 
 BP4 XP HQ follows the measured CamelSpace response more closely during high-Cutoff sweeps. Try Pendulum to hear the difference.
+
+## Playback changes in v0.4.6
+
+Flanger Rate preserves the original precision of newly imported CamelSpace presets. Reimport a legacy FXP or FXB to restore its original Rate if an earlier APflex version rounded the value when saving an APflex preset or project. OilTank is one example.

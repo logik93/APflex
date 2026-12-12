@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.6
+
+- Preserve fractional Flanger Rate values from legacy presets and host automation to prevent modulation phase drift.
+- Add a host-automation regression and update the English manual.
+
 ## v0.4.5
 
 - Correct the BP4 XP HQ response during high-Cutoff sweeps.

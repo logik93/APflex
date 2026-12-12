@@ -248,7 +248,7 @@ void clapTest(const char* path, bool gui, int hold)
         return static_cast<int64_t>(size);
     };
     require(state->save(plugin, &stream) && !bytes.empty(), "CLAP project state save");
-    clap_param_info_t bypassInfo {}, flangeDelayInfo {}, stepInfo {}, leftTiming {}, rightTiming {};
+    clap_param_info_t bypassInfo {}, flangeDelayInfo {}, flangeRateInfo {}, stepInfo {}, leftTiming {}, rightTiming {};
     for (uint32_t i = 0; i < params->count(plugin); ++i)
     {
         clap_param_info_t candidate {};
@@ -258,6 +258,8 @@ void clapTest(const char* path, bool gui, int hold)
             bypassInfo = candidate;
         if (std::strcmp(candidate.name, "Flange Delay") == 0)
             flangeDelayInfo = candidate;
+        if (std::strcmp(candidate.name, "Flange Rate") == 0)
+            flangeRateInfo = candidate;
         if (std::strcmp(candidate.name, "Step 1") == 0)
             stepInfo = candidate;
         if (std::strcmp(candidate.name, "Delay Timing") == 0)
@@ -267,6 +269,7 @@ void clapTest(const char* path, bool gui, int hold)
     }
     require(std::strcmp(bypassInfo.name, "Bypass") == 0, "CLAP host sees bypass");
     require(std::strcmp(flangeDelayInfo.name, "Flange Delay") == 0, "CLAP host sees Flange Delay");
+    require(std::strcmp(flangeRateInfo.name, "Flange Rate") == 0, "CLAP host sees Flange Rate");
     clap_event_param_value_t bypass {};
     bypass.header = {sizeof(bypass), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0};
     bypass.param_id = bypassInfo.id;
@@ -307,6 +310,15 @@ void clapTest(const char* path, bool gui, int hold)
     require(params->get_value(plugin, flangeDelayInfo.id, &value)
             && std::abs(value - flangeDelay.value) < .000001,
             "CLAP Flange Delay preserves automation precision across the parameter range");
+
+    auto flangeRate = bypass;
+    flangeRate.param_id = flangeRateInfo.id;
+    flangeRate.value = .058132652;
+    events.ctx = &flangeRate;
+    params->flush(plugin, &events, &outputEvents);
+    require(params->get_value(plugin, flangeRateInfo.id, &value)
+            && std::abs(value - flangeRate.value) < .000001,
+            "CLAP Flange Rate preserves sub-grid automation values");
 
     require(std::strcmp(stepInfo.name, "Step 1") == 0, "CLAP host sees the sequencer step");
     auto step = bypass;

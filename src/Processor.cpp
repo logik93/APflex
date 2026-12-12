@@ -140,7 +140,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout(bool s
         else
         {
             const bool preciseControl = parameter == attack || parameter == sustain || parameter == decay
-                || parameter == swing || parameter == modDepth || parameter == modRate;
+                || parameter == swing || parameter == modDepth || parameter == modRate
+                || parameter == flangeRate;
             auto range = preciseControl ? preciseRange(spec.minimum, spec.maximum, .01f)
                                         : juce::NormalisableRange<float>(spec.minimum, spec.maximum, .01f);
             if (parameter == delayLeft || parameter == delayRight)

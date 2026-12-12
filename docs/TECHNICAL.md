@@ -628,3 +628,11 @@ The [BP4 XP HQ kernel](../src/Engine.cpp) progressively adjusts how the early an
 The median waveform score on quiet impulses at four high Cutoff positions and four Resonance settings rises from 42.17% to 84.00% at 44.1 kHz, from 49.81% to 85.23% at 48 kHz, and from 82.61% to 90.67% at 96 kHz. The [DSP regression](../tests/EngineTest.cpp) checks the first 12 samples at 16 kHz Cutoff and 39.5% Resonance. In a separate stereo-noise and tones probe at 97 BPM, the isolated Pendulum filter improves from 77.30% to 95.57% and the full effect chain rises from 84.85% to 96.35%.
 
 On the two 48 kHz preset fixtures, Pendulum improves from 88.51% to 94.90%. The overall median is 98.43% and the mean is 87.40%. Across the 427 programs without random LFOs, the median is 99.16% and the mean is 98.29%. The other observed output change is Glassworks, whose independently drawn random modulation dominates the waveform residual. The remaining 540 programs reproduce the v0.4.4 samples exactly.
+
+## Flanger Rate precision in v0.4.6
+
+OilTank stores a normalized Flanger Rate of about 0.058132652, or 0.4650612 Hz on the 0–8 Hz parameter range. Earlier releases rounded that value to 0.47 Hz when setting the processor parameter. The resulting phase drift moved the wet taps over time and accumulated through the feedback path. The [parameter layout](../src/Processor.cpp) now clamps the exact input and retains the published 0.01 Hz automation interval. The parameter ID and state schema are unchanged. The [CLAP format test](../tests/FormatTest.cpp) exercises the fractional value through host automation.
+
+In a 131,072-frame stereo noise and tones render at 48 kHz and 97 BPM, isolating the Flanger improves the sample-aligned score from 43.87% to 99.75%. With the complete OilTank effect chain, the score rises from 60.88% to 91.11%. In the same render the filter-only branch scores 91.24% and contributes most of the remaining error.
+
+On the two 48 kHz bank fixtures, OilTank improves from 89.52% to 96.67%, Dry Gin from 90.59% to 99.86%, and Virus from 90.59% to 96.22%. The overall median is 98.60% and the mean is 87.49%. Across the 427 programs without random LFOs, the median is 99.42% and the mean is 98.40%. The v0.4.5 outputs remain sample-identical for 437 of the 542 unique programs.
