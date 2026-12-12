@@ -619,3 +619,12 @@ The [SVF coefficient update](../src/Engine.cpp) uses a minimum linear damping co
 The [decay regression](../tests/EngineTest.cpp) measures the RMS ratio between two 1024-frame windows after an impulse at 48 kHz and 100% Resonance. The original LP2 and BP2 SVF HQ ratios from frames 4096 and 65536 are respectively 0.4194 and 0.4273. The captured stimulus reaches a peak of 0.28. Across the measured decay windows, the median absolute level error falls from 2.92 to 0.07 dB at 48 kHz and from 2.57 to 0.05 dB at 96 kHz. On a longer Q-tronic triangle and transient probe at 120 BPM with the full effect chain, the score for the window after the input stops improves from 18.13% to 89.62%.
 
 On the two 48 kHz bank fixtures, Q-tronic improves from 85.29% to 92.20% and RiderFilter from 94.84% to 97.89%. SirenCall moves from 46.97% to 51.15% on the independently seeded renders. The other 539 programs are sample-identical. The overall median is 98.43% and the mean is 87.39%. For the 427 programs without random LFOs, the median is 99.16% and the mean is 98.28%.
+
+
+## BP4 XP HQ readout in v0.4.5
+
+The [BP4 XP HQ kernel](../src/Engine.cpp) progressively adjusts how the early and late readouts combine at high Cutoff. The correction starts at a tangent coefficient of 0.17 and reaches full strength at 0.35. The first substep blends in a fraction of the preceding input. The readout combines the two band-pass taps and differences between stage outputs, keeping the linear response at zero gain for DC. The modified feedback and stage damping shape the response near resonance. The existing 16-frame coefficient clock supplies the Cutoff target.
+
+The median waveform score on quiet impulses at four high Cutoff positions and four Resonance settings rises from 42.17% to 84.00% at 44.1 kHz, from 49.81% to 85.23% at 48 kHz, and from 82.61% to 90.67% at 96 kHz. The [DSP regression](../tests/EngineTest.cpp) checks the first 12 samples at 16 kHz Cutoff and 39.5% Resonance. In a separate stereo-noise and tones probe at 97 BPM, the isolated Pendulum filter improves from 77.30% to 95.57% and the full effect chain rises from 84.85% to 96.35%.
+
+On the two 48 kHz preset fixtures, Pendulum improves from 88.51% to 94.90%. The overall median is 98.43% and the mean is 87.40%. Across the 427 programs without random LFOs, the median is 99.16% and the mean is 98.29%. The other observed output change is Glassworks, whose independently drawn random modulation dominates the waveform residual. The remaining 540 programs reproduce the v0.4.4 samples exactly.

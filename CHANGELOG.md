@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.5
+
+- Correct the BP4 XP HQ response during high-Cutoff sweeps.
+- Add a maximum-Cutoff impulse regression and update the English manual.
+
 ## v0.4.4
 
 - Preserve the measured SVF HQ decay at maximum Resonance.

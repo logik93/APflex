@@ -283,3 +283,7 @@ HP2 XP HQ follows the measured CamelSpace response more closely at high Cutoff. 
 ## Playback changes in v0.4.4
 
 LP2, BP2 and HP2 SVF HQ now decay closer to CamelSpace at maximum Resonance. Try Q-tronic with a short note followed by silence to hear the change.
+
+## Playback changes in v0.4.5
+
+BP4 XP HQ follows the measured CamelSpace response more closely during high-Cutoff sweeps. Try Pendulum to hear the difference.

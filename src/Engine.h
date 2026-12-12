@@ -81,6 +81,7 @@ private:
                                   double drive, double stageDamping);
         double processHighPass2Xp(float input, double pole, float resonancePercent);
         double processHighPass4(float input, double coefficient, double feedback, double drive, bool xp);
+        double processBandPass4Xp(float input, double pole, float resonancePercent);
         double processTwoPole(float input, double coefficient, double feedback, double drive, bool highPass);
         float processBandPass2(float input, double coefficient, double feedback, double drive, bool xp);
         std::array<double, 4> advance(double input, double coefficient, double feedback,

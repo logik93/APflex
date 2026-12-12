@@ -322,6 +322,42 @@ double Engine::Ladder::processFourthOrder(float input, double coefficient, doubl
     return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
 }
 
+double Engine::Ladder::processBandPass4Xp(float input, double pole, float resonancePercent)
+{
+    const auto resonance = resonancePercent * .01;
+    const auto gain = 1.0 + 7.92 * resonance;
+    const auto drive = 2.1 * resonance * resonance;
+    if (pole <= .17)
+    {
+        previousInput = input;
+        return processFourthOrder(input, pole / (1.0 + pole), .03958 * resonancePercent, true, drive, 0.0)
+            * 2.85 * gain;
+    }
+
+    const auto transition = std::min((pole - .17) / .18, 1.0);
+    const auto blend = transition * transition * (3.0 - 2.0 * transition);
+    const auto step = pole * (1.0 + blend * (.0029707 - .0166694 * pole));
+    const auto coefficient = step / (1.0 + step);
+    const auto feedback = (3.958 + blend * (.2379441 * resonance - .2179866)) * resonance;
+    const auto driven = drive + .6100394 * blend * resonance * resonance;
+    const auto stageDamping = .5227461 * blend;
+    const auto firstInput = input + .39 * blend * (previousInput - input);
+    previousInput = input;
+
+    // Weight the two substeps and express the extra taps relative to the low-pass output.
+    const auto early = advance(firstInput, coefficient, feedback, driven, stageDamping);
+    const auto late = advance(input, coefficient, feedback, driven, stageDamping);
+    const auto earlyBand = early[1] - 2.0 * early[2] + early[3];
+    const auto lateBand = late[1] - 2.0 * late[2] + late[3];
+    const auto last = .25 * early[3] + .75 * late[3];
+    const auto normalized = std::min(pole / .5774, 1.15);
+    const auto correction = (-.31296381 + 1.52743292 * normalized) * (earlyBand - lateBand)
+        + normalized * (-.5720228 * earlyBand - 2.09945573 * lateBand
+            + .17138463 * (early[2] - late[2]) + .57142253 * (late[0] - early[0])
+            - .06416054 * (early[2] - last) - .23554516 * (late[2] - last));
+    return (2.85 * lateBand + blend * correction) * gain;
+}
+
 double Engine::Ladder::processTwoPole(float input, double coefficient, double feedback,
                                       double drive, bool highPass)
 {
@@ -995,21 +1031,21 @@ float Engine::processFilter(float input, int channel, int type)
             .03958 * settings[resonance], drive, type == 30);
         return static_cast<float>(output * (xp ? 1.0 + 7.92 * amount : 1.0));
     }
+    if (type == 25)
+        return static_cast<float>(ladders[channel].processBandPass4Xp(input, g, settings[resonance]));
     if (isFourthOrderLadder(type))
     {
         const auto resonanceAmount = settings[resonance] * .01;
         const bool mgBandPass = type == 26;
         const auto feedback = (mgBandPass ? .0396375 : .03958) * settings[resonance];
-        const auto drive = type == 25 ? 2.1 * resonanceAmount * resonanceAmount : 0.0;
         const auto step = mgBandPass ? .99865 * g : g;
         const auto output = ladders[channel].processFourthOrder(input, step / (1.0 + step),
-            feedback, type >= 25, drive, mgBandPass ? .008 : 0.0);
+            feedback, mgBandPass, 0.0, mgBandPass ? .008 : 0.0);
         const auto xpGain = 1.0 + 7.92 * resonanceAmount;
         switch (type)
         {
             case 19: return static_cast<float>(output * xpGain);
             case 20: return static_cast<float>(output * .98);
-            case 25: return static_cast<float>(output * 2.85 * xpGain);
             default: return static_cast<float>(output * 2.75);
         }
     }

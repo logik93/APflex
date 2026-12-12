@@ -1372,6 +1372,39 @@ void testFourthOrderLadderOnset()
     }
 }
 
+void testXpBandPass4AtMaximumCutoff()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 25.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 16000.f;
+    settings.values[resonance] = 39.5f;
+    engine.beginBlock(settings, {});
+    processConstant(engine, 256, 0.f);
+
+    // Signed stereo difference from the reference at 48 kHz, divided by twice the input amplitude.
+    constexpr std::array<double, 12> reference {
+        .63881537, -1.20518287, .19916934, .67484775, -.19464233, -.26334095,
+        .12380446, .09570226, -.06801292, -.03133634, .03418667, .00847818
+    };
+    constexpr float amplitude = .002f;
+    double error = 0.0, energy = 0.0;
+    for (std::size_t n = 0; n < reference.size(); ++n)
+    {
+        float left = n == 0 ? amplitude : 0.f;
+        float right = -left;
+        engine.process(left, right);
+        const auto difference = (left - right) / (2.0 * amplitude) - reference[n];
+        error += difference * difference;
+        energy += reference[n] * reference[n];
+    }
+    require(std::sqrt(error / energy) < .25, "BP4 XP HQ matches the measured impulse at maximum Cutoff");
+}
+
 void testMgBandPass4Headroom()
 {
     Engine engine;
@@ -1937,6 +1970,7 @@ int main()
     testSvfHqResonantWaveforms();
     testSvfMaximumResonanceDecay();
     testFourthOrderLadderOnset();
+    testXpBandPass4AtMaximumCutoff();
     testMgBandPass4Headroom();
     testFilterCutoffRetarget();
     testFourthOrderHighPass();
