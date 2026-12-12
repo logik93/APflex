@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.2
+
+- Preserve Stereo Delay timing near whole-sample boundaries when converting free delay values through host automation.
+- Refine BP4 MG HQ damping at high Resonance and preserve the larger wet peaks measured in the reference.
+- Add reference regressions for free delay timing and BP4 MG HQ headroom and update the English manual.
+
 ## v0.4.1
 
 - Fix duplicate unit suffixes in VST3 host readouts such as Filter Cutoff and Filter Mod Depth in FL Studio.

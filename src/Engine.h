@@ -77,7 +77,8 @@ private:
 
     struct Ladder
     {
-        double processFourthOrder(float input, double coefficient, double feedback, bool bandPass, double drive);
+        double processFourthOrder(float input, double coefficient, double feedback, bool bandPass,
+                                  double drive, double stageDamping);
         double processHighPass4(float input, double coefficient, double feedback, double drive, bool xp);
         double processTwoPole(float input, double coefficient, double feedback, double drive, bool highPass);
         float processBandPass2(float input, double coefficient, double feedback, double drive, bool xp);

@@ -575,8 +575,25 @@ The [parameter layout](../src/Processor.cpp) gives VST3 hosts a formatted value 
 
 ## CamelSpace random LFO measurements
 
-The supplied Windows VST2 render matches the 15-bit output of the Microsoft C runtime linear congruential generator. Update the state as `state = (214013 × state + 2531011) mod 2³²` and take `draw = (state >> 16) & 32767`. Measured Auto Pan and Filter Mod levels follow `1 − 2 × draw / 32767`. The output cannot distinguish the two possible values of the top bit of the internal state.
+The supplied Windows VST2 render matches the 15-bit output of the Microsoft C runtime linear congruential generator. Update the state as `state = (214013 × state + 2531011) mod 2³²` and take `draw = (state >> 16) & 32767`. Positive rightward Auto Pan follows `1 − 2 × draw / 32767`. Positive Filter Mod movement toward higher Cutoff follows `2 × draw / 32767 − 1`. The output cannot distinguish the two possible values of the top bit of the internal state.
 
 Auto Pan tests recovered the first state by enumerating the missing low bits and testing consecutive held levels. Four levels identified the candidate state, which predicted all 240 held-out levels across four free-running Random Square captures. Two tempo-synced captures yielded another 38 matching held-out levels. Random Triangle joins consecutive target levels with a ramp. An independent LP2 BQ probe recovered all 256 Filter Mod Random Square draws from the measured Cutoff.
 
-The recovered seeds matched the Windows guest Unix time in whole seconds at instance creation. A separate Auto Pan run inserted delays between VSTPluginMain, opening the instance, loading the preset, and starting playback. Its recovered seed matched the VSTPluginMain call, seven seconds before the first audio block. APflex v0.4.1 still uses its repeatable streams. Matching the reference for an individual render also requires the same seed and phase.
+The recovered seeds matched the Windows guest Unix time in whole seconds at instance creation. A separate Auto Pan run inserted delays between VSTPluginMain, opening the instance, loading the preset, and starting playback. Its recovered seed matched the VSTPluginMain call, seven seconds before the first audio block. Three additional captures with both modules enabled matched 352 draws from one shared stream. At equal tested rates, Auto Pan draws first on each shared half-cycle boundary. APflex uses repeatable streams. Matching the reference for an individual render also requires the same seed and phase.
+
+## Free Stereo Delay sample precision in v0.4.2
+
+Free delay Rate parameters convert between a physical time in milliseconds and a normalized host parameter. The [parameter layout](../src/Processor.cpp) now uses double precision for the logarithm and power operations of that conversion. The parameter interface stores floats and the delay line continues to use the whole sample length selected by truncation.
+
+For Hyperrings at 48 kHz the legacy positions convert to approximately 33799.995 and 16619.993 samples. The previous parameter round trip moved both values just above their next integer. The [format test](../tests/FormatTest.cpp) sets both times through CLAP and checks that a stereo impulse returns at samples 33799 and 16619. On a longer reference probe, aligning both first echoes raises the full effect-chain score from 85.19% to 99.73%.
+
+Across the two 48 kHz bank fixtures, the delay correction raises Hyperrings from 85.87% to 99.92%. Big Solo improves from 96.89% to 97.48%, and Rich Ensemble moves from 85.69% to 85.59% in single renders with independent random LFOs.
+
+
+## BP4 MG HQ damping and headroom in v0.4.2
+
+The [four-stage ladder](../src/Engine.cpp) adjusts the pole and feedback for BP4 MG HQ and slows stage-state updates with a level-dependent term. The wet ceiling rises to ±4. A 48 kHz sine sweep from 45 Hz to 17 kHz at 94% Resonance measured a peak of 3.20 in CamelSpace. The original APflex ceiling held the same probe at 2.00. The [headroom regression](../tests/EngineTest.cpp) checks the peak and eight output samples against that sweep.
+
+Over the independent sweep fixture at that setting, the waveform score rises from 38.22% to 83.93%. A separate modulated probe at 107 BPM and 94% Resonance improves from 82.43% to 94.88%. On the longer PilotFilter probe at 97 BPM with the other effects bypassed, BP4 MG HQ improves from 79.57% to 95.14%. The full PilotFilter chain on that signal improves from 80.94% to 95.30%.
+
+Across the two 48 kHz bank fixtures, PilotFilter improves from 81.85% to 92.43%. The four BP4 MG HQ programs without random LFOs average 94.79%, compared with 91.82% in v0.4.1. The filter and delay updates together affect 10 distinct programs. The overall median is 98.43% and the mean is 87.34%. For the 427 programs without random LFOs, the median is 99.16% and the mean is 98.23%. GrainCut remains the lowest-scoring program in that group at 81.90%.

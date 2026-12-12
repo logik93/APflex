@@ -313,11 +313,12 @@ std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, 
     return taps;
 }
 
-double Engine::Ladder::processFourthOrder(float input, double coefficient, double feedback, bool bandPass, double drive)
+double Engine::Ladder::processFourthOrder(float input, double coefficient, double feedback, bool bandPass,
+                                         double drive, double stageDamping)
 {
     // Both substeps see the same input. Read the taps after the second step.
-    advance(input, coefficient, feedback, drive);
-    const auto taps = advance(input, coefficient, feedback, drive);
+    advance(input, coefficient, feedback, drive, stageDamping);
+    const auto taps = advance(input, coefficient, feedback, drive, stageDamping);
     return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
 }
 
@@ -957,9 +958,12 @@ float Engine::processFilter(float input, int channel, int type)
     if (isFourthOrderLadder(type))
     {
         const auto resonanceAmount = settings[resonance] * .01;
-        const auto feedback = .03958 * settings[resonance];
+        const bool mgBandPass = type == 26;
+        const auto feedback = (mgBandPass ? .0396375 : .03958) * settings[resonance];
         const auto drive = type == 25 ? 2.1 * resonanceAmount * resonanceAmount : 0.0;
-        const auto output = ladders[channel].processFourthOrder(input, g / (1.0 + g), feedback, type >= 25, drive);
+        const auto step = mgBandPass ? .99865 * g : g;
+        const auto output = ladders[channel].processFourthOrder(input, step / (1.0 + step),
+            feedback, type >= 25, drive, mgBandPass ? .008 : 0.0);
         const auto xpGain = 1.0 + 7.92 * resonanceAmount;
         switch (type)
         {
@@ -1190,7 +1194,7 @@ void Engine::process(float& left, float& right)
             else
             {
                 const auto wetLimit = type == 31 ? 16.f : type == 23 || type == 25 || type == 29 ? 8.f
-                    : type == 17 || type == 24 || isSvfHq(type) ? 4.f : 2.f;
+                    : type == 17 || type == 24 || type == 26 || isSvfHq(type) ? 4.f : 2.f;
                 wet = std::clamp(processFilter(x, c, type), -wetLimit, wetLimit);
             }
             x = interpolate(x, wet, settings[filterMix] * .01f);

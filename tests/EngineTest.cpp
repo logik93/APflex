@@ -1337,6 +1337,49 @@ void testFourthOrderLadderOnset()
     }
 }
 
+void testMgBandPass4Headroom()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 26.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.17f);
+    settings.values[resonance] = 94.f;
+    engine.beginBlock(settings, {});
+
+    constexpr int start = 4096;
+    constexpr int sweepFrames = 6144;
+    const auto logRatio = std::log(17000.0 / 45.0);
+    const auto phaseScale = 6.283185307179586 * 45.0 * sweepFrames / (rate * logRatio);
+    // Samples and peak from the reference after an impulse and a 45 Hz to 17 kHz sweep.
+    constexpr std::array<float, 8> reference {
+        -.10681097f, .23323505f, -3.14388418f, .52162689f,
+        -.31813741f, -.12258077f, .04794558f, -.11980072f
+    };
+    double error = 0.0, energy = 0.0;
+    float peak = 0.f;
+    for (int n = 0; n < start + sweepFrames; ++n)
+    {
+        float left = 0.f;
+        const auto phase = phaseScale * std::expm1((n - start) * logRatio / sweepFrames);
+        float right = n >= start ? static_cast<float>(.55 * std::sin(phase)) : n == 1024 ? -.15f : 0.f;
+        engine.process(left, right);
+        peak = std::max(peak, std::abs(right));
+        if (n >= 8200 && n < 9480 && (n - 8200) % 160 == 0)
+        {
+            const auto expected = reference[static_cast<std::size_t>((n - 8200) / 160)];
+            const auto difference = right - expected;
+            error += difference * difference;
+            energy += expected * expected;
+        }
+    }
+    require(std::sqrt(error / energy) < .20, "BP4 MG HQ follows the measured high-resonance sweep");
+    require(std::abs(peak - 3.19554f) < .45f, "BP4 MG HQ preserves the measured wet headroom");
+}
+
 void testFilterCutoffRetarget()
 {
     Engine engine;
@@ -1815,6 +1858,7 @@ int main()
     testSvfCutoffRamp();
     testSvfHqResonantWaveforms();
     testFourthOrderLadderOnset();
+    testMgBandPass4Headroom();
     testFilterCutoffRetarget();
     testFourthOrderHighPass();
     testTwoPoleLadderLevels();

@@ -143,11 +143,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout(bool s
                 || parameter == swing || parameter == modDepth || parameter == modRate;
             auto range = preciseControl ? preciseRange(spec.minimum, spec.maximum, .01f)
                                         : juce::NormalisableRange<float>(spec.minimum, spec.maximum, .01f);
-            if (spec.logarithmic)
+            if (parameter == delayLeft || parameter == delayRight)
             {
-                // Keep the imported cutoff and delay positions precise through the DSP conversion.
-                const bool preservePrecision = parameter == cutoff || parameter == flangeDelay
-                    || parameter == delayLeft || parameter == delayRight;
+                // A float intermediate can move a free delay across a whole-sample boundary.
+                range = juce::NormalisableRange<float>(spec.minimum, spec.maximum,
+                    [](float min, float max, float position)
+                    {
+                        return static_cast<float>(min * std::pow(static_cast<double>(max) / min, position));
+                    },
+                    [](float min, float max, float value)
+                    {
+                        const auto ratio = static_cast<double>(std::clamp(value, min, max)) / min;
+                        return static_cast<float>(std::log(ratio) / std::log(static_cast<double>(max) / min));
+                    });
+            }
+            else if (spec.logarithmic)
+            {
+                const bool preservePrecision = parameter == cutoff || parameter == flangeDelay;
                 range = juce::NormalisableRange<float>(spec.minimum, spec.maximum,
                     [](float min, float max, float position) { return min * std::pow(max / min, position); },
                     [](float min, float max, float value) { return std::log(std::clamp(value, min, max) / min) / std::log(max / min); },

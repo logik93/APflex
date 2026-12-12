@@ -269,3 +269,9 @@ LP2, BP2 and HP2 SVF HQ now follow the measured CamelSpace response more closely
 ## Host readouts in v0.4.1
 
 VST3 host hints in FL Studio display parameter units once. This applies to Cutoff in Hz, modulation Depth in percent, and the other controls with units.
+
+## Playback changes in v0.4.2
+
+The Free delay controls preserve timing more accurately near sample boundaries. On Hyperrings at 48 kHz, the first echo on each channel now falls on the corresponding CamelSpace sample.
+
+BP4 MG HQ follows the measured high-resonance response more closely on presets such as PilotFilter. Strong peaks can pass through this mode. Master Vol controls the final level.

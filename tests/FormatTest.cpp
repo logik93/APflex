@@ -360,6 +360,51 @@ void clapTest(const char* path, bool gui, int hold)
     }
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
+
+    // Both free delay times sit just below a whole-sample boundary at 48 kHz.
+    const std::array<std::pair<std::string_view, const char*>, 5> delayControls {{
+        {"Bypass", "Off"}, {"Stereo Delay", "On"}, {"Delay Clock", "Free"},
+        {"Delay Left", "704.16656 ms"}, {"Delay Right", "346.24985 ms"}
+    }};
+    std::size_t controlsSet = 0;
+    for (uint32_t i = 0; i < params->count(plugin); ++i)
+    {
+        clap_param_info_t info {};
+        if (!params->get_info(plugin, i, &info))
+            continue;
+        const auto control = std::find_if(delayControls.begin(), delayControls.end(),
+            [&info](const auto& entry) { return entry.first == info.name; });
+        if (control == delayControls.end())
+            continue;
+        auto change = bypass;
+        change.param_id = info.id;
+        require(params->text_to_value(plugin, info.id, control->second, &change.value), "Set CLAP free delay controls");
+        events.ctx = &change;
+        params->flush(plugin, &events, &outputEvents);
+        ++controlsSet;
+    }
+    require(controlsSet == delayControls.size(), "CLAP exposes the free delay controls");
+    require(plugin->activate(plugin, sampleRate, 1, blockSize) && plugin->start_processing(plugin),
+            "Restart CLAP for the free delay impulse");
+    events.ctx = nullptr;
+    std::array<int, 2> firstEcho {-1, -1};
+    for (int position = 0; position < 34000; position += blockSize)
+    {
+        audio.l.fill(0.f);
+        audio.r.fill(0.f);
+        if (position == 0)
+            audio.l[0] = audio.r[0] = .5f;
+        process.steady_time = position;
+        clock.song_pos_beats = static_cast<clap_beattime>(position * bpm / (60.0 * sampleRate) * CLAP_BEATTIME_FACTOR);
+        require(plugin->process(plugin, &process) != CLAP_PROCESS_ERROR, "Render the CLAP delay impulse");
+        for (std::size_t channel = 0; channel < firstEcho.size(); ++channel)
+            for (int frame = position == 0 ? 1 : 0; firstEcho[channel] < 0 && frame < blockSize; ++frame)
+                if (std::abs(audio.channels[channel][frame]) > 1.e-7f)
+                    firstEcho[channel] = position + frame;
+    }
+    require(firstEcho == std::array<int, 2> {33799, 16619}, "CLAP free delay retains both echo sample positions");
+    plugin->stop_processing(plugin);
+    plugin->deactivate(plugin);
     plugin->destroy(plugin);
     entry->deinit();
     if (display) XCloseDisplay(display);
