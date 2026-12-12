@@ -257,3 +257,7 @@ BP2 MG HQ follows the measured CamelSpace response more closely at high Resonanc
 ## Playback changes in v0.3.11
 
 Triplet patterns now hand off to the next pattern at the intended beat when a loop reaches a sequencer control point. FiltrEchos sounds closer to CamelSpace at 120 BPM. The timing correction applies to Gate, Auto Pan and Filter Mod sequences in saved and imported projects.
+
+## Playback changes in v0.3.12
+
+LP2, BP2 and HP2 K20 HQ follow the measured CamelSpace response more closely during Cutoff sweeps. The update applies to manual moves, host automation, and step or LFO modulation. Try Stutterer, WahBubble, or Bad Sci-Fi to hear the updated response. Saved settings and imported programs use it automatically.

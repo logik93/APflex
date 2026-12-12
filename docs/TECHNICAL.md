@@ -540,3 +540,13 @@ At 120 BPM, a half-bar triplet in 4/4 lasts exactly 32,000 frames. A single-prec
 On the full-rate triangle and transient fixture, the isolated FiltrEchos filter improves from 64.51% to 95.90%. With all effects enabled, it improves from 65.49% to 96.16%.
 
 Across the two 48 kHz bank fixtures, FiltrEchos rises from 79.66% to 94.82%. On the 120 BPM fixture it rises from 65.88% to 96.22%. Tamales rises from 86.30% to 99.93%, and Extremebeat from 92.25% to 99.80%. The median across all 542 programs is 98.41% and the mean is 87.21%. The median and mean across the 427 programs without random LFOs are 99.14% and 98.06%.
+
+## K20 HQ coefficient interpolation in v0.3.12
+
+LP2, BP2 and HP2 K20 HQ share a two-integrator filter. The pole coefficient is the nominal tangent coefficient multiplied by its pole gain and the band-pass readout gain. The damping is the normalized resonance loss scaled by the same readout gain. This measured relationship brings the high-cutoff response closer to the original.
+
+Each new target enters a 16-frame coefficient ramp. Readout gain, pole and damping move together during the ramp. Filter reset, re-enable and type changes initialize the first target directly. Filter Mod and the manual Cutoff ramp still provide the target position. Independent impulses distinguish the 16-frame coefficient ramp from a coefficient jump. A separate stereo impulse at 16 kHz Cutoff checks the HP2 pole and readout.
+
+At 48 kHz, the isolated Stutterer filter with a stereo-noise input improves from 87.55% to 97.52% at 97 BPM and from 86.63% to 96.70% at 120 BPM. The same test with BP2 K20 HQ from WahBubble improves from 62.97% to 95.33%. The measurement uses each preset's Cutoff and Filter Mod settings with the downstream effects bypassed. At 96 kHz, the 97 BPM Stutterer probe moves from 97.26% to 99.55% and WahBubble moves from 76.13% to 97.74%. Across 20 independent automation windows at 48 kHz, the median relative RMS residual drops from −24.98 dB to −47.39 dB.
+
+Across the two 48 kHz bank fixtures, Stutterer improves from 75.50% to 89.22%, WahBubble from 80.37% to 97.17%, and Bad Sci-Fi from 87.11% to 91.33%. All 534 programs with no active K20 HQ filter produce identical audio on both fixtures. The overall median is 98.41% and the mean is 87.28%. The 427 programs without random LFOs reach a median of 99.14% and a mean of 98.15%. Large signals at high resonance can still differ because the K20 state bounds and wet ceiling limit the measured response.

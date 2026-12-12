@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.12
+
+- Interpolate K20 HQ coefficients between filter control updates.
+- Calibrate the shared K20 pole and output taps at high Cutoff.
+- Add K20 reference regressions and update the English manual.
+
 ## v0.3.11
 
 - Correct sequencer timing when a triplet pattern ends exactly on the control grid.

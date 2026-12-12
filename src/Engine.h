@@ -121,7 +121,13 @@ private:
         double origin = 0.0;
     };
 
+    struct K20Coefficients
+    {
+        float pole = 0.f, damping = 0.f, bandGain = 0.f;
+    };
+
     static constexpr int stepControlFrames = 64;
+    static constexpr int filterControlFrames = 16;
     double sequencePosition(Destination, double atBeat) const;
     float sequence(Destination, double position, Playheads* = nullptr) const;
     void updateStepControl();
@@ -154,13 +160,14 @@ private:
     LfoRamp filterRamp, panRamp;
     CutoffSlew cutoffSlew;
     Biquad::Coefficients primaryCoefficients, secondaryCoefficients;
+    K20Coefficients k20Start, k20Target;
     std::array<float, 2> combDC {};
     float gateMix = 0, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
     bool initialiseMaster = true;
     float bitRedSteps = 1.f, driveGain = 1.f, driveKnee = 1.f, mechSlope = 1.f;
     float filterCoefficient = 0, damping = 1, bandDamping = 1;
-    float cutoffControlDistance = 1, hqBandGain = 1;
+    float cutoffControlDistance = 1;
     float exciterCoefficient = 0, exciterDamping = 1, exciterEnvelope = 0;
     float exciterAttack = 0, exciterRelease = 0;
     float combDCCoefficient = 0, echoLowPass = 0, echoHighPass = 0, echoDamping = 1;

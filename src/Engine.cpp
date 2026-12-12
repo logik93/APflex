@@ -498,6 +498,7 @@ void Engine::reset()
     routes = {};
     filters = echoLowFilters = echoHighFilters = exciterFilters = {};
     primaryBiquads = secondaryBiquads = {};
+    k20Start = k20Target = {};
     ladders = {};
     combDC = {};
     exciterEnvelope = 0.f;
@@ -521,6 +522,7 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     {
         filters = {};
         primaryBiquads = secondaryBiquads = {};
+        k20Start = k20Target = {};
         ladders = {};
         ringCarrier = {};
         filterRamp = {};
@@ -829,12 +831,14 @@ void Engine::updateControl()
     {
         const auto g = filterCoefficient;
         const auto loss = 1.f - resonanceAmount;
-        // Bound the pole warp smoothly as the normalized frequency increases.
-        // The band gain also scales damping in all three K20 responses.
-        filterCoefficient = g / (1.f - g / (1.f + g) * loss);
         const auto poleGain = std::sqrt(1.f + g * g) + g;
-        hqBandGain = 1.f / (1.f + resonanceAmount * (poleGain - 1.f + .55f * loss * g * g));
-        bandDamping = (2.f - 1.98f * resonanceAmount) * hqBandGain;
+        const auto bandGain = (1.f + .01279f * g * g / (1.f + g * g))
+            / (1.f + resonanceAmount * (poleGain - 1.f + .55f * loss * g * g));
+        // The measured pole and damping both scale with the band-pass readout.
+        k20Start = k20Target;
+        k20Target = {g * poleGain * bandGain, (2.f - 1.98f * resonanceAmount) * bandGain, bandGain};
+        if (k20Start.pole == 0.f)
+            k20Start = k20Target;
         return;
     }
     if (isLadderMode(type))
@@ -910,12 +914,16 @@ float Engine::processFilter(float input, int channel, int type)
         return first.processSvfHq(input, g, bandDamping, type);
     if (isK20Hq(type))
     {
-        const auto [low, band] = first.advance(input, g, bandDamping, true);
+        const auto fraction = 1.f - static_cast<float>(controlCountdown + 1) / filterControlFrames;
+        const auto pole = interpolate(k20Start.pole, k20Target.pole, fraction);
+        const auto damping = interpolate(k20Start.damping, k20Target.damping, fraction);
+        const auto bandGain = interpolate(k20Start.bandGain, k20Target.bandGain, fraction);
+        const auto [low, band] = first.advance(input, pole, damping, true);
         switch (type)
         {
             case 16: return -low;
-            case 22: return hqBandGain * band;
-            default: return input - low - hqBandGain * band;
+            case 22: return bandGain * band;
+            default: return input - low - bandGain * band;
         }
     }
     if (type == 23 || type == 24)
@@ -1126,7 +1134,7 @@ void Engine::process(float& left, float& right)
         else if (settings[filterOn] && type != 9)
             updateControl();
         controlCountdown = (type <= 8 || isWaveshaper(type) || isSvfHq(type) || isK20Hq(type)
-                            || isLadderMode(type) || type == 33) ? 15 : 7;
+                            || isLadderMode(type) || type == 33) ? filterControlFrames - 1 : 7;
     }
 
     float ring = 0.f;

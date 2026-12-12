@@ -1087,6 +1087,55 @@ void testHqResonantWaveforms()
     }
 }
 
+void testK20CutoffRamp()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 22.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[resonance] = 41.f;
+
+    // Independent impulses through BP2 K20 HQ during an upward Cutoff edit.
+    constexpr std::array<int, 5> frames {529, 534, 540, 548, 555};
+    constexpr std::array<float, 5> reference {.01456537f, .01547452f, .01660655f, .01796045f, .01927547f};
+    constexpr float amplitude = .08f;
+    for (std::size_t test = 0; test < frames.size(); ++test)
+    {
+        engine.reset();
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(.92f);
+        engine.beginBlock(settings, {});
+        processConstant(engine, 512, 0.f);
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(.235f);
+        engine.beginBlock(settings, {});
+        processConstant(engine, frames[test] - 512, 0.f);
+        const auto output = processConstant(engine, 1, amplitude);
+        require(std::abs(output / amplitude - reference[test]) < .00055f,
+                "K20 coefficients follow the reference between Cutoff control updates");
+    }
+
+    engine.reset();
+    settings.values[filterType] = 28.f;
+    settings.values[cutoff] = 16000.f;
+    engine.beginBlock(settings, {});
+    // Alternating stereo impulse at 16 kHz Cutoff. The signed stereo difference
+    // suppresses the small idle signal in the reference measurement.
+    constexpr std::array<float, 8> highReference {
+        .13398470f, -.39520395f, .49745917f, -.34836890f,
+        .08407189f, .14507608f, -.24597064f, .20867743f
+    };
+    for (std::size_t n = 0; n < highReference.size(); ++n)
+    {
+        float left = n == 0 ? .02f : 0.f;
+        float right = -left;
+        engine.process(left, right);
+        require(std::abs((left - right) / .04f - highReference[n]) < .012f,
+                "HP2 K20 follows the measured high-cutoff impulse response");
+    }
+}
+
 void testMgBandPassResonantWaveforms()
 {
     Engine engine;
@@ -1731,6 +1780,7 @@ int main()
     testLegacyBandpass();
     testHqLowPassGain();
     testHqResonantWaveforms();
+    testK20CutoffRamp();
     testMgBandPassResonantWaveforms();
     testSvfHqResonantWaveforms();
     testFourthOrderLadderOnset();
