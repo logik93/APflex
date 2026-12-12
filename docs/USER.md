@@ -275,3 +275,7 @@ VST3 host hints in FL Studio display parameter units once. This applies to Cutof
 The Free delay controls preserve timing more accurately near sample boundaries. On Hyperrings at 48 kHz, the first echo on each channel now falls on the corresponding CamelSpace sample.
 
 BP4 MG HQ follows the measured high-resonance response more closely on presets such as PilotFilter. Strong peaks can pass through this mode. Master Vol controls the final level.
+
+## Playback changes in v0.4.3
+
+HP2 XP HQ follows the measured CamelSpace response more closely at high Cutoff. Try GrainCut to hear the difference during a Filter Mod sweep. Imported presets and saved APflex projects use the updated filter response.

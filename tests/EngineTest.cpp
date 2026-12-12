@@ -1535,6 +1535,49 @@ void testTwoPoleLadderLevels()
     }
 }
 
+void testXpHighPassAtMaximumCutoff()
+{
+    Engine engine;
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 29.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 16000.f;
+    settings.values[resonance] = 71.5f;
+
+    struct Probe { double sampleRate, tolerance; std::array<double, 12> response; };
+    // Signed stereo difference from independent reference impulses, divided by twice the input amplitude.
+    constexpr std::array<Probe, 3> probes {{
+        {44100.0, .08, {.14867325, -.69524150, 1.18091761, -.79086010, -.15880837, .69459464,
+                        -.47942686, -.08274318, .40949709, -.29033398, -.04223142, .24127581}},
+        {48000.0, .08, {.26982246, -1.02238776, 1.33778126, -.39964783, -.72042111, .72069422,
+                        .09040526, -.57638111, .27970260, .25013846, -.35249580, .02986383}},
+        {96000.0, .14, {1.77807949, -2.84381991, -.36037184, .81266288, 1.15013804, .54328382,
+                        -.39761137, -.87687463, -.58618496, .12417909, .62554533, .55279559}},
+    }};
+    for (const auto& probe : probes)
+    {
+        engine.prepare(probe.sampleRate);
+        engine.beginBlock(settings, {});
+        processConstant(engine, 256, 0.f);
+        double error = 0.0, energy = 0.0;
+        constexpr float amplitude = .002f;
+        for (std::size_t n = 0; n < probe.response.size(); ++n)
+        {
+            float left = n == 0 ? amplitude : 0.f;
+            float right = -left;
+            engine.process(left, right);
+            const auto target = probe.response[n];
+            const auto difference = (left - right) / (2.0 * amplitude) - target;
+            error += difference * difference;
+            energy += target * target;
+        }
+        require(std::sqrt(error / energy) < probe.tolerance,
+                "HP2 XP HQ matches the measured impulse at maximum Cutoff across sample rates");
+    }
+}
+
 void testXpBandPassHeadroom()
 {
     Engine engine;
@@ -1862,6 +1905,7 @@ int main()
     testFilterCutoffRetarget();
     testFourthOrderHighPass();
     testTwoPoleLadderLevels();
+    testXpHighPassAtMaximumCutoff();
     testXpBandPassHeadroom();
     testEnhancer();
     testFilterBeforeEnhancer();

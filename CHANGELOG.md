@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.3
+
+- Correct the HP2 XP HQ readout at high Cutoff, including the response to Filter Mod sweeps.
+- Add maximum-Cutoff impulse regressions at 44.1, 48, and 96 kHz and update the English manual.
+
 ## v0.4.2
 
 - Preserve Stereo Delay timing near whole-sample boundaries when converting free delay values through host automation.

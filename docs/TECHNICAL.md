@@ -597,3 +597,17 @@ The [four-stage ladder](../src/Engine.cpp) adjusts the pole and feedback for BP4
 Over the independent sweep fixture at that setting, the waveform score rises from 38.22% to 83.93%. A separate modulated probe at 107 BPM and 94% Resonance improves from 82.43% to 94.88%. On the longer PilotFilter probe at 97 BPM with the other effects bypassed, BP4 MG HQ improves from 79.57% to 95.14%. The full PilotFilter chain on that signal improves from 80.94% to 95.30%.
 
 Across the two 48 kHz bank fixtures, PilotFilter improves from 81.85% to 92.43%. The four BP4 MG HQ programs without random LFOs average 94.79%, compared with 91.82% in v0.4.1. The filter and delay updates together affect 10 distinct programs. The overall median is 98.43% and the mean is 87.34%. For the 427 programs without random LFOs, the median is 99.16% and the mean is 98.23%. GrainCut remains the lowest-scoring program in that group at 81.90%.
+
+## HP2 XP HQ readout in v0.4.3
+
+The [HP2 XP HQ kernel](../src/Engine.cpp) adjusts the mix of the early and late high-pass taps as normalized Cutoff rises. The correction combines the direct path and differences between ladder stage taps. Those differences reject DC in the linear response. The transition begins at a tangent coefficient of 0.15 and reaches full strength at 0.37. The pass also applies a small pole warp, feedback correction and early-substep input interpolation. Both substeps still use the existing 16-frame coefficient clock and resonance-dependent drive.
+
+A stereo impulse of peak 0.002 was rendered at four Cutoff positions near the top of the dial and four Resonance settings. The median waveform score across the 16 cases at each rate is shown below. The [DSP regression](../tests/EngineTest.cpp) checks the first 12 samples at 16 kHz Cutoff and 71.5% Resonance.
+
+| Sample rate | v0.4.2 median score | v0.4.3 median score |
+| --- | ---: | ---: |
+| 44.1 kHz | 46.28% | 94.04% |
+| 48 kHz | 57.22% | 94.94% |
+| 96 kHz | 90.56% | 92.90% |
+
+GrainCut improves from 81.90% to 93.09% on the two bank fixtures. Its isolated filter improves from 63.93% to 85.58% on a separate long 48 kHz render at 97 BPM. The other 541 programs render identically on the bank fixtures. The overall median is 98.43% and the mean is 87.36%. The 427 programs without random LFOs reach a median of 99.16% and a mean of 98.25%. Loud impulses at high Cutoff and high Resonance can still differ substantially. The corrected tap mix accounts for the linear response and retains the existing drive model.

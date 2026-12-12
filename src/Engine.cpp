@@ -338,6 +338,43 @@ double Engine::Ladder::processTwoPole(float input, double coefficient, double fe
     return .25 * readHighPass(early) + .75 * readHighPass(late);
 }
 
+double Engine::Ladder::processHighPass2Xp(float input, double pole, float resonancePercent)
+{
+    // Match the different early and late readouts as Cutoff approaches the top of the range.
+    const auto resonance = resonancePercent * .01;
+    const auto drive = .28 + 1.65 * resonance * resonance;
+    const auto gain = static_cast<float>(1.0 + 7.92 * resonance);
+    if (pole <= .15)
+    {
+        previousInput = input;
+        return processTwoPole(input, pole / (1.0 + pole), .03958 * resonancePercent, drive, true) * gain;
+    }
+
+    const auto transition = std::min((pole - .15) / .22, 1.0);
+    const auto blend = transition * transition * (3.0 - 2.0 * transition);
+    const auto feedback = (3.958 + blend * (.2321224 * resonance - .2313498)) * resonance;
+    const auto warp = 1.0 + blend * (.0007927 - .003386 * pole);
+    const auto coefficient = pole * warp / (1.0 + pole * warp);
+    const auto firstInput = input + .0033629 * blend * (previousInput - input);
+    previousInput = input;
+    const auto early = advance(firstInput, coefficient, feedback, drive);
+    const auto late = advance(input, coefficient, feedback, drive);
+    const auto highEarly = input - feedback * early[3] - 2.0 * early[0] + early[1];
+    const auto highLate = input - feedback * late[3] - 2.0 * late[0] + late[1];
+    const auto last = .25 * early[3] + .75 * late[3];
+    const auto direct = input - (1.0 + feedback) * last;
+    const auto normalized = std::min(pole / .5774, 1.15);
+    const auto substepWeight = -.0901476 + normalized * (.56897975 - .41641608 * normalized);
+    const auto directWeight = .15761653 - .83822319 * normalized;
+    const auto midStages = -.55012528 * (early[2] - late[2])
+        + .31898594 * ((early[2] - last) + (late[2] - last));
+    const auto firstStages = -.53854592 * normalized * (early[0] - late[0])
+        - .8918823 * (early[1] - late[1]);
+    const auto correction = substepWeight * (highEarly - highLate)
+        + normalized * (directWeight * direct + midStages + firstStages);
+    return (.25 * highEarly + .75 * highLate + blend * correction) * (1.0 + 7.92 * resonance);
+}
+
 double Engine::Ladder::processHighPass4(float input, double coefficient, double feedback, double drive, bool xp)
 {
     const auto early = advance(input, coefficient, feedback, drive);
@@ -946,13 +983,15 @@ float Engine::processFilter(float input, int channel, int type)
             xp ? 1.65 * amount : 0.0, xp);
         return output * static_cast<float>(xp ? 1.0 + 7.92 * amount : 1.0);
     }
+    if (type == 29)
+        return static_cast<float>(ladders[channel].processHighPass2Xp(input, g, settings[resonance]));
     if (isTwoPoleLadder(type))
     {
         const auto amount = settings[resonance] * .01;
-        const auto xp = type == 17 || type == 29;
+        const auto xp = type == 17;
         const auto drive = xp ? .28 + 1.65 * amount * amount : type == 18 ? .72 + .28 * amount : .15 * amount;
         const auto output = ladders[channel].processTwoPole(input, g / (1.0 + g),
-            .03958 * settings[resonance], drive, type >= 29);
+            .03958 * settings[resonance], drive, type == 30);
         return static_cast<float>(output * (xp ? 1.0 + 7.92 * amount : 1.0));
     }
     if (isFourthOrderLadder(type))
