@@ -261,3 +261,7 @@ Triplet patterns now hand off to the next pattern at the intended beat when a lo
 ## Playback changes in v0.3.12
 
 LP2, BP2 and HP2 K20 HQ follow the measured CamelSpace response more closely during Cutoff sweeps. The update applies to manual moves, host automation, and step or LFO modulation. Try Stutterer, WahBubble, or Bad Sci-Fi to hear the updated response. Saved settings and imported programs use it automatically.
+
+## Playback changes in v0.4.0
+
+LP2, BP2 and HP2 SVF HQ now follow the measured CamelSpace response more closely when Cutoff moves or a strong signal drives the filter at high Resonance. Try Q-tronic or RiderFilter. Saved APflex projects and imported CamelSpace presets use the updated response automatically.

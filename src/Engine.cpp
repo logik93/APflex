@@ -233,17 +233,19 @@ float Engine::Filter::process(float input, float g, float k, int type)
 
 float Engine::Filter::processSvfHq(float input, float g, float damping, int type)
 {
-    const auto drive = .12f * g * std::clamp(1.f - 4.f * damping, .25f, 1.f);
+    const auto resonance = 1.f - .5f * damping;
+    const auto drive = .1245f * resonance * resonance * resonance;
     constexpr float stateLimit = 3.f;
     float sum = 0.f;
     // Both substeps see the same input. Averaging the taps preserves their onset timing.
     for (int step = 0; step < 2; ++step)
     {
-        s2 += g * s1 / (1.f + .018f * s1 * s1);
-        const auto high = input - s2 - damping * s1;
-        const auto band = s1 + g * high;
-        const auto drivenBand = std::clamp(band, -stateLimit, stateLimit);
-        s1 = std::clamp(band - drive * drivenBand * drivenBand * drivenBand, -stateLimit, stateLimit);
+        const auto bandEnergy = s1 * s1;
+        s2 += g * s1 / (1.f + .03145f * bandEnergy);
+        // Damping acts on the stored band state and feeds both the high tap and its integrator.
+        const auto driveTerm = drive * s1 * bandEnergy / (1.f + .1019f * bandEnergy);
+        const auto high = input - s2 - damping * s1 - driveTerm;
+        s1 = std::clamp(s1 + g * high, -stateLimit, stateLimit);
         s2 = std::clamp(s2, -stateLimit, stateLimit);
         sum += type == 15 ? s2 : type == 21 ? s1 : high;
     }
@@ -498,7 +500,7 @@ void Engine::reset()
     routes = {};
     filters = echoLowFilters = echoHighFilters = exciterFilters = {};
     primaryBiquads = secondaryBiquads = {};
-    k20Start = k20Target = {};
+    hqStart = hqTarget = {};
     ladders = {};
     combDC = {};
     exciterEnvelope = 0.f;
@@ -522,7 +524,7 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     {
         filters = {};
         primaryBiquads = secondaryBiquads = {};
-        k20Start = k20Target = {};
+        hqStart = hqTarget = {};
         ladders = {};
         ringCarrier = {};
         filterRamp = {};
@@ -818,15 +820,16 @@ void Engine::updateControl()
         return std::min(1.e6f, 2.f * std::sinh(bandwidthScale * octaves));
     };
     const auto resonanceAmount = settings[resonance] * .01f;
-    filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
     if (isSvfHq(type))
     {
         const auto stepAngle = tau * .5 * .7854 * modulated / rate;
-        bandDamping = 2.f * (1.f - resonanceAmount);
-        filterCoefficient = static_cast<float>(2.0 * std::sin(.5 * stepAngle)
-            - stepAngle * stepAngle * bandDamping / 6.0);
+        const auto loss = 2.f * (1.f - resonanceAmount);
+        const auto pole = static_cast<float>(2.0 * std::sin(.5 * stepAngle)
+            - stepAngle * stepAngle * loss / 6.0);
+        retargetHqFilter({pole, loss, 0.f});
         return;
     }
+    filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
     if (isK20Hq(type))
     {
         const auto g = filterCoefficient;
@@ -835,10 +838,7 @@ void Engine::updateControl()
         const auto bandGain = (1.f + .01279f * g * g / (1.f + g * g))
             / (1.f + resonanceAmount * (poleGain - 1.f + .55f * loss * g * g));
         // The measured pole and damping both scale with the band-pass readout.
-        k20Start = k20Target;
-        k20Target = {g * poleGain * bandGain, (2.f - 1.98f * resonanceAmount) * bandGain, bandGain};
-        if (k20Start.pole == 0.f)
-            k20Start = k20Target;
+        retargetHqFilter({g * poleGain * bandGain, (2.f - 1.98f * resonanceAmount) * bandGain, bandGain});
         return;
     }
     if (isLadderMode(type))
@@ -906,18 +906,27 @@ void Engine::updateControl()
     }
 }
 
+void Engine::retargetHqFilter(HqCoefficients target)
+{
+    hqStart = hqTarget.pole == 0.f ? target : hqTarget;
+    hqTarget = target;
+}
+
 float Engine::processFilter(float input, int channel, int type)
 {
     auto& first = filters[channel];
     const auto g = filterCoefficient;
-    if (isSvfHq(type))
-        return first.processSvfHq(input, g, bandDamping, type);
-    if (isK20Hq(type))
+    const auto svf = isSvfHq(type);
+    if (svf || isK20Hq(type))
     {
-        const auto fraction = 1.f - static_cast<float>(controlCountdown + 1) / filterControlFrames;
-        const auto pole = interpolate(k20Start.pole, k20Target.pole, fraction);
-        const auto damping = interpolate(k20Start.damping, k20Target.damping, fraction);
-        const auto bandGain = interpolate(k20Start.bandGain, k20Target.bandGain, fraction);
+        const auto frames = svf ? shortFilterControlFrames : filterControlFrames;
+        const auto fraction = 1.f - static_cast<float>(controlCountdown + 1) / static_cast<float>(frames);
+        const auto pole = interpolate(hqStart.pole, hqTarget.pole, fraction);
+        const auto damping = interpolate(hqStart.damping, hqTarget.damping, fraction);
+        if (svf)
+            return first.processSvfHq(input, pole, damping, type);
+
+        const auto bandGain = interpolate(hqStart.bandGain, hqTarget.bandGain, fraction);
         const auto [low, band] = first.advance(input, pole, damping, true);
         switch (type)
         {
@@ -1133,8 +1142,8 @@ void Engine::process(float& left, float& right)
         }
         else if (settings[filterOn] && type != 9)
             updateControl();
-        controlCountdown = (type <= 8 || isWaveshaper(type) || isSvfHq(type) || isK20Hq(type)
-                            || isLadderMode(type) || type == 33) ? filterControlFrames - 1 : 7;
+        controlCountdown = (type <= 8 || isWaveshaper(type) || isK20Hq(type)
+                            || isLadderMode(type) || type == 33) ? filterControlFrames - 1 : shortFilterControlFrames - 1;
     }
 
     float ring = 0.f;

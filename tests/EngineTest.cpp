@@ -1198,6 +1198,36 @@ void testMgBandPassResonantWaveforms()
             "BP2 MG retains the measured peak above the old wet limit");
 }
 
+void testSvfCutoffRamp()
+{
+    Engine engine;
+    engine.prepare(rate);
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 21.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[resonance] = 100.f;
+
+    // First samples of independent BP2 SVF HQ impulse responses during a Cutoff edit.
+    constexpr std::array<int, 5> frames {521, 525, 530, 537, 550};
+    constexpr std::array<float, 5> reference {.01753717f, .01837187f, .01943935f, .02083631f, .02364904f};
+    constexpr float amplitude = .08f;
+    for (std::size_t test = 0; test < frames.size(); ++test)
+    {
+        engine.reset();
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(.92f);
+        engine.beginBlock(settings, {});
+        processConstant(engine, 512, 0.f);
+        settings.values[cutoff] = 80.f - 3980.f * std::log10(.235f);
+        engine.beginBlock(settings, {});
+        processConstant(engine, frames[test] - 512, 0.f);
+        const auto output = processConstant(engine, 1, amplitude);
+        require(std::abs(output / amplitude - reference[test]) < .00045f,
+                "SVF HQ coefficients follow the reference between Cutoff control updates");
+    }
+}
+
 void testSvfHqResonantWaveforms()
 {
     Engine engine;
@@ -1782,6 +1812,7 @@ int main()
     testHqResonantWaveforms();
     testK20CutoffRamp();
     testMgBandPassResonantWaveforms();
+    testSvfCutoffRamp();
     testSvfHqResonantWaveforms();
     testFourthOrderLadderOnset();
     testFilterCutoffRetarget();

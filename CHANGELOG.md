@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0
+
+- Interpolate LP2, BP2 and HP2 SVF HQ coefficients across eight host frames.
+- Apply level-dependent damping in the shared SVF feedback path so all three taps follow the measured resonant response.
+- Add a reference impulse regression for SVF Cutoff automation and update the English user and engineering manual.
+
 ## v0.3.12
 
 - Interpolate K20 HQ coefficients between filter control updates.

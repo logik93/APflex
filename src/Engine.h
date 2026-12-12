@@ -121,18 +121,20 @@ private:
         double origin = 0.0;
     };
 
-    struct K20Coefficients
+    struct HqCoefficients
     {
         float pole = 0.f, damping = 0.f, bandGain = 0.f;
     };
 
     static constexpr int stepControlFrames = 64;
     static constexpr int filterControlFrames = 16;
+    static constexpr int shortFilterControlFrames = 8;
     double sequencePosition(Destination, double atBeat) const;
     float sequence(Destination, double position, Playheads* = nullptr) const;
     void updateStepControl();
     double lfoPhase(double& freePhase, Param sync, Param division, Param feel, double frequency);
     void updateControl();
+    void retargetHqFilter(HqCoefficients target);
     float rawCutoffFrequency() const;
     float cutoffFrequency() const;
     float processFilter(float input, int channel, int type);
@@ -160,7 +162,7 @@ private:
     LfoRamp filterRamp, panRamp;
     CutoffSlew cutoffSlew;
     Biquad::Coefficients primaryCoefficients, secondaryCoefficients;
-    K20Coefficients k20Start, k20Target;
+    HqCoefficients hqStart, hqTarget;
     std::array<float, 2> combDC {};
     float gateMix = 0, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
