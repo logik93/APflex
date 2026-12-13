@@ -1882,6 +1882,7 @@ void testRandomPanControlRamp()
 void testSeededRandomPanTransport()
 {
     auto settings = initPreset();
+    settings.values[bypass] = 0.f;
     settings.values[panOn] = 1.f;
     settings.values[panDepth] = 80.f;
     settings.values[panShape] = 5.f;
