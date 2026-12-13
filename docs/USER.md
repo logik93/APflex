@@ -315,3 +315,7 @@ Glassworks uses BP4 XP HQ at maximum Resonance. Listen to the ringing after a sh
 ## Playback changes in v0.5.1
 
 BP4 XP HQ now follows the reference more closely while Cutoff sweeps at high Resonance. This applies to imported presets, existing projects, and manual or automated Cutoff changes.
+
+## Playback changes in v0.5.2
+
+BP4 XP HQ responds differently to strong input at high Resonance. Listen to the change on broadband sounds or sharp transients around 97% Resonance.

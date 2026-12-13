@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.2
+
+- Rebalance BP4 XP HQ input saturation, stage damping, and the band-pass readout around 97% Resonance.
+- Compare the driven response to independent waveform and noise captures from CamelSpace.
+
 ## v0.5.1
 
 - Refine the BP4 XP HQ substep readout and extend its high-resonance damping across a wider cutoff range.

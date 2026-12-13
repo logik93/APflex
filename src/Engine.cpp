@@ -339,21 +339,24 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
         previousInput = input;
         const auto amount = std::clamp((resonance - .96) / .04, 0.0, 1.0)
             * std::clamp((.10 - pole) / .03, 0.0, 1.0);
-        if (amount == 0.0)
+        const auto drivenAmount = std::clamp((resonance - .90) / .07, 0.0, 1.0)
+            * std::clamp((1.0 - resonance) / .03, 0.0, 1.0)
+            * std::clamp((.17 - pole) / .025, 0.0, 1.0);
+        if (amount == 0.0 && drivenAmount == 0.0)
             return processFourthOrder(input, pole / (1.0 + pole), .03958 * resonancePercent, true, drive, 0.0)
                 * 2.85 * gain;
 
         // Near self-oscillation, move the damping from the input to each ladder stage.
-        const auto step = pole * (1.0 - .001 * amount);
+        const auto step = pole * (1.0 - .001 * amount - .00033 * drivenAmount);
         const auto coefficient = step / (1.0 + step);
-        const auto feedback = (3.958 + .007 * amount) * resonance;
-        const auto inputDrive = drive * (1.0 - .95238 * amount);
-        const auto damping = 2.5 * amount;
+        const auto feedback = (3.958 + .007 * amount + .0043 * drivenAmount) * resonance;
+        const auto inputDrive = drive * (1.0 - .95238 * amount) * (1.0 - .199 * drivenAmount);
+        const auto damping = 2.5 * amount + .754 * drivenAmount;
         const auto early = advance(input, coefficient, feedback, inputDrive, damping);
         const auto late = advance(input, coefficient, feedback, inputDrive, damping);
         const auto earlyBand = early[1] - 2.0 * early[2] + early[3];
         const auto lateBand = late[1] - 2.0 * late[2] + late[3];
-        const auto band = lateBand + .10 * amount * (lateBand - earlyBand);
+        const auto band = lateBand + (.10 * amount - .404 * drivenAmount) * (lateBand - earlyBand);
         return band * (2.85 + .05 * amount) * gain;
     }
 

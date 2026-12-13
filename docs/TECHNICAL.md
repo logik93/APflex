@@ -684,3 +684,9 @@ At 48 kHz and 97 BPM, Glassworks rises from 50.41% to 58.95% with the reference 
 The [band-pass ladder](../src/Engine.cpp) tapers the full-resonance damping correction across tangent coefficients from 0.07 to 0.10. The tap now extrapolates the second substep by up to one tenth of the inter-substep difference. With both instances initialized from the captured CamelSpace seed, waveform agreement rises from 61.99% to 64.07% for the isolated Glassworks filter and from 58.95% to 59.02% for the full program. The filter-only and full-preset renders use their respective captured seeds.
 
 Independent CamelSpace captures pair a 553 Hz sine and a 633 Hz square at 850, 1790, and 2950 Hz Cutoff, at 48 and 96 kHz. At full Resonance, 21 of 24 windows improve and three lose at most 0.87 percentage points. The mean waveform score rises from 76.30% to 76.85%. The other 48 windows exercise 94% and 95.5% Resonance and produce identical audio.
+
+## Driven BP4 XP HQ response in v0.5.2
+
+The [band-pass ladder](../src/Engine.cpp) reduces input saturation and adds damping at each stage. The correction peaks at 97% Resonance, fades to zero at 90% and 100%, and tapers across tangent coefficients from 0.145 to 0.17. Small adjustments to feedback, the integration coefficient, and the weighting of the two band-pass substeps accompany the redistribution of damping.
+
+Independent CamelSpace captures at 48 and 96 kHz cover a sine, square, saw, triangle, white noise, and pink noise. The Cutoff settings are 1100, 2050, and 3900 Hz. At 97% Resonance, mean waveform agreement across 72 windows rises from 72.64% to 74.35%. The 51 improvements include all six loud white-noise and all six loud pink-noise windows. Their mean scores rise from 33.90% to 37.09% and from 46.76% to 50.99%, respectively. Twenty-one windows score lower, with a maximum decrease of 5.75 percentage points. At 65% and 100% Resonance, the measured output is sample-identical to v0.5.1.
