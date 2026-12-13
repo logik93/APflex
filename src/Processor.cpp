@@ -401,7 +401,11 @@ void Processor::setRoute(int p, Destination d, bool value)
     {
         case gate: set(gateOn, 1); break;
         case pan: set(panOn, 1); set(panSource, 1); break;
-        case filter: set(filterOn, 1); set(modSource, 2); break;
+        case filter:
+            set(filterOn, 1);
+            set(modSource, 2);
+            set(filterModOn, 1);
+            break;
         default: break;
     }
 }

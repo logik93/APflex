@@ -444,10 +444,20 @@ double Engine::Ladder::processHighPass4(float input, double coefficient, double 
     // Express the other taps relative to the final stage to reject DC in the linear response.
     const auto last = .25 * early[3] + .75 * late[3];
     if (xp)
-        return input - (1.0 + feedback) * last - 1.0082 * (early[0] - last)
+    {
+        const auto output = input - (1.0 + feedback) * last - 1.0082 * (early[0] - last)
             - .1445 * (early[1] - last) + 1.8356 * (early[2] - last) - 2.3705 * (early[3] - last)
             - 2.9731 * (late[0] - last) + 6.1341 * (late[1] - last) - 5.8613 * (late[2] - last)
             + .7902 * (late[3] - last);
+        // Keep the small-signal response and blend in the driven readout above a tenth of full scale.
+        const auto resonanceBlend = std::clamp((feedback / 3.958 - .65) / .25, 0.0, 1.0);
+        const auto inputBlend = std::clamp((std::abs(static_cast<double>(input)) - .10) / .16, 0.0, 1.0);
+        const auto blend = resonanceBlend * inputBlend;
+        const auto correction = .07303 * (early[0] - last) - .05059 * (early[1] - last)
+            + .11023 * (early[2] - last) + .08426 * (early[3] - last)
+            + .20125 * (late[0] - last) - .20277 * (late[1] - last) - .08961 * (late[2] - last);
+        return output + blend * correction;
+    }
     return input - (1.0 + feedback) * last - .9996 * (early[0] - last)
         - .1712 * (early[1] - last) + 1.7731 * (early[2] - last) - 2.5464 * (early[3] - last)
         - 3.0039 * (late[0] - last) + 6.2145 * (late[1] - last) - 5.8685 * (late[2] - last)

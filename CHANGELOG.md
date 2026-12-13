@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.3
+
+- Improve the driven HP4 XP HQ readout at higher Resonance.
+- Enable Filter Mod when assigning a pattern to Filter and select SEQ automatically.
+
 ## v0.5.2
 
 - Rebalance BP4 XP HQ input saturation, stage damping, and the band-pass readout around 97% Resonance.
