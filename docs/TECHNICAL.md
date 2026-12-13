@@ -640,3 +640,11 @@ OilTank stores a normalized Flanger Rate of about 0.058132652, or 0.4650612 Hz o
 In a 131,072-frame stereo noise and tones render at 48 kHz and 97 BPM, isolating the Flanger improves the sample-aligned score from 43.87% to 99.75%. With the complete OilTank effect chain, the score rises from 60.88% to 91.11%. In the same render the filter-only branch scores 91.24% and contributes most of the remaining error.
 
 On the two 48 kHz bank fixtures, OilTank improves from 89.52% to 96.67%, Dry Gin from 90.59% to 99.86%, and Virus from 90.59% to 96.22%. The overall median is 98.60% and the mean is 87.49%. Across the 427 programs without random LFOs, the median is 99.42% and the mean is 98.40%. The v0.4.5 outputs remain sample-identical for 437 of the 542 unique programs.
+
+## HP2 K20 HQ driven headroom in v0.4.8
+
+The [HP2 K20 HQ kernel](../src/Engine.cpp) allows each integrator history to reach a magnitude of two through 60% Resonance. The limit tapers to one at 80% Resonance and above. The wet-output ceiling stays at two. At 48 kHz with 12,020 Hz Cutoff and 41% Resonance, a stereo 553 Hz sine and 633 Hz square with 0.65 peak improve from 74.13% to about 96.21%. The [DSP regression](../tests/EngineTest.cpp) checks four of the measured square-wave transitions.
+
+At 48 kHz and 97 BPM, the isolated Stutterer filter improves from 91.60% to 93.28% on the measured stereo tones and noise. Doubling the input raises the score from 70.42% to 84.60%. Using the original full preset at the original stimulus level gives 93.21% to 93.40%. The seven other K20 HQ bank programs render sample-identically under the same settings and seeds in this probe.
+
+The [CLAP format test](../tests/FormatTest.cpp) constructs an ordinary plug-in instance through the host factory and matches three successive Random Square levels from its creation-time seed. Its settings reproduce the reference's isolated free-running Auto Pan capture at 4 Hz, 80% Depth, and 48 kHz. The matched-seed preset comparisons use the seeds observed at VST2 instance creation and retain the preset's modulation settings and timing.

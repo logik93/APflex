@@ -194,8 +194,15 @@ void clapTest(const char* path, bool gui, int hold)
         return h->host_data && std::strcmp(id, CLAP_EXT_POSIX_FD_SUPPORT) == 0 ? &support : nullptr;
     };
     host.request_restart = host.request_process = host.request_callback = [](const auto*) {};
+    const auto unixSeconds = []
+    {
+        return std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+    };
+    const auto earliestSeed = unixSeconds();
     const auto* plugin = factory->create_plugin(factory, &host, descriptor->id);
     require(plugin && plugin->init(plugin), "CLAP plugin instance");
+    const auto latestSeed = unixSeconds();
 
     const auto* ports = static_cast<const clap_plugin_audio_ports_t*>(plugin->get_extension(plugin, CLAP_EXT_AUDIO_PORTS));
     clap_audio_port_info_t info {};
@@ -373,29 +380,34 @@ void clapTest(const char* path, bool gui, int hold)
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
 
+    const auto setControls = [&](const auto& controls)
+    {
+        std::size_t controlsSet = 0;
+        for (uint32_t i = 0; i < params->count(plugin); ++i)
+        {
+            clap_param_info_t info {};
+            if (!params->get_info(plugin, i, &info))
+                continue;
+            const auto control = std::find_if(controls.begin(), controls.end(),
+                [&info](const auto& entry) { return entry.first == info.name; });
+            if (control == controls.end())
+                continue;
+            auto change = bypass;
+            change.param_id = info.id;
+            require(params->text_to_value(plugin, info.id, control->second, &change.value), "Set CLAP control");
+            events.ctx = &change;
+            params->flush(plugin, &events, &outputEvents);
+            ++controlsSet;
+        }
+        events.ctx = nullptr;
+        require(controlsSet == controls.size(), "CLAP exposes the controls for this probe");
+    };
+
     // Both free delay times sit just below a whole-sample boundary at 48 kHz.
-    const std::array<std::pair<std::string_view, const char*>, 5> delayControls {{
+    setControls(std::array<std::pair<std::string_view, const char*>, 5> {{
         {"Bypass", "Off"}, {"Stereo Delay", "On"}, {"Delay Clock", "Free"},
         {"Delay Left", "704.16656 ms"}, {"Delay Right", "346.24985 ms"}
-    }};
-    std::size_t controlsSet = 0;
-    for (uint32_t i = 0; i < params->count(plugin); ++i)
-    {
-        clap_param_info_t info {};
-        if (!params->get_info(plugin, i, &info))
-            continue;
-        const auto control = std::find_if(delayControls.begin(), delayControls.end(),
-            [&info](const auto& entry) { return entry.first == info.name; });
-        if (control == delayControls.end())
-            continue;
-        auto change = bypass;
-        change.param_id = info.id;
-        require(params->text_to_value(plugin, info.id, control->second, &change.value), "Set CLAP free delay controls");
-        events.ctx = &change;
-        params->flush(plugin, &events, &outputEvents);
-        ++controlsSet;
-    }
-    require(controlsSet == delayControls.size(), "CLAP exposes the free delay controls");
+    }});
     require(plugin->activate(plugin, sampleRate, 1, blockSize) && plugin->start_processing(plugin),
             "Restart CLAP for the free delay impulse");
     events.ctx = nullptr;
@@ -415,6 +427,40 @@ void clapTest(const char* path, bool gui, int hold)
                     firstEcho[channel] = position + frame;
     }
     require(firstEcho == std::array<int, 2> {33799, 16619}, "CLAP free delay retains both echo sample positions");
+
+    // Match the settings of the free-running CamelSpace Random Square capture.
+    setControls(std::array<std::pair<std::string_view, const char*>, 7> {{
+        {"Stereo Delay", "Off"}, {"Auto Pan", "On"}, {"Pan Source", "LFO"},
+        {"Pan Shape", "Random Square"}, {"Pan Clock", "Free"}, {"Pan Rate", "4 Hz"}, {"Pan Depth", "80%"}
+    }});
+    plugin->reset(plugin);
+    constexpr std::array drawFrames {9000, 15000, 21000};
+    std::array<float, drawFrames.size()> observed {};
+    for (int position = 0; position <= drawFrames.back(); position += blockSize)
+    {
+        audio.l.fill(.13f);
+        audio.r.fill(.13f);
+        process.steady_time += blockSize;
+        clock.song_pos_beats = static_cast<clap_beattime>(position * bpm / (60.0 * sampleRate) * CLAP_BEATTIME_FACTOR);
+        require(plugin->process(plugin, &process) != CLAP_PROCESS_ERROR, "Render the CLAP Random Square probe");
+        for (std::size_t i = 0; i < drawFrames.size(); ++i)
+            if (drawFrames[i] >= position && drawFrames[i] < position + blockSize)
+                observed[i] = audio.l[drawFrames[i] - position];
+    }
+    bool matchesClockSeed = false;
+    for (auto seed = earliestSeed; seed <= latestSeed && !matchesClockSeed; ++seed)
+    {
+        auto generator = static_cast<std::uint32_t>(seed);
+        matchesClockSeed = true;
+        for (const auto actual : observed)
+        {
+            generator = 214013u * generator + 2531011u;
+            const auto draw = (generator >> 16) & 32767u;
+            const auto expected = .13f * (1.f - .8f * (1.f - 2.f * static_cast<float>(draw) / 32767.f));
+            matchesClockSeed = matchesClockSeed && std::abs(actual - expected) < 2.e-6f;
+        }
+    }
+    require(matchesClockSeed, "CLAP Random Square follows the reference draws from its wall-clock seed");
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
     plugin->destroy(plugin);

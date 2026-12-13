@@ -192,16 +192,16 @@ void Engine::EchoLine::push(float value)
         head = 0;
 }
 
-Engine::Filter::Outputs Engine::Filter::advance(float input, float g, float k, bool boundState)
+Engine::Filter::Outputs Engine::Filter::advance(float input, float g, float k, float stateLimit)
 {
     const auto v1 = (s1 + g * (input - s2)) / (1.f + g * (g + k));
     const auto v2 = s2 + g * v1;
     s1 = 2.f * v1 - s1;
     s2 = 2.f * v2 - s2;
-    if (boundState)
+    if (stateLimit > 0.f)
     {
-        s1 = std::clamp(s1, -1.f, 1.f);
-        s2 = std::clamp(s2, -1.f, 1.f);
+        s1 = std::clamp(s1, -stateLimit, stateLimit);
+        s2 = std::clamp(s2, -stateLimit, stateLimit);
     }
     return {v2, v1};
 }
@@ -1033,7 +1033,9 @@ float Engine::processFilter(float input, int channel, int type)
             return first.processSvfHq(input, pole, damping, type);
 
         const auto bandGain = interpolate(hqStart.bandGain, hqTarget.bandGain, fraction);
-        const auto [low, band] = first.advance(input, pole, damping, true);
+        // The measured high-pass response has more state headroom at moderate Resonance.
+        const auto stateLimit = type == 28 ? 1.f + std::clamp((80.f - settings[resonance]) / 20.f, 0.f, 1.f) : 1.f;
+        const auto [low, band] = first.advance(input, pole, damping, stateLimit);
         switch (type)
         {
             case 16: return -low;

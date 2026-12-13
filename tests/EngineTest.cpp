@@ -1134,6 +1134,27 @@ void testK20CutoffRamp()
         require(std::abs((left - right) / .04f - highReference[n]) < .012f,
                 "HP2 K20 follows the measured high-cutoff impulse response");
     }
+
+    engine.reset();
+    settings.values[cutoff] = 12020.f;
+    engine.beginBlock(settings, {});
+    // At moderate Resonance the measured HP2 state preserves the square wave's transitions.
+    constexpr std::array<int, 4> transitions {534, 913, 951, 989};
+    constexpr std::array<float, 4> squareReference {.218505f, .218347f, -.218458f, .218392f};
+    std::size_t sample = 0;
+    for (int n = 0; n <= transitions.back(); ++n)
+    {
+        const auto angle = 6.283185307179586 * n / rate;
+        float left = .65f * static_cast<float>(std::sin(553.0 * angle));
+        float right = n == 0 ? 0.f : std::sin(633.0 * angle) < 0.0 ? -.65f : .65f;
+        engine.process(left, right);
+        if (n == transitions[sample])
+        {
+            require(std::abs(right - squareReference[sample]) < .025f,
+                    "HP2 K20 preserves the measured driven square-wave transitions");
+            ++sample;
+        }
+    }
 }
 
 void testMgBandPassResonantWaveforms()

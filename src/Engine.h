@@ -59,7 +59,7 @@ private:
     struct Filter
     {
         struct Outputs { float low, band; };
-        Outputs advance(float input, float coefficient, float damping, bool boundState = false);
+        Outputs advance(float input, float coefficient, float damping, float stateLimit = 0.f);
         float s1 = 0, s2 = 0;
         float process(float input, float coefficient, float damping, int type);
         float processSvfHq(float input, float coefficient, float damping, int type);

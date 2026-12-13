@@ -295,3 +295,7 @@ Flanger Rate preserves the original precision of newly imported CamelSpace prese
 ## Playback changes in v0.4.7
 
 Auto Pan and Filter Mod now share the random sequence measured in CamelSpace. Random Square holds each draw, and Random Triangle glides between consecutive draws. Each plug-in instance seeds its sequence from the current time in whole seconds when it opens. Seeking keeps the current sequence position. A host reset restarts the stream from the instance's seed. When you reopen a project, its new instance can follow a different random trajectory. This playback change applies to existing projects and presets that use either random shape.
+
+## Playback changes in v0.4.8
+
+HP2 K20 HQ follows the reference more closely when loud signals hit the filter at moderate Resonance. Try Stutterer with sharp transients or a louder input to hear the difference.

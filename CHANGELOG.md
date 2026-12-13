@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.8
+
+- Match driven HP2 K20 HQ transitions more closely at moderate Resonance.
+- Verify normal CLAP instance seeding against the measured CamelSpace draws and update the English manual.
+
 ## v0.4.7
 
 - Match the measured CamelSpace random LFO sequence in Auto Pan and Filter Mod using a shared 15-bit generator per plug-in instance.
