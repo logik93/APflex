@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.5
+
+- Refine the BP4 XP HQ pole frequency and decay at low Cutoff and high Resonance.
+- Compare the driven response and free decay against original CamelSpace captures.
+
 ## v0.5.4
 
 - Refine BP4 XP HQ for strong input at 98% to 100% Resonance.

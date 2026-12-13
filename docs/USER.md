@@ -329,3 +329,7 @@ HP4 XP HQ responds differently to strong input above 65% Resonance. Listen to th
 ## Playback changes in v0.5.4
 
 BP4 XP HQ has a revised response when the input is strong and Resonance approaches its maximum. The correction varies continuously with the input, Resonance, and Cutoff.
+
+## Playback changes in v0.5.5
+
+BP4 XP HQ rings closer to the CamelSpace reference at the bottom of the Cutoff dial and near maximum Resonance. Try a short saw or square note and listen to the decay after the input stops.
