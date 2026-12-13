@@ -81,6 +81,7 @@ private:
     {
         double processFourthOrder(float input, double coefficient, double feedback, bool bandPass,
                                   double drive, double stageDamping);
+        double processLowPass4Xp(float input, double pole, float resonancePercent);
         double processHighPass2Xp(float input, double pole, float resonancePercent);
         double processHighPass4(float input, double coefficient, double feedback, double drive, bool xp);
         double processBandPass4Xp(float input, double pole, float resonancePercent);

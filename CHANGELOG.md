@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.10
+
+- Improve LP4 XP HQ phase and resonance at lower Cutoff and high Resonance.
+- Add matched-seed preset measurements, driven waveform coverage, and an updated English manual.
+
 ## v0.4.9
 
 - Match BP2 K20 HQ peaks at lower Cutoff and near maximum Resonance with level-dependent damping and state headroom.

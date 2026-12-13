@@ -308,6 +308,27 @@ double Engine::Ladder::processFourthOrder(float input, double coefficient, doubl
     return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
 }
 
+double Engine::Ladder::processLowPass4Xp(float input, double pole, float resonancePercent)
+{
+    const auto resonance = resonancePercent * .01;
+    const auto gain = 1.0 + 7.92 * resonance;
+    const auto amount = std::clamp((resonance - .92) / .03, 0.0, 1.0)
+        * std::clamp((.18 - pole) / .08, 0.0, 1.0);
+    if (amount == 0.0)
+        return processFourthOrder(input, pole / (1.0 + pole), .03958 * resonancePercent, false, 0.0, 0.0) * gain;
+
+    const auto step = pole * (1.0 - .00131 * amount);
+    const auto coefficient = step / (1.0 + step);
+    const auto feedback = (3.958 + .01177 * amount) * resonance;
+    const auto drive = .06777 * amount * resonance * resonance;
+    const auto stageDamping = 2.5672 * amount;
+    const auto early = advance(input, coefficient, feedback, drive, stageDamping);
+    const auto late = advance(input, coefficient, feedback, drive, stageDamping);
+    // The difference between substeps advances the measured resonant low-pass readout.
+    const auto low = late[3] + .35785 * amount * (late[3] - early[3]);
+    return low * gain * (1.0 + .02145 * amount);
+}
+
 double Engine::Ladder::processBandPass4Xp(float input, double pole, float resonancePercent)
 {
     const auto resonance = resonancePercent * .01;
@@ -1075,23 +1096,18 @@ float Engine::processFilter(float input, int channel, int type)
             .03958 * settings[resonance], drive, type == 30);
         return static_cast<float>(output * (xp ? 1.0 + 7.92 * amount : 1.0));
     }
+    if (type == 19)
+        return static_cast<float>(ladders[channel].processLowPass4Xp(input, g, settings[resonance]));
     if (type == 25)
         return static_cast<float>(ladders[channel].processBandPass4Xp(input, g, settings[resonance]));
     if (isFourthOrderLadder(type))
     {
-        const auto resonanceAmount = settings[resonance] * .01;
         const bool mgBandPass = type == 26;
         const auto feedback = (mgBandPass ? .0396375 : .03958) * settings[resonance];
         const auto step = mgBandPass ? .99865 * g : g;
         const auto output = ladders[channel].processFourthOrder(input, step / (1.0 + step),
             feedback, mgBandPass, 0.0, mgBandPass ? .008 : 0.0);
-        const auto xpGain = 1.0 + 7.92 * resonanceAmount;
-        switch (type)
-        {
-            case 19: return static_cast<float>(output * xpGain);
-            case 20: return static_cast<float>(output * .98);
-            default: return static_cast<float>(output * 2.75);
-        }
+        return static_cast<float>(output * (mgBandPass ? 2.75 : .98));
     }
     if (type == 31 || type == 32)
     {

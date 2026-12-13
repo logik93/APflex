@@ -660,3 +660,13 @@ The [band-pass state update](../src/Engine.cpp) introduces cubic damping and add
 On the 97 BPM WahBubble probe at 48 kHz, the isolated band-pass score improves from 70.57% to 89.53% at nominal input and from 80.09% to 91.63% at quarter input. The full preset rises from 83.99% to 94.60% at nominal input. In the independent 96 kHz sweep, the isolated filter rises from 97.74% to 97.82%. At 48 kHz, 1,278 Hz Cutoff, and 100% Resonance, a 0.65-peak stereo sine and square probe rises from 32.79% to 94.02%. The [DSP regression](../tests/EngineTest.cpp) checks five of the measured square-wave samples at that setting.
 
 The 97 BPM bank fixture also exercises quieter passages. On that signal the WahBubble score moves from 97.3175% to 97.3165%, and matched-seed DeepRez moves from 95.5449% to 95.5486%. The overall 542-program and 115-program matched-seed medians round to 99.32% and 98.51% respectively.
+
+## LP4 XP HQ resonance in v0.4.10
+
+The [LP4 XP HQ readout](../src/Engine.cpp) adjusts the feedback, internal damping, and substep readout at low and moderate Cutoff. The amount ramps from zero at 92% Resonance to full at 95%. It fades across tangent Cutoff coefficients from 0.10 to 0.18. The two ladder steps retain the same input. A fraction of the difference between their output taps advances the resonant low-pass readout.
+
+On the 48 kHz, 97 BPM bank fixture using the original settings and measured seeds, SandHz rises from 27.57% to 78.15%, HollowHills from 58.65% to 90.64%, and PonicBlurp from 88.96% to 97.02%. FiltrPlucks rises from 90.37% to 95.67%, and DrippySpace from 94.31% to 98.03%.
+
+Independent stereo sine and square tests exercise three Cutoff settings, three Resonance settings, and four input levels at each sample rate. The median rises from 93.24% to 96.32% at 48 kHz and from 91.32% to 96.41% at 96 kHz. Of 72 test windows, 59 improve and 13 decrease by at most 0.85 percentage points. The [DSP regression](../tests/EngineTest.cpp) checks measured samples at 610 Hz and 100% Resonance at both rates.
+
+In the 97 BPM bank fixture, the median is 99.32% and the mean rises from 97.95% to 98.13%. Across the 115 programs with active random LFOs, the matched-seed median is 98.51% and the mean rises from 96.12% to 96.91%.
