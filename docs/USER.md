@@ -307,3 +307,7 @@ BP2 K20 HQ follows the original more closely with lower Cutoff, high Resonance, 
 ## Playback changes in v0.4.10
 
 LP4 XP HQ follows the original more closely as Filter Mod sweeps a highly resonant filter. Try SandHz or HollowHills with short transients to hear the revised response.
+
+## Playback changes in v0.5.0
+
+Glassworks uses BP4 XP HQ at maximum Resonance. Listen to the ringing after a short note as Filter Mod sweeps the cutoff. The revised response also applies to existing projects with BP4 XP HQ above 96% Resonance at lower Cutoff.

@@ -1404,56 +1404,67 @@ void testFourthOrderLadderOnset()
     }
 }
 
-void testXpLowPass4DrivenResonance()
+void testXpDrivenResonance()
 {
     Engine engine;
     auto settings = initPreset();
     settings.values[bypass] = 0.f;
     settings.values[filterOn] = 1.f;
-    settings.values[filterType] = 19.f;
     settings.values[filterMix] = 100.f;
     settings.values[cutoff] = 610.f;
     settings.values[resonance] = 100.f;
 
     constexpr std::array rates {48000.0, 96000.0};
     constexpr std::array frames {9600, 10120, 10640, 11160, 11680, 12200, 12720, 13240, 13760, 14280, 14800};
-    constexpr std::array<std::array<float, frames.size()>, rates.size()> reference {{
+    constexpr std::array<std::array<float, frames.size()>, rates.size()> lowPass {{
         {-.17049985f, .38188046f, .67656088f, .10055894f, -.47261781f, -.54938686f,
          -.32260317f, .13600378f, .55287540f, .52985072f, .09658542f},
         {.46103638f, .82769221f, -.46310204f, .29406732f, -.69954795f, .12460008f,
          .16286826f, -.11501512f, .52706122f, -.62636364f, .48287970f}
     }};
 
-    for (std::size_t test = 0; test < rates.size(); ++test)
+    constexpr std::array<std::array<float, frames.size()>, rates.size()> bandPass {{
+        {.32765692f, -1.3061776f, -2.0585175f, -.31176138f, 1.5686793f, 1.7540436f,
+         1.0363903f, -.5160866f, -1.7755046f, -1.6748255f, -.29385865f},
+        {-1.152894f, -2.4720201f, 1.540975f, -1.0561855f, 2.1265035f, -.4482634f,
+         -.5155841f, .51897895f, -1.7162876f, 1.9818629f, -1.584373f}
+    }};
+
+    const auto check = [&](float type, const auto& reference, double tolerance, const char* message)
     {
-        engine.prepare(rates[test]);
-        engine.beginBlock(settings, {});
-        double error = 0.0, energy = 0.0;
-        std::size_t sample = 0;
-        for (int n = 0; n <= frames.back(); ++n)
+        settings.values[filterType] = type;
+        for (std::size_t test = 0; test < rates.size(); ++test)
         {
-            const auto start = n < 9216 ? 1024 : 9216;
-            float left = 0.f, right = 0.f;
-            if (n >= start && n < start + 6144)
+            engine.prepare(rates[test]);
+            engine.beginBlock(settings, {});
+            double error = 0.0, energy = 0.0;
+            std::size_t sample = 0;
+            for (int n = 0; n <= frames.back(); ++n)
             {
-                const auto angle = 6.283185307179586 * (n - start) / rates[test];
-                const auto peak = start == 1024 ? .0075f : .04f;
-                left = peak * static_cast<float>(std::sin(553.0 * angle));
-                right = n == start ? 0.f : std::sin(633.0 * angle) < 0.0 ? -peak : peak;
+                const auto start = n < 9216 ? 1024 : 9216;
+                float left = 0.f, right = 0.f;
+                if (n >= start && n < start + 6144)
+                {
+                    const auto angle = 6.283185307179586 * (n - start) / rates[test];
+                    const auto peak = start == 1024 ? .0075f : .04f;
+                    left = peak * static_cast<float>(std::sin(553.0 * angle));
+                    right = n == start ? 0.f : std::sin(633.0 * angle) < 0.0 ? -peak : peak;
+                }
+                engine.process(left, right);
+                if (n == frames[sample])
+                {
+                    const auto target = reference[test][sample];
+                    const auto delta = right - target;
+                    error += delta * delta;
+                    energy += target * target;
+                    ++sample;
+                }
             }
-            engine.process(left, right);
-            if (n == frames[sample])
-            {
-                const auto target = reference[test][sample];
-                const auto delta = right - target;
-                error += delta * delta;
-                energy += target * target;
-                ++sample;
-            }
+            require(std::sqrt(error / energy) < tolerance, message);
         }
-        require(std::sqrt(error / energy) < .38,
-                "LP4 XP follows the measured driven resonance at low Cutoff");
-    }
+    };
+    check(19.f, lowPass, .38, "LP4 XP follows the measured driven resonance at low Cutoff");
+    check(25.f, bandPass, .34, "BP4 XP follows the measured driven resonance at low Cutoff");
 }
 
 void testXpBandPass4AtMaximumCutoff()
@@ -2109,7 +2120,7 @@ int main()
     testSvfHqResonantWaveforms();
     testSvfMaximumResonanceDecay();
     testFourthOrderLadderOnset();
-    testXpLowPass4DrivenResonance();
+    testXpDrivenResonance();
     testXpBandPass4AtMaximumCutoff();
     testMgBandPass4Headroom();
     testFilterCutoffRetarget();

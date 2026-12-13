@@ -670,3 +670,11 @@ On the 48 kHz, 97 BPM bank fixture using the original settings and measured seed
 Independent stereo sine and square tests exercise three Cutoff settings, three Resonance settings, and four input levels at each sample rate. The median rises from 93.24% to 96.32% at 48 kHz and from 91.32% to 96.41% at 96 kHz. Of 72 test windows, 59 improve and 13 decrease by at most 0.85 percentage points. The [DSP regression](../tests/EngineTest.cpp) checks measured samples at 610 Hz and 100% Resonance at both rates.
 
 In the 97 BPM bank fixture, the median is 99.32% and the mean rises from 97.95% to 98.13%. Across the 115 programs with active random LFOs, the matched-seed median is 98.51% and the mean rises from 96.12% to 96.91%.
+
+## BP4 XP HQ resonance in v0.5.0
+
+The [band-pass ladder](../src/Engine.cpp) shifts damping from the feedback input to the four stage updates. The correction increases linearly from 96% to 100% Resonance and fades out as the tangent coefficient rises from 0.06 to 0.09. The readout extrapolates the second band-pass tap by up to one quarter of the difference between substeps. The [driven resonance test](../tests/EngineTest.cpp) compares the square-wave output with measured samples at 610 Hz Cutoff and full Resonance.
+
+The stereo test pairs a 553 Hz sine with a 633 Hz square. It covers Cutoff at 610, 1278.1 and 3390 Hz, Resonance at 94%, 95.5% and 100%, and four peak levels from 0.0075 to 0.65. Across 72 windows, 19 scores improve and 53 stay equal, including scores at the zero floor. Median agreement rises from 75.70% to 81.63% at 48 kHz and from 74.59% to 82.55% at 96 kHz.
+
+At 48 kHz and 97 BPM, Glassworks rises from 50.41% to 58.95% with the reference instance seed 1797155182. The remaining error is substantial. The bank mean reaches 98.15% across 542 programs and 96.99% across 115 programs with active random LFOs. The scores compare every 32nd stereo frame starting at frame 3 over 131072 frames in the matched-seed group.

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.0
+
+- Improve the BP4 XP HQ response near maximum Resonance, including Glassworks.
+- Extend driven resonance tests to BP4 XP HQ at 48 and 96 kHz and refresh the English manual.
+
 ## v0.4.10
 
 - Improve LP4 XP HQ phase and resonance at lower Cutoff and high Resonance.

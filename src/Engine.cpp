@@ -337,8 +337,24 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     if (pole <= .17)
     {
         previousInput = input;
-        return processFourthOrder(input, pole / (1.0 + pole), .03958 * resonancePercent, true, drive, 0.0)
-            * 2.85 * gain;
+        const auto amount = std::clamp((resonance - .96) / .04, 0.0, 1.0)
+            * std::clamp((.09 - pole) / .03, 0.0, 1.0);
+        if (amount == 0.0)
+            return processFourthOrder(input, pole / (1.0 + pole), .03958 * resonancePercent, true, drive, 0.0)
+                * 2.85 * gain;
+
+        // Near self-oscillation, move the damping from the input to each ladder stage.
+        const auto step = pole * (1.0 - .001 * amount);
+        const auto coefficient = step / (1.0 + step);
+        const auto feedback = (3.958 + .007 * amount) * resonance;
+        const auto inputDrive = drive * (1.0 - .95238 * amount);
+        const auto damping = 2.5 * amount;
+        const auto early = advance(input, coefficient, feedback, inputDrive, damping);
+        const auto late = advance(input, coefficient, feedback, inputDrive, damping);
+        const auto earlyBand = early[1] - 2.0 * early[2] + early[3];
+        const auto lateBand = late[1] - 2.0 * late[2] + late[3];
+        const auto band = lateBand - .25 * amount * (earlyBand - lateBand);
+        return band * (2.85 + .05 * amount) * gain;
     }
 
     const auto transition = std::min((pole - .17) / .18, 1.0);
