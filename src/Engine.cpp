@@ -56,27 +56,15 @@ float smoothCoefficient(double seconds, double sampleRate)
     return static_cast<float>(1.0 - std::exp(-1.0 / (seconds * sampleRate)));
 }
 
-float hashNoise(double cycle)
+bool isRandomLfo(int shape)
 {
-    auto seed = static_cast<std::uint32_t>(std::fmod(cycle + 4294967296.0, 4294967296.0));
-    seed ^= seed >> 16;
-    seed *= 0x7feb352du;
-    seed ^= seed >> 15;
-    seed *= 0x846ca68bu;
-    seed ^= seed >> 16;
-    return static_cast<float>(seed >> 8) / 8388607.5f - 1.f;
+    return shape == 5 || shape == 6;
 }
 
-float randomModulation(double phase, bool interpolateLevels, int seed)
+double randomLfoHalfCycles(double phase, bool triplet)
 {
-    const auto segment = std::floor(2.0 * phase);
-    if (segment == 0.0)
-        return 0.f;
-    const auto next = hashNoise(segment + seed);
-    if (!interpolateLevels)
-        return next;
-    const auto previous = segment == 1.0 ? 0.f : hashNoise(segment - 1.0 + seed);
-    return interpolate(previous, next, static_cast<float>(2.0 * phase - segment));
+    // Triplet boundaries for random draws use the exact note ratio.
+    return 2.0 * (triplet ? phase * ((2.f / 3.f) / (2.0 / 3.0)) : phase);
 }
 
 float waveform(double phase, int shape)
@@ -114,10 +102,8 @@ float tableSine(double phase, int points)
                        static_cast<float>(position - index));
 }
 
-float periodicControlWaveform(double phase, int shape, int randomSeed)
+float periodicControlWaveform(double phase, int shape)
 {
-    if (shape == 5 || shape == 6)
-        return randomModulation(phase, shape == 6, randomSeed);
     if (shape == 0 || shape == 7)
         return tableSine(phase, modulatorWavePoints) * (shape == 7 ? -1.f : 1.f);
     if (shape == 1 || shape == 8)
@@ -571,6 +557,9 @@ void Engine::reset()
     filterRamp = panRamp = {};
     cutoffSlew = {};
     wasPositioned = false;
+    forwardSeek = false;
+    randomState = initialRandomSeed;
+    panRandom = filterRandom = {};
     routes = {};
     filters = echoLowFilters = echoHighFilters = exciterFilters = {};
     primaryBiquads = secondaryBiquads = {};
@@ -632,13 +621,16 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
                     * std::ldexp(1.0, static_cast<int>(settings[length]) - 3) * patternTiming;
     const bool positioned = time.playing && time.hasPosition;
     const bool seek = positioned && (!wasPositioned || std::abs(time.beat - beat) > .25);
+    if (seek)
+        forwardSeek = wasPositioned && time.beat > beat;
     if (positioned)
         beat = time.beat;
     wasPositioned = positioned;
     if (seek)
     {
         stepControlFrame = 0;
-        filterRamp = panRamp = {};
+        seekRandomLfo(panRandom, panRamp, panShape, panSync, panDivision, panFeel);
+        seekRandomLfo(filterRandom, filterRamp, modShape, modSync, modDivision, modFeel);
         controlCountdown = 0;
     }
     stepControlDirty = true;
@@ -840,6 +832,45 @@ double Engine::lfoPhase(double& phase, Param sync, Param division, Param feel, d
     return settings[sync]
         ? beat / noteBeats(static_cast<int>(settings[division]), static_cast<int>(settings[feel]))
         : free;
+}
+
+void Engine::seekRandomLfo(RandomLfo& lfo, LfoRamp& ramp, Param shape, Param sync, Param division, Param feel)
+{
+    if (!isRandomLfo(static_cast<int>(settings[shape])))
+    {
+        ramp = {};
+        return;
+    }
+    if (settings[sync])
+    {
+        const auto phase = beat / noteBeats(static_cast<int>(settings[division]), static_cast<int>(settings[feel]));
+        // A seek moves the clock without consuming or rewinding any random draws.
+        lfo.segment = std::floor(randomLfoHalfCycles(phase, settings[feel] == 1.f) + 1.e-10);
+    }
+}
+
+void Engine::updateRandomLfo(RandomLfo& lfo, int shape, double phase, Param sync, Param division,
+                             Param feel, double frequency, float polarity)
+{
+    if (!isRandomLfo(shape))
+        return;
+    const bool synced = settings[sync] != 0.f;
+    const auto increment = synced
+        ? beatIncrement / noteBeats(static_cast<int>(settings[division]), static_cast<int>(settings[feel]))
+        : frequency / rate;
+    const auto position = randomLfoHalfCycles(phase + stepControlFrames * increment, synced && settings[feel] == 1.f);
+    // A forward seek defers a draw when its boundary lands exactly on the grid.
+    const auto segment = std::floor(position + (synced && forwardSeek ? -1.e-10 : 1.e-10));
+    if (segment > lfo.segment)
+    {
+        lfo.previous = lfo.next;
+        randomState = 214013u * randomState + 2531011u;
+        const auto draw = (randomState >> 16) & 32767u;
+        lfo.next = polarity * (1.f - 2.f * static_cast<float>(draw) / 32767.f);
+    }
+    lfo.segment = segment;
+    lfo.value = shape == 6 ? interpolate(lfo.previous, lfo.next,
+        static_cast<float>(std::clamp(position - segment, 0.0, 1.0))) : lfo.next;
 }
 
 float Engine::rawCutoffFrequency() const
@@ -1130,10 +1161,18 @@ void Engine::process(float& left, float& right)
     const auto selectedType = static_cast<int>(settings[filterType]);
     const auto type = selectedType == 10 ? 8 : selectedType == 11 ? 9 : selectedType;
 
-    const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, freeModulationRate(settings[panRate]));
-    const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, freeModulationRate(settings[modRate]));
+    const auto panFrequency = freeModulationRate(settings[panRate]);
+    const auto modFrequency = freeModulationRate(settings[modRate]);
+    const auto panLfo = lfoPhase(panPhase, panSync, panDivision, panFeel, panFrequency);
+    const auto modLfo = lfoPhase(modPhase, modSync, modDivision, modFeel, modFrequency);
     const auto panAmount = settings[panOn] * settings[panDepth] * .01f;
     const auto panShapeIndex = static_cast<int>(settings[panShape]);
+    const auto modShapeIndex = static_cast<int>(settings[modShape]);
+    if (controlFrame == 0)
+    {
+        updateRandomLfo(panRandom, panShapeIndex, panLfo, panSync, panDivision, panFeel, panFrequency, 1.f);
+        updateRandomLfo(filterRandom, modShapeIndex, modLfo, modSync, modDivision, modFeel, modFrequency, -1.f);
+    }
     const bool triangle = panShapeIndex == 1 || panShapeIndex == 8;
     const bool reverse = triangle || panShapeIndex == 0 || panShapeIndex == 7
         || panShapeIndex == 2 || panShapeIndex == 3;
@@ -1149,14 +1188,14 @@ void Engine::process(float& left, float& right)
         {
             const auto increment = settings[panSync]
                 ? beatIncrement / noteBeats(static_cast<int>(settings[panDivision]), static_cast<int>(settings[panFeel]))
-                : freeModulationRate(settings[panRate]) / rate;
+                : panFrequency / rate;
             const auto nextPhase = panLfo + (stepControlFrames - controlFrame) * increment + panPhaseOffset;
-            const auto target = panAmount * periodicControlWaveform(nextPhase, panShapeIndex, 4096);
+            const auto target = panAmount * (isRandomLfo(panShapeIndex)
+                ? panRandom.value : periodicControlWaveform(nextPhase, panShapeIndex));
             panRamp.retarget(reverse ? -target : target, rate);
         }
         panPosition = panRamp.value(stepFraction);
     }
-    const auto modShapeIndex = static_cast<int>(settings[modShape]);
     const auto modPhaseOffset = modShapeIndex == 1 || modShapeIndex == 8 ? .25
         : modShapeIndex == 4 || modShapeIndex == 9 ? .5 : 0.0;
     const bool stepModulation = settings[modSource] == 2.f;
@@ -1170,9 +1209,10 @@ void Engine::process(float& left, float& right)
         {
             const auto increment = settings[modSync]
                 ? beatIncrement / noteBeats(static_cast<int>(settings[modDivision]), static_cast<int>(settings[modFeel]))
-                : freeModulationRate(settings[modRate]) / rate;
+                : modFrequency / rate;
             const auto nextPhase = modLfo + (stepControlFrames - controlFrame) * increment + modPhaseOffset;
-            const auto target = modAmount * periodicControlWaveform(nextPhase, modShapeIndex, 0);
+            const auto target = modAmount * (isRandomLfo(modShapeIndex)
+                ? filterRandom.value : periodicControlWaveform(nextPhase, modShapeIndex));
             filterRamp.retarget(target, rate);
         }
         modTarget = filterRamp.value(stepFraction);

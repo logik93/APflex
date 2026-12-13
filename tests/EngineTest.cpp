@@ -1879,6 +1879,60 @@ void testRandomPanControlRamp()
     }
 }
 
+void testSeededRandomPanTransport()
+{
+    auto settings = initPreset();
+    settings.values[panOn] = 1.f;
+    settings.values[panDepth] = 80.f;
+    settings.values[panShape] = 5.f;
+    settings.values[panSync] = 1.f;
+    settings.values[panDivision] = 3.f;
+    settings.values[panFeel] = 1.f;
+
+    struct Probe
+    {
+        std::uint32_t seed;
+        int jump;
+        std::array<int, 5> frames;
+        std::array<float, 5> left;
+    };
+    // Sampled left channel from three matched-seed stereo VST2 captures.
+    constexpr std::array probes {
+        Probe {1797114721u, 0, {3900, 4500, 8500, 129000, 132200},
+               {.129999995f, .043812063f, .119129300f, .054965239f, .114939727f}},
+        Probe {1797114722u, -131072, {130000, 131100, 134900, 135300, 139300},
+               {.189139739f, .189139739f, .189139739f, .203371614f, .215743572f}},
+        Probe {1797114723u, 131072, {130000, 131100, 132900, 133200, 137200},
+               {.115307897f, .115307897f, .115307897f, .083797172f, .170997575f}}
+    };
+    for (const auto& probe : probes)
+    {
+        Engine engine(probe.seed);
+        engine.prepare(rate);
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            engine.reset();
+            std::size_t sample = 0;
+            for (int n = 0; n <= probe.frames.back(); ++n)
+            {
+                if (n % 256 == 0)
+                {
+                    const auto position = n + (n >= 131072 ? probe.jump : 0);
+                    engine.beginBlock(settings, {120., 4., position / 24000., true, true});
+                }
+                float left = .13f, right = .13f;
+                engine.process(left, right);
+                if (n == probe.frames[sample])
+                {
+                    require(std::abs(left - probe.left[sample]) < 2.e-6f,
+                            "Seeded Random Square matches the reference through transport seeks and DSP reset");
+                    ++sample;
+                }
+            }
+        }
+    }
+}
+
 void testFilterModCutoffFloor()
 {
     Engine stationary, modulated;
@@ -1983,6 +2037,7 @@ int main()
     testModesAndBypass();
     testInvertedLfos();
     testRandomPanControlRamp();
+    testSeededRandomPanTransport();
     testFilterModCutoffFloor();
     testFactory();
     std::cout << "Sequencer, MIDI, panning, echoes, flanger, filter modes, tails, bypass and all 128 factory presets passed.\n";

@@ -12,6 +12,7 @@ class Processor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     Processor();
+    explicit Processor(std::uint32_t randomSeed);
     ~Processor() override;
 
     void prepareToPlay(double, int) override;

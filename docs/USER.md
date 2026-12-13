@@ -291,3 +291,7 @@ BP4 XP HQ follows the measured CamelSpace response more closely during high-Cuto
 ## Playback changes in v0.4.6
 
 Flanger Rate preserves the original precision of newly imported CamelSpace presets. Reimport a legacy FXP or FXB to restore its original Rate if an earlier APflex version rounded the value when saving an APflex preset or project. OilTank is one example.
+
+## Playback changes in v0.4.7
+
+Auto Pan and Filter Mod now share the random sequence measured in CamelSpace. Random Square holds each draw, and Random Triangle glides between consecutive draws. Each plug-in instance seeds its sequence from the current time in whole seconds when it opens. Seeking keeps the current sequence position. A host reset restarts the stream from the instance's seed. When you reopen a project, its new instance can follow a different random trajectory. This playback change applies to existing projects and presets that use either random shape.

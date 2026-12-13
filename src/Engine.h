@@ -3,6 +3,7 @@
 
 #include "Parameters.h"
 #include "MeasuredReverb.h"
+#include <cstdint>
 #include <vector>
 
 namespace apflex
@@ -25,6 +26,7 @@ struct Playheads
 class Engine
 {
 public:
+    explicit Engine(std::uint32_t randomSeed = 1) : initialRandomSeed(randomSeed) {}
     void prepare(double sampleRate);
     void reset();
     void beginBlock(const Settings&, Transport);
@@ -129,6 +131,12 @@ private:
         float pole = 0.f, damping = 0.f, bandGain = 0.f;
     };
 
+    struct RandomLfo
+    {
+        double segment = 0.0;
+        float previous = 0.f, next = 0.f, value = 0.f;
+    };
+
     static constexpr int stepControlFrames = 64;
     static constexpr int filterControlFrames = 16;
     static constexpr int shortFilterControlFrames = 8;
@@ -136,6 +144,9 @@ private:
     float sequence(Destination, double position, Playheads* = nullptr) const;
     void updateStepControl();
     double lfoPhase(double& freePhase, Param sync, Param division, Param feel, double frequency);
+    void seekRandomLfo(RandomLfo&, LfoRamp&, Param shape, Param sync, Param division, Param feel);
+    void updateRandomLfo(RandomLfo&, int shape, double phase, Param sync, Param division,
+                         Param feel, double frequency, float polarity);
     void updateControl();
     void retargetHqFilter(HqCoefficients target);
     float rawCutoffFrequency() const;
@@ -148,6 +159,10 @@ private:
     double panPhase = 0.0, modPhase = 0.0;
     float flangePhase = 0.f, flangePhaseIncrement = 0.f;
     bool wasPositioned = false;
+    bool forwardSeek = false;
+    const std::uint32_t initialRandomSeed;
+    std::uint32_t randomState = 0;
+    RandomLfo panRandom, filterRandom;
     Settings settings = defaults();
     std::array<Route, destinationCount> routes;
     std::array<float, destinationCount> stepStart {}, stepEnd {};

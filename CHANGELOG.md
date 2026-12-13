@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.7
+
+- Match the measured CamelSpace random LFO sequence in Auto Pan and Filter Mod using a shared 15-bit generator per plug-in instance.
+- Preserve the generator position when seeking and add a seeded transport regression.
+
 ## v0.4.6
 
 - Preserve fractional Flanger Rate values from legacy presets and host automation to prevent modulation phase drift.

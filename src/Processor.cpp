@@ -220,9 +220,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::makeLayout(bool s
 }
 
 Processor::Processor()
+    : Processor(static_cast<std::uint32_t>(juce::Time::currentTimeMillis() / 1000))
+{
+}
+
+Processor::Processor(std::uint32_t randomSeed)
     : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), true)
                                      .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      state(*this, nullptr, stateID, makeLayout(wrapperType == wrapperType_VST3))
+      state(*this, nullptr, stateID, makeLayout(wrapperType == wrapperType_VST3)),
+      engine(randomSeed)
 {
     for (std::size_t i = 0; i < paramCount; ++i)
     {

@@ -52,6 +52,8 @@ Use **GATE**, **PAN**, and **FILTER** to assign the pattern to one or more desti
 
 Choose **LFO** or **SEQ** on Auto Pan and Filter Mod. **Sync** follows the host tempo. Free LFO rates use Hz. In the panner's sequence mode, a full step moves toward the left and a zero step moves toward the right. Use **Depth** to reduce the sweep.
 
+**Random Square** holds each draw for a half-cycle. **Random Triangle** glides between draws. Both modules share one stream seeded when the plug-in opens, so a new instance may have a different trajectory. Moving the playhead preserves the sequence position.
+
 Choose a parameter for each axis below the XY pad. Drag the point to change both at once. Automation follows the assigned parameters. To map hardware, right-click a control or the XY pad, select **MIDI Learn**, then move a CC on a controller routed to APflex.
 
 Enable **MIDI Trigger** from the **Steps** menu to select and restart patterns 1 to 8. Use MIDI note numbers because octave labels differ among hosts.
@@ -183,7 +185,7 @@ The wet mix laws differ by stage. For a normalized Mix `m`, flanger uses `dry ×
 
 Two 48 kHz fixtures compare 542 distinct legacy programs against the original VST2. One uses triangle and transients at 120 BPM. The other uses tones and noise at 97 BPM. The waveform score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))` over each fixture. Random LFO trajectories can differ across repeated runs of the original.
 
-In v0.4.6 the median is **98.60%** overall and **99.42%** for the 427 programs without random LFOs. The supplied 1234 preset averages **99.93%**. The [Flanger Rate measurements]({{source}}/docs/TECHNICAL.md#flanger-rate-precision-in-v046) cover OilTank, Dry Gin, and Virus. The [technical guide]({{source}}/docs/TECHNICAL.md) includes the earlier XP, SVF decay, delay and modulation probes.
+The v0.4.6 bank median was **98.60%**, or **99.42%** across the 427 programs without random LFOs. Preset 1234 averaged **99.93%**. For v0.4.7, compare random LFOs with the same seed. Auto Pan and Filter Mod share one stream and draw in that order on a shared half-cycle boundary. [Seeded transport regression](<code:tests/EngineTest.cpp#void%20testSeededRandomPanTransport>) · [Random LFO measurements]({{source}}/docs/TECHNICAL.md#camelspace-random-lfo-measurements)
 
 [Two-pole level regression](<code:tests/EngineTest.cpp#void%20testTwoPoleLadderLevels>) · [XP band-pass regression](<code:tests/EngineTest.cpp#void%20testXpBandPassHeadroom>) · [MG band-pass regression](<code:tests/EngineTest.cpp#void%20testMgBandPassResonantWaveforms>) · [Ladder onset regression](<code:tests/EngineTest.cpp#void%20testFourthOrderLadderOnset>) · [HP4 regression](<code:tests/EngineTest.cpp#void%20testFourthOrderHighPass>) · [Cutoff retarget regression](<code:tests/EngineTest.cpp#void%20testFilterCutoffRetarget>) · [K20 regression](<code:tests/EngineTest.cpp#void%20testK20CutoffRamp>) · [SVF waveform regression](<code:tests/EngineTest.cpp#void%20testSvfHqResonantWaveforms>) · [SVF Cutoff regression](<code:tests/EngineTest.cpp#void%20testSvfCutoffRamp>) · [HP2 XP regression](<code:tests/EngineTest.cpp#void%20testXpHighPassAtMaximumCutoff>) · [SVF decay regression](<code:tests/EngineTest.cpp#void%20testSvfMaximumResonanceDecay>) · [BP4 XP regression](<code:tests/EngineTest.cpp#void%20testXpBandPass4AtMaximumCutoff>)
 
