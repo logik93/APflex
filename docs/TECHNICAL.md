@@ -678,3 +678,9 @@ The [band-pass ladder](../src/Engine.cpp) shifts damping from the feedback input
 The stereo test pairs a 553 Hz sine with a 633 Hz square. It covers Cutoff at 610, 1278.1 and 3390 Hz, Resonance at 94%, 95.5% and 100%, and four peak levels from 0.0075 to 0.65. Across 72 windows, 19 scores improve and 53 stay equal, including scores at the zero floor. Median agreement rises from 75.70% to 81.63% at 48 kHz and from 74.59% to 82.55% at 96 kHz.
 
 At 48 kHz and 97 BPM, Glassworks rises from 50.41% to 58.95% with the reference instance seed 1797155182. The remaining error is substantial. The bank mean reaches 98.15% across 542 programs and 96.99% across 115 programs with active random LFOs. The scores compare every 32nd stereo frame starting at frame 3 over 131072 frames in the matched-seed group.
+
+## BP4 XP HQ cutoff sweep in v0.5.1
+
+The [band-pass ladder](../src/Engine.cpp) tapers the full-resonance damping correction across tangent coefficients from 0.07 to 0.10. The tap now extrapolates the second substep by up to one tenth of the inter-substep difference. With both instances initialized from the captured CamelSpace seed, waveform agreement rises from 61.99% to 64.07% for the isolated Glassworks filter and from 58.95% to 59.02% for the full program. The filter-only and full-preset renders use their respective captured seeds.
+
+Independent CamelSpace captures pair a 553 Hz sine and a 633 Hz square at 850, 1790, and 2950 Hz Cutoff, at 48 and 96 kHz. At full Resonance, 21 of 24 windows improve and three lose at most 0.87 percentage points. The mean waveform score rises from 76.30% to 76.85%. The other 48 windows exercise 94% and 95.5% Resonance and produce identical audio.

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.1
+
+- Refine the BP4 XP HQ substep readout and extend its high-resonance damping across a wider cutoff range.
+- Validate the response against independent sine and square captures at 48 and 96 kHz.
+
 ## v0.5.0
 
 - Improve the BP4 XP HQ response near maximum Resonance, including Glassworks.

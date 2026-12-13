@@ -338,7 +338,7 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     {
         previousInput = input;
         const auto amount = std::clamp((resonance - .96) / .04, 0.0, 1.0)
-            * std::clamp((.09 - pole) / .03, 0.0, 1.0);
+            * std::clamp((.10 - pole) / .03, 0.0, 1.0);
         if (amount == 0.0)
             return processFourthOrder(input, pole / (1.0 + pole), .03958 * resonancePercent, true, drive, 0.0)
                 * 2.85 * gain;
@@ -353,7 +353,7 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
         const auto late = advance(input, coefficient, feedback, inputDrive, damping);
         const auto earlyBand = early[1] - 2.0 * early[2] + early[3];
         const auto lateBand = late[1] - 2.0 * late[2] + late[3];
-        const auto band = lateBand - .25 * amount * (earlyBand - lateBand);
+        const auto band = lateBand + .10 * amount * (lateBand - earlyBand);
         return band * (2.85 + .05 * amount) * gain;
     }
 

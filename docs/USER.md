@@ -311,3 +311,7 @@ LP4 XP HQ follows the original more closely as Filter Mod sweeps a highly resona
 ## Playback changes in v0.5.0
 
 Glassworks uses BP4 XP HQ at maximum Resonance. Listen to the ringing after a short note as Filter Mod sweeps the cutoff. The revised response also applies to existing projects with BP4 XP HQ above 96% Resonance at lower Cutoff.
+
+## Playback changes in v0.5.1
+
+BP4 XP HQ now follows the reference more closely while Cutoff sweeps at high Resonance. This applies to imported presets, existing projects, and manual or automated Cutoff changes.
