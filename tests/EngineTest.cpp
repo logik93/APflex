@@ -1467,6 +1467,52 @@ void testXpDrivenResonance()
     check(25.f, bandPass, .34, "BP4 XP follows the measured driven resonance at low Cutoff");
 }
 
+void testXpBandPass4DrivenSine()
+{
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 25.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 2050.f;
+    settings.values[resonance] = 100.f;
+    constexpr int start = 1024;
+    constexpr int first = 1720;
+    constexpr int interval = 250;
+    constexpr std::array rates {48000.0, 96000.0};
+    constexpr std::array<std::array<float, 13>, rates.size()> reference {{
+        {.11075234f, .20692644f, -.02799082f, .24867135f, -.03500435f, -.14540213f,
+         -.06540406f, -.18243304f, -.01206509f, .10752330f, .10593832f, .15769628f, .04160556f},
+        {-.28964570f, -.16776891f, .43531110f, -.28294390f, -.01411289f, .08422941f,
+         .09224492f, -.23002689f, .12612516f, .11629966f, -.25345504f, .19532508f, -.07210850f}
+    }};
+
+    for (std::size_t test = 0; test < rates.size(); ++test)
+    {
+        Engine engine;
+        engine.prepare(rates[test]);
+        engine.beginBlock(settings, {});
+        double error = 0.0, energy = 0.0;
+        const int end = first + interval * static_cast<int>(reference[test].size() - 1);
+        for (int n = 0; n <= end; ++n)
+        {
+            float left = 0.f;
+            const auto phase = 6.283185307179586 * 553.0 * (n - start) / rates[test];
+            float right = n < start ? 0.f : static_cast<float>(.38 * std::sin(phase));
+            engine.process(left, right);
+            if (n >= first && (n - first) % interval == 0)
+            {
+                const auto target = reference[test][static_cast<std::size_t>((n - first) / interval)];
+                const auto delta = right - target;
+                error += delta * delta;
+                energy += target * target;
+            }
+        }
+        require(std::sqrt(error / energy) < .60,
+                "BP4 XP follows the driven sine capture at full resonance");
+    }
+}
+
 void testXpBandPass4AtMaximumCutoff()
 {
     Engine engine;
@@ -2121,6 +2167,7 @@ int main()
     testSvfMaximumResonanceDecay();
     testFourthOrderLadderOnset();
     testXpDrivenResonance();
+    testXpBandPass4DrivenSine();
     testXpBandPass4AtMaximumCutoff();
     testMgBandPass4Headroom();
     testFilterCutoffRetarget();

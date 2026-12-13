@@ -325,3 +325,7 @@ BP4 XP HQ responds differently to strong input at high Resonance. Listen to the 
 Click **Filter** under the pattern buttons to route the selected sequence to Cutoff. This enables Multimode Filter and Filter Mod and selects **SEQ**. With Cutoff at the midpoint and Depth at 100%, low and high steps sweep across the dial. Pattern timing determines the sweep in SEQ mode.
 
 HP4 XP HQ responds differently to strong input above 65% Resonance. Listen to the revised response with a bright, sustained signal and an animated cutoff.
+
+## Playback changes in v0.5.4
+
+BP4 XP HQ has a revised response when the input is strong and Resonance approaches its maximum. The correction varies continuously with the input, Resonance, and Cutoff.

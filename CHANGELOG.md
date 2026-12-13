@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.4
+
+- Refine BP4 XP HQ for strong input at 98% to 100% Resonance.
+- Compare the driven response against independent CamelSpace waveforms and noise.
+
 ## v0.5.3
 
 - Improve the driven HP4 XP HQ readout at higher Resonance.
