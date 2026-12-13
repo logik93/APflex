@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.9
+
+- Match BP2 K20 HQ peaks at lower Cutoff and near maximum Resonance with level-dependent damping and state headroom.
+- Extend the driven K20 waveform regression and update the English manual.
+
 ## v0.4.8
 
 - Match driven HP2 K20 HQ transitions more closely at moderate Resonance.

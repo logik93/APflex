@@ -299,3 +299,7 @@ Auto Pan and Filter Mod now share the random sequence measured in CamelSpace. Ra
 ## Playback changes in v0.4.8
 
 HP2 K20 HQ follows the reference more closely when loud signals hit the filter at moderate Resonance. Try Stutterer with sharp transients or a louder input to hear the difference.
+
+## Playback changes in v0.4.9
+
+BP2 K20 HQ follows the original more closely with lower Cutoff, high Resonance, and a driven signal. WahBubble shows the revised response during its Filter Mod sweep.

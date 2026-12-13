@@ -648,3 +648,15 @@ The [HP2 K20 HQ kernel](../src/Engine.cpp) allows each integrator history to rea
 At 48 kHz and 97 BPM, the isolated Stutterer filter improves from 91.60% to 93.28% on the measured stereo tones and noise. Doubling the input raises the score from 70.42% to 84.60%. Using the original full preset at the original stimulus level gives 93.21% to 93.40%. The seven other K20 HQ bank programs render sample-identically under the same settings and seeds in this probe.
 
 The [CLAP format test](../tests/FormatTest.cpp) constructs an ordinary plug-in instance through the host factory and matches three successive Random Square levels from its creation-time seed. Its settings reproduce the reference's isolated free-running Auto Pan capture at 4 Hz, 80% Depth, and 48 kHz. The matched-seed preset comparisons use the seeds observed at VST2 instance creation and retain the preset's modulation settings and timing.
+
+In the 48 kHz tones and noise fixture at 97 BPM, the bank reaches a median of 99.32% and mean of 97.95%. The 115 programs with random LFOs use the seeds recorded at VST2 creation and reach a median of 98.51% and mean of 96.12%. The 427 programs without random LFOs reach a median of 99.46% and mean of 98.44%.
+
+Separate probes retain the original LFO settings for SandHz, Glassworks, Space Robots, and HollowHills and simplify the audio path to expose the modulation. Nine probes over 97 and 120 BPM reach 99.9894% to 99.99998%. SandHz also matches with both random generators active through the isolated Auto Pan and Filter Mod measurements. These probes localize the large full-preset differences to other parts of the signal path.
+
+## BP2 K20 HQ driven resonance in v0.4.9
+
+The [band-pass state update](../src/Engine.cpp) introduces cubic damping and additional integrator headroom between 96% and 100% Resonance. The correction scales down as the tangent Cutoff coefficient rises from 0.18 to 0.36. The band-pass tap controls the damping of the first integrator. The low tap controls the second.
+
+On the 97 BPM WahBubble probe at 48 kHz, the isolated band-pass score improves from 70.57% to 89.53% at nominal input and from 80.09% to 91.63% at quarter input. The full preset rises from 83.99% to 94.60% at nominal input. In the independent 96 kHz sweep, the isolated filter rises from 97.74% to 97.82%. At 48 kHz, 1,278 Hz Cutoff, and 100% Resonance, a 0.65-peak stereo sine and square probe rises from 32.79% to 94.02%. The [DSP regression](../tests/EngineTest.cpp) checks five of the measured square-wave samples at that setting.
+
+The 97 BPM bank fixture also exercises quieter passages. On that signal the WahBubble score moves from 97.3175% to 97.3165%, and matched-seed DeepRez moves from 95.5449% to 95.5486%. The overall 542-program and 115-program matched-seed medians round to 99.32% and 98.51% respectively.

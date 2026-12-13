@@ -1035,7 +1035,18 @@ float Engine::processFilter(float input, int channel, int type)
         const auto bandGain = interpolate(hqStart.bandGain, hqTarget.bandGain, fraction);
         // The measured high-pass response has more state headroom at moderate Resonance.
         const auto stateLimit = type == 28 ? 1.f + std::clamp((80.f - settings[resonance]) / 20.f, 0.f, 1.f) : 1.f;
-        const auto [low, band] = first.advance(input, pole, damping, stateLimit);
+        // The band-pass state develops level-dependent loss near maximum Resonance at lower Cutoff.
+        const auto drive = type == 22 ? std::clamp((settings[resonance] - 96.f) / 4.f, 0.f, 1.f)
+            * std::clamp((.36f - g) / .18f, 0.f, 1.f) : 0.f;
+        const auto [low, band] = first.advance(input, pole, damping, drive > 0.f ? 0.f : stateLimit);
+        if (drive > 0.f)
+        {
+            const auto bp = bandGain * band;
+            const auto bandLimit = 1.f + .34f * drive;
+            const auto lowLimit = 1.f + .59f * drive;
+            first.s1 = std::clamp(first.s1 - pole * .05f * drive * bp * bp * bp, -bandLimit, bandLimit);
+            first.s2 = std::clamp(first.s2 - pole * .021f * drive * low * low * low, -lowLimit, lowLimit);
+        }
         switch (type)
         {
             case 16: return -low;

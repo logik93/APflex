@@ -1135,26 +1135,37 @@ void testK20CutoffRamp()
                 "HP2 K20 follows the measured high-cutoff impulse response");
     }
 
-    engine.reset();
-    settings.values[cutoff] = 12020.f;
-    engine.beginBlock(settings, {});
-    // At moderate Resonance the measured HP2 state preserves the square wave's transitions.
-    constexpr std::array<int, 4> transitions {534, 913, 951, 989};
-    constexpr std::array<float, 4> squareReference {.218505f, .218347f, -.218458f, .218392f};
-    std::size_t sample = 0;
-    for (int n = 0; n <= transitions.back(); ++n)
+    const auto checkDrivenWave = [&](const auto& frames, const auto& reference, float tolerance, const char* message)
     {
-        const auto angle = 6.283185307179586 * n / rate;
-        float left = .65f * static_cast<float>(std::sin(553.0 * angle));
-        float right = n == 0 ? 0.f : std::sin(633.0 * angle) < 0.0 ? -.65f : .65f;
-        engine.process(left, right);
-        if (n == transitions[sample])
+        engine.reset();
+        engine.beginBlock(settings, {});
+        std::size_t sample = 0;
+        for (int n = 0; n <= frames.back(); ++n)
         {
-            require(std::abs(right - squareReference[sample]) < .025f,
-                    "HP2 K20 preserves the measured driven square-wave transitions");
-            ++sample;
+            const auto angle = 6.283185307179586 * n / rate;
+            float left = .65f * static_cast<float>(std::sin(553.0 * angle));
+            float right = n == 0 ? 0.f : std::sin(633.0 * angle) < 0.0 ? -.65f : .65f;
+            engine.process(left, right);
+            if (n == frames[sample])
+            {
+                require(std::abs(right - reference[sample]) < tolerance, message);
+                ++sample;
+            }
         }
-    }
+    };
+
+    settings.values[cutoff] = 12020.f;
+    // At moderate Resonance the measured HP2 state preserves the square wave's transitions.
+    checkDrivenWave(std::array {534, 913, 951, 989}, std::array {.218505f, .218347f, -.218458f, .218392f},
+                    .025f, "HP2 K20 preserves the measured driven square-wave transitions");
+
+    settings.values[filterType] = 22.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.5f);
+    settings.values[resonance] = 100.f;
+    // Measured driven band-pass response at maximum Resonance and 1,278 Hz Cutoff.
+    checkDrivenWave(std::array {932, 933, 934, 1805, 1806},
+                    std::array {-.4190292f, -.4824714f, -.5321921f, .4590516f, .5222499f},
+                    .065f, "BP2 K20 follows the measured driven response at maximum Resonance");
 }
 
 void testMgBandPassResonantWaveforms()
