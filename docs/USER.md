@@ -341,3 +341,7 @@ BP4 XP HQ has a revised response when the resonant band is strong at higher Cuto
 ## Playback changes in v0.5.7
 
 For an example of the new BP4 XP HQ response, play a quiet 250 Hz square wave in a 48 kHz session with Cutoff at 9.4 kHz and Resonance at 97%. The upper harmonics come through more strongly as the filter rings.
+
+## Playback changes in v0.5.8
+
+BP4 XP HQ brings out more of the upper harmonics at high Cutoff and full Resonance. Try a 250 Hz pulse wave with a 25% duty cycle at 48 kHz, Cutoff at 10.5 kHz and Resonance at 100%.

@@ -410,7 +410,12 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
         return position * position * (3.0 - 2.0 * position) * level * level * (3.0 - 2.0 * level);
     };
     const auto difference = gain * (earlyBand - lateBand);
-    return band + full * readoutWeight(.17, .252, .554, .263, .164) * (.062 * band + 1.86 * difference)
+    // Compensate high-cutoff loss using differences between ladder taps to reject DC.
+    const auto upperBand = .057 * band - .146 * difference + gain * (
+        .347 * (late[0] - early[0]) + .320 * (early[2] - late[2])
+        + .691 * (late[2] - late[3]) - .024 * (late[1] - late[0]));
+    return band + full * readoutWeight(.22, .32, .58, .07, .18) * upperBand
+        + full * readoutWeight(.17, .252, .554, .263, .164) * (.062 * band + 1.86 * difference)
         + nearPeak * readoutWeight(.228, .299, .575, .0465, .1555) * (.683 * band + .92 * difference);
 }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.8
+
+- Reduce BP4 XP HQ output level error at high Cutoff and full Resonance.
+
 ## v0.5.7
 
 - Refine BP4 XP HQ at high Cutoff around 97% Resonance with a level-dependent mix of the two band-pass taps.
