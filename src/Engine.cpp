@@ -329,7 +329,8 @@ double Engine::Ladder::processLowPass4Xp(float input, double pole, float resonan
     return low * gain * (1.0 + .02145 * amount);
 }
 
-double Engine::Ladder::processBandPass4Xp(float input, double pole, float resonancePercent)
+double Engine::Ladder::processBandPass4Xp(float input, double pole, float resonancePercent,
+                                         float envelopeCoefficient)
 {
     const auto resonance = resonancePercent * .01;
     const auto gain = 1.0 + 7.92 * resonance;
@@ -337,6 +338,7 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     if (pole <= .17)
     {
         previousInput = input;
+        bandPassLevel = 0.0;
         const auto amount = std::clamp((resonance - .96) / .04, 0.0, 1.0)
             * std::clamp((.10 - pole) / .03, 0.0, 1.0);
         const auto drivenAmount = std::clamp((resonance - .90) / .07, 0.0, 1.0)
@@ -393,7 +395,16 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
         + normalized * (-.5720228 * earlyBand - 2.09945573 * lateBand
             + .17138463 * (early[2] - late[2]) + .57142253 * (late[0] - early[0])
             - .06416054 * (early[2] - last) - .23554516 * (late[2] - last));
-    return (2.85 * lateBand + blend * correction) * gain;
+    const auto band = (2.85 * lateBand + blend * correction) * gain;
+    bandPassLevel += envelopeCoefficient * (std::abs(band) - bandPassLevel);
+
+    // At full resonance, weight the first substep more when the resonant band is driven.
+    const auto cutoffWeight = std::clamp(std::min((pole - .17) / .082, (.554 - pole) / .302), 0.0, 1.0);
+    const auto driveWeight = std::clamp((bandPassLevel - .263) / .164, 0.0, 1.0);
+    const auto resonanceWeight = std::clamp((resonance - .98) / .02, 0.0, 1.0);
+    const auto weight = resonanceWeight * cutoffWeight * cutoffWeight * (3.0 - 2.0 * cutoffWeight)
+        * driveWeight * driveWeight * (3.0 - 2.0 * driveWeight);
+    return band + weight * (.062 * band + 1.86 * gain * (earlyBand - lateBand));
 }
 
 double Engine::Ladder::processTwoPole(float input, double coefficient, double feedback,
@@ -595,6 +606,7 @@ void Engine::prepare(double sampleRate)
     room.prepare(rate);
     coefficient = smoothCoefficient(.008, rate);
     modCoefficient = smoothCoefficient(.001, rate);
+    bandPassEnvelopeCoefficient = smoothCoefficient(1.0 / (tau * 40.0), rate);
     combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
     echoHighPass = static_cast<float>(std::tan(tau * .5 * 300.0 / rate));
     combFadeSamples = std::max(1, static_cast<int>(std::round(.010 * rate)));
@@ -1140,7 +1152,8 @@ float Engine::processFilter(float input, int channel, int type)
     if (type == 19)
         return static_cast<float>(ladders[channel].processLowPass4Xp(input, g, settings[resonance]));
     if (type == 25)
-        return static_cast<float>(ladders[channel].processBandPass4Xp(input, g, settings[resonance]));
+        return static_cast<float>(ladders[channel].processBandPass4Xp(input, g, settings[resonance],
+            bandPassEnvelopeCoefficient));
     if (isFourthOrderLadder(type))
     {
         const bool mgBandPass = type == 26;

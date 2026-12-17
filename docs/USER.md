@@ -333,3 +333,7 @@ BP4 XP HQ has a revised response when the input is strong and Resonance approach
 ## Playback changes in v0.5.5
 
 BP4 XP HQ rings closer to the CamelSpace reference at the bottom of the Cutoff dial and near maximum Resonance. Try a short saw or square note and listen to the decay after the input stops.
+
+## Playback changes in v0.5.6
+
+BP4 XP HQ has a revised response when the resonant band is strong at higher Cutoff settings. Try a sustained saw wave with Cutoff at 7 kHz and Resonance at 100% in a 48 kHz project.

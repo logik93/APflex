@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.6
+
+- Refine the BP4 XP HQ readout when the upper part of the Cutoff range and near-maximum Resonance produce a strong output.
+- Add a regression test for the driven response against a CamelSpace saw-wave capture.
+
 ## v0.5.5
 
 - Refine the BP4 XP HQ pole frequency and decay at low Cutoff and high Resonance.

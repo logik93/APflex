@@ -1546,6 +1546,47 @@ void testXpBandPass4AtMaximumCutoff()
     require(std::sqrt(error / energy) < .25, "BP4 XP HQ matches the measured impulse at maximum Cutoff");
 }
 
+void testXpBandPass4DrivenReadout()
+{
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 25.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 7000.f;
+    settings.values[resonance] = 100.f;
+
+    Engine engine;
+    engine.prepare(rate);
+    engine.beginBlock(settings, {});
+    processConstant(engine, 1024, 0.f);
+
+    // Steady-state samples from CamelSpace with a 640 Hz saw wave at 48 kHz.
+    constexpr std::array reference {
+        -.05448613f, .21937558f, .01187924f, -.21053089f, .36673796f, .18236724f, .05746738f,
+        -.25865698f, .41212887f, .14348236f, .10305427f, -.30619144f, .45619944f, -.55076146f,
+        .14838231f, -.35292965f, .49879062f, -.58505833f, .19321033f
+    };
+    constexpr int first = 6600;
+    constexpr int stride = 17;
+    constexpr int end = first + stride * (static_cast<int>(reference.size()) - 1);
+    double error = 0.0, energy = 0.0;
+    for (int n = 0; n <= end; ++n)
+    {
+        float left = .11f * (2.f * static_cast<float>(n % 75) / 75.f - 1.f);
+        float right = 0.f;
+        engine.process(left, right);
+        if (n >= first && (n - first) % stride == 0)
+        {
+            const auto target = reference[static_cast<std::size_t>((n - first) / stride)];
+            const auto delta = left - target;
+            error += delta * delta;
+            energy += target * target;
+        }
+    }
+    require(std::sqrt(error / energy) < .24, "BP4 XP HQ matches the driven high-Cutoff readout");
+}
+
 void testMgBandPass4Headroom()
 {
     Engine engine;
@@ -2169,6 +2210,7 @@ int main()
     testXpDrivenResonance();
     testXpBandPass4DrivenSine();
     testXpBandPass4AtMaximumCutoff();
+    testXpBandPass4DrivenReadout();
     testMgBandPass4Headroom();
     testFilterCutoffRetarget();
     testFourthOrderHighPass();

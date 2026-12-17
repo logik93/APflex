@@ -84,13 +84,14 @@ private:
         double processLowPass4Xp(float input, double pole, float resonancePercent);
         double processHighPass2Xp(float input, double pole, float resonancePercent);
         double processHighPass4(float input, double coefficient, double feedback, double drive, bool xp);
-        double processBandPass4Xp(float input, double pole, float resonancePercent);
+        double processBandPass4Xp(float input, double pole, float resonancePercent, float envelopeCoefficient);
         double processTwoPole(float input, double coefficient, double feedback, double drive, bool highPass);
         float processBandPass2(float input, double coefficient, double feedback, double drive, bool xp);
         std::array<double, 4> advance(double input, double coefficient, double feedback,
                                       double drive = 0.0, double stageDamping = 0.0);
         std::array<double, 4> states {};
         float previousInput = 0.f;
+        double bandPassLevel = 0.0;
     };
 
     struct LfoRamp
@@ -156,6 +157,7 @@ private:
     void processReverb(float& left, float& right);
 
     double rate = 48000.0, beat = 0.0, beatIncrement = 0.0;
+    float bandPassEnvelopeCoefficient = 0.f;
     double beatsPerPattern = 4.0, bpm = 120.0;
     double panPhase = 0.0, modPhase = 0.0;
     float flangePhase = 0.f, flangePhaseIncrement = 0.f;
