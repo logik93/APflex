@@ -339,15 +339,21 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     const auto compensate = [&](double output)
     {
         bandOutputLevel += envelopeCoefficient * (std::abs(output) - bandOutputLevel);
-        const auto weight = std::clamp(std::min((resonance - .94) / .03, (1.0 - resonance) / .03), 0.0, 1.0);
-        if (weight == 0.0)
+        if (resonance <= .94)
             return output;
 
-        // Quiet stopband signals need less gain as the pole approaches the upper branch.
-        const auto trim = std::clamp(std::min(.85 * (pole - .05), 1.1 * (.325 - pole)), 0.0, .11);
+        // The driven boost peaks at 97% resonance and fades back to unity at 100%.
+        const auto peak = std::clamp(std::min((resonance - .94) / .03, (1.0 - resonance) / .03), 0.0, 1.0);
         const auto level = std::clamp((bandOutputLevel - .004) / .09, 0.0, 1.0);
         const auto blend = level * level * (3.0 - 2.0 * level);
-        return output * (1.0 + weight * (blend * .015 - (1.0 - blend) * trim));
+
+        // Retain the quiet stopband trim above 97%, tapering it out at high cutoff.
+        const auto trim = std::clamp(std::min(.85 * (pole - .05), 1.1 * (.325 - pole)), 0.0, .11);
+        const auto full = std::clamp((resonance - .97) / .03, 0.0, 1.0);
+        const auto position = std::clamp((.26 - pole) / .04, 0.0, 1.0);
+        const auto taper = position * position * (3.0 - 2.0 * position);
+        const auto attenuation = (1.0 - blend) * trim;
+        return output * (1.0 + peak * (blend * .015 - attenuation) - full * taper * attenuation);
     };
 
     if (pole <= .17)

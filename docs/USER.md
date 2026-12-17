@@ -353,3 +353,7 @@ BP4 XP HQ responds differently to loud notes and sharp attacks above 98% Resonan
 ## Playback changes in v0.5.10
 
 BP4 XP HQ now lets less of a quiet low note through when Cutoff is well above the note and Resonance is close to 97%. Louder signals can gain up to 0.13 dB. The adjustment fades out at 94% and 100% Resonance. Existing presets and automation need no conversion.
+
+## Playback changes in v0.5.11
+
+With BP4 XP HQ selected, turn Resonance from 97% to 100% while playing a quiet note well below Cutoff. At moderate Cutoff settings, the low note now stays attenuated as you turn the knob. This adjustment fades away at high Cutoff settings. The small gain increase on louder signals still fades out at maximum Resonance. Existing presets and automation work without conversion.

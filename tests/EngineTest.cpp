@@ -1520,7 +1520,7 @@ void testXpBandPass4DrivenLevel()
     settings.values[filterOn] = 1.f;
     settings.values[filterType] = 25.f;
     settings.values[filterMix] = 100.f;
-    const auto measure = [&](double rate, float frequency, float resonancePercent, double peak)
+    const auto measure = [&](double rate, float frequency, float resonancePercent, double peak, double tone)
     {
         settings.values[cutoff] = frequency;
         settings.values[resonance] = resonancePercent;
@@ -1532,19 +1532,22 @@ void testXpBandPass4DrivenLevel()
         for (int n = 0; n < 14336; ++n)
         {
             float left = 0.f;
-            const double phase = 6.283185307179586 * 375.0 * (n - 1024) / rate;
+            const double phase = 6.283185307179586 * tone * (n - 1024) / rate;
             float right = n < 1024 ? 0.f : static_cast<float>(peak * std::sin(phase));
             engine.process(left, right);
             if (n >= 4096)
                 energy += right * right;
         }
-        const double rms = std::sqrt(energy / 10240.0);
-        return rms;
+        return std::sqrt(energy / 10240.0);
     };
-    require(std::abs(measure(96000.0, 4100.f, 100.f, .52) - .01621182) < .0036,
+    require(std::abs(measure(96000.0, 4100.f, 100.f, .52, 375.0) - .01621182) < .0036,
             "BP4 XP HQ tracks the measured 375 Hz sine level at maximum resonance");
-    require(std::abs(measure(48000.0, 6150.f, 97.f, .15) - .0017046572) < .00006,
+    require(std::abs(measure(48000.0, 6150.f, 97.f, .15, 375.0) - .0017046572) < .00006,
             "BP4 XP HQ tracks the quiet 375 Hz stopband level near peak resonance");
+    require(std::abs(measure(48000.0, 6150.f, 100.f, .15, 375.0) - .0017091568) < .00006,
+            "BP4 XP HQ retains the quiet 375 Hz stopband trim at maximum resonance");
+    require(std::abs(measure(44100.0, 7800.f, 100.f, .095, 441.0) - .0008346528) < .000025,
+            "BP4 XP HQ avoids excess attenuation at high cutoff and 44.1 kHz");
 }
 
 void testXpBandPass4AtMaximumCutoff()

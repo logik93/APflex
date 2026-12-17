@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.11
+
+- Keep the BP4 XP HQ quiet stopband trim active above 97% Resonance. Preserve the existing gain curve for louder signals.
+
 ## v0.5.10
 
 - Improve BP4 XP HQ output levels near 97% Resonance, especially for quiet signals outside the passband.
