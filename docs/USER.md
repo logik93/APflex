@@ -337,3 +337,7 @@ BP4 XP HQ rings closer to the CamelSpace reference at the bottom of the Cutoff d
 ## Playback changes in v0.5.6
 
 BP4 XP HQ has a revised response when the resonant band is strong at higher Cutoff settings. Try a sustained saw wave with Cutoff at 7 kHz and Resonance at 100% in a 48 kHz project.
+
+## Playback changes in v0.5.7
+
+For an example of the new BP4 XP HQ response, play a quiet 250 Hz square wave in a 48 kHz session with Cutoff at 9.4 kHz and Resonance at 97%. The upper harmonics come through more strongly as the filter rings.

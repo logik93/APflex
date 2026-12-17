@@ -720,3 +720,9 @@ The BP4 XP HQ ladder measures mean absolute signal level before the output corre
 Across 224 full-resonance test windows at 48 and 96 kHz, mean waveform agreement rises from 43.45% to 44.04%. The windows cover eight waveform or noise types, two levels per capture, and Cutoff positions from 2.7 to 14.5 kHz. Forty windows improve and three score lower. The largest decrease is 0.04 percentage points. The held-out sine, triangle, pink noise, and two-tone windows rise from 56.10% to 56.43%. The largest gain is for a 640 Hz saw with nominal peak 0.11 and Cutoff at 7 kHz, which rises from 69.51% to 88.51%. All 224 corresponding windows at 97% Resonance are sample-identical between versions. The updated score measures BP4 XP HQ with the other effects disabled.
 
 The measured CamelSpace period doubling remains a DSP difference. Experimental increases in feedback produced additional resonances on smooth inputs in reference comparisons.
+
+## BP4 XP HQ near peak resonance in v0.5.7
+
+The [band-pass readout](../src/Engine.cpp) introduces a second weighting curve from 94% to 97% Resonance. Above 98% it crossfades into the full-resonance response. The extra contribution peaks at tangent coefficient 0.299 and fades to zero at 0.228 and 0.575. The 40 Hz envelope follower controls the amount over the range 0.0465 to 0.202.
+
+At 97% Resonance, mean BP4 XP HQ waveform agreement rises from 59.76% to 60.60% across 224 windows at 48 and 96 kHz. Forty-three improve and six score lower. A 250 Hz square at 48 kHz with 9.4 kHz Cutoff rises from 47.70% to 74.08%. The largest decrease is 1.12 percentage points for a saw at 96 kHz with 14.5 kHz Cutoff. Across 112 held-out sine, triangle, pink noise and two-tone windows, the mean rises from 72.81% to 73.09%. All full-resonance renders match v0.5.6 sample for sample. The period doubling observed in CamelSpace remains a difference.

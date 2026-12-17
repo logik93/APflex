@@ -398,13 +398,20 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     const auto band = (2.85 * lateBand + blend * correction) * gain;
     bandPassLevel += envelopeCoefficient * (std::abs(band) - bandPassLevel);
 
-    // At full resonance, weight the first substep more when the resonant band is driven.
-    const auto cutoffWeight = std::clamp(std::min((pole - .17) / .082, (.554 - pole) / .302), 0.0, 1.0);
-    const auto driveWeight = std::clamp((bandPassLevel - .263) / .164, 0.0, 1.0);
-    const auto resonanceWeight = std::clamp((resonance - .98) / .02, 0.0, 1.0);
-    const auto weight = resonanceWeight * cutoffWeight * cutoffWeight * (3.0 - 2.0 * cutoffWeight)
-        * driveWeight * driveWeight * (3.0 - 2.0 * driveWeight);
-    return band + weight * (.062 * band + 1.86 * gain * (earlyBand - lateBand));
+    // Crossfade the driven readout toward the full-resonance response.
+    const auto full = std::clamp((resonance - .98) / .02, 0.0, 1.0);
+    const auto nearPeak = std::clamp((resonance - .94) / .03, 0.0, 1.0) * (1.0 - full);
+    const auto readoutWeight = [pole, this](double start, double peak, double end,
+                                            double threshold, double range)
+    {
+        const auto position = std::clamp(std::min((pole - start) / (peak - start),
+                                                  (end - pole) / (end - peak)), 0.0, 1.0);
+        const auto level = std::clamp((bandPassLevel - threshold) / range, 0.0, 1.0);
+        return position * position * (3.0 - 2.0 * position) * level * level * (3.0 - 2.0 * level);
+    };
+    const auto difference = gain * (earlyBand - lateBand);
+    return band + full * readoutWeight(.17, .252, .554, .263, .164) * (.062 * band + 1.86 * difference)
+        + nearPeak * readoutWeight(.228, .299, .575, .0465, .1555) * (.683 * band + .92 * difference);
 }
 
 double Engine::Ladder::processTwoPole(float input, double coefficient, double feedback,

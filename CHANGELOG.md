@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.7
+
+- Refine BP4 XP HQ at high Cutoff around 97% Resonance with a level-dependent mix of the two band-pass taps.
+
 ## v0.5.6
 
 - Refine the BP4 XP HQ readout when the upper part of the Cutoff range and near-maximum Resonance produce a strong output.
