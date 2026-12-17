@@ -742,3 +742,11 @@ Across 224 full-resonance calibration windows at 48 and 96 kHz, mean absolute RM
 A separate check with 200 and 250 Hz saw and square waves at 48 kHz, peaks 0.30 and 0.60, compares samples 8192 through 23551 of each segment. At full Resonance, mean agreement rises from 28.47% to 28.85% at 3200 Hz Cutoff and falls from 11.82% to 11.74% at 5000 Hz. Mean absolute level error improves at both settings.
 
 Period doubling remains unresolved. In 280 periodic windows, we averaged pairs of cycles and measured the energy of half the difference between the two cycle averages relative to total signal energy. Eleven reference windows exceed 10% alternating energy, compared with zero in APflex. These isolated filter scores do not estimate preset bank fidelity.
+
+## BP4 XP HQ level tracking in v0.5.10
+
+The [BP4 XP HQ output stage](../src/Engine.cpp) tracks absolute output with a separate 40 Hz envelope per channel. A smooth transition between envelope levels 0.004 and 0.094 blends a pole-dependent stopband trim of up to 11% into a 1.5% gain increase. The weight peaks at 97% Resonance and reaches zero at 94% and 100%. The correction sits outside the feedback loop.
+
+Across 224 calibration windows at 97% Resonance and 48 or 96 kHz, mean waveform agreement rises from 60.60% to 61.81%. Mean absolute RMS level error falls from 2.168 to 2.003 dB. Agreement is 100 times the positive part of one minus the error norm divided by the reference norm. Of the 224 scores, 137 rise, 71 fall and 16 stay unchanged. At 96 kHz with 10.5 kHz Cutoff, a quiet sine rises from 88.00% to 99.73% while a louder triangle falls from 41.53% to 38.86%. All 224 corresponding windows at maximum Resonance match v0.5.9 sample for sample.
+
+A separate 48 kHz dataset with saw and square waves at 200 and 250 Hz and peaks of 0.30 and 0.60 confirms a mean agreement increase at each Cutoff setting. Scores rise from 38.51% to 38.84% at 3200 Hz, 31.63% to 31.91% at 5000 Hz and 29.63% to 29.75% at 8000 Hz. These are isolated filter measurements. Period doubling remains unresolved.

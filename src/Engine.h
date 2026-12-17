@@ -92,6 +92,7 @@ private:
         std::array<double, 4> states {};
         float previousInput = 0.f;
         double bandPassLevel = 0.0;
+        double bandOutputLevel = 0.0;
     };
 
     struct LfoRamp

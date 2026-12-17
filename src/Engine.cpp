@@ -335,6 +335,21 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     const auto resonance = resonancePercent * .01;
     const auto gain = 1.0 + 7.92 * resonance;
     const auto drive = 2.1 * resonance * resonance;
+    // Track the uncompensated output independently of the upper ladder tap envelope.
+    const auto compensate = [&](double output)
+    {
+        bandOutputLevel += envelopeCoefficient * (std::abs(output) - bandOutputLevel);
+        const auto weight = std::clamp(std::min((resonance - .94) / .03, (1.0 - resonance) / .03), 0.0, 1.0);
+        if (weight == 0.0)
+            return output;
+
+        // Quiet stopband signals need less gain as the pole approaches the upper branch.
+        const auto trim = std::clamp(std::min(.85 * (pole - .05), 1.1 * (.325 - pole)), 0.0, .11);
+        const auto level = std::clamp((bandOutputLevel - .004) / .09, 0.0, 1.0);
+        const auto blend = level * level * (3.0 - 2.0 * level);
+        return output * (1.0 + weight * (blend * .015 - (1.0 - blend) * trim));
+    };
+
     if (pole <= .17)
     {
         const auto edge = std::min(2.0, std::abs(static_cast<double>(input) - previousInput));
@@ -349,8 +364,8 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
             * std::clamp((.17 - pole) / .025, 0.0, 1.0)
             * std::clamp((std::abs(static_cast<double>(input)) - .13) / .16, 0.0, 1.0);
         if (amount == 0.0 && drivenAmount == 0.0 && fullResonanceDrive == 0.0)
-            return processFourthOrder(input, pole / (1.0 + pole), .03958 * resonancePercent, true, drive, 0.0)
-                * 2.85 * gain;
+            return compensate(processFourthOrder(input, pole / (1.0 + pole), .03958 * resonancePercent, true, drive, 0.0)
+                * 2.85 * gain);
 
         // Correct the resonant frequency near the bottom of the cutoff range.
         const auto lowCutoffResonance = std::clamp((.0105 - pole) / .005, 0.0, 1.0)
@@ -375,7 +390,7 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
         const auto lateBand = late[1] - 2.0 * late[2] + late[3];
         const auto readout = .10 * amount - .404 * drivenAmount - .469 * fullResonanceDrive;
         const auto band = lateBand + readout * (lateBand - earlyBand);
-        return band * (2.85 + .05 * amount) * gain * (1.0 + .0144 * fullResonanceDrive);
+        return compensate(band * (2.85 + .05 * amount) * gain * (1.0 + .0144 * fullResonanceDrive));
     }
 
     const auto transition = std::min((pole - .17) / .18, 1.0);
@@ -418,9 +433,9 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     const auto upperBand = .057 * band - .146 * difference + gain * (
         .347 * (late[0] - early[0]) + .320 * (early[2] - late[2])
         + .691 * (late[2] - late[3]) - .024 * (late[1] - late[0]));
-    return band + full * readoutWeight(.22, .32, .58, .07, .18) * upperBand
+    return compensate(band + full * readoutWeight(.22, .32, .58, .07, .18) * upperBand
         + full * readoutWeight(.17, .252, .554, .263, .164) * (.062 * band + 1.86 * difference)
-        + nearPeak * readoutWeight(.228, .299, .575, .0465, .1555) * (.683 * band + .92 * difference);
+        + nearPeak * readoutWeight(.228, .299, .575, .0465, .1555) * (.683 * band + .92 * difference));
 }
 
 double Engine::Ladder::processTwoPole(float input, double coefficient, double feedback,

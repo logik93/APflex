@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.10
+
+- Improve BP4 XP HQ output levels near 97% Resonance, especially for quiet signals outside the passband.
+
 ## v0.5.9
 
 - Reduce driven BP4 XP HQ level error by adjusting feedback on strong signals and steep edges above 98% Resonance.

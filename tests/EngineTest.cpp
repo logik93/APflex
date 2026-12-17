@@ -1520,25 +1520,31 @@ void testXpBandPass4DrivenLevel()
     settings.values[filterOn] = 1.f;
     settings.values[filterType] = 25.f;
     settings.values[filterMix] = 100.f;
-    settings.values[cutoff] = 4100.f;
-    settings.values[resonance] = 100.f;
-
-    Engine engine;
-    engine.prepare(96000.0);
-    engine.beginBlock(settings, {});
-    double energy = 0.0;
-    for (int n = 0; n < 14336; ++n)
+    const auto measure = [&](double rate, float frequency, float resonancePercent, double peak)
     {
-        float left = 0.f;
-        const double phase = 6.283185307179586 * 375.0 * (n - 1024) / 96000.0;
-        float right = n < 1024 ? 0.f : static_cast<float>(.52 * std::sin(phase));
-        engine.process(left, right);
-        if (n >= 4096)
-            energy += right * right;
-    }
-    const double rms = std::sqrt(energy / 10240.0);
-    require(std::abs(rms - .01621182) < .0036,
+        settings.values[cutoff] = frequency;
+        settings.values[resonance] = resonancePercent;
+
+        Engine engine;
+        engine.prepare(rate);
+        engine.beginBlock(settings, {});
+        double energy = 0.0;
+        for (int n = 0; n < 14336; ++n)
+        {
+            float left = 0.f;
+            const double phase = 6.283185307179586 * 375.0 * (n - 1024) / rate;
+            float right = n < 1024 ? 0.f : static_cast<float>(peak * std::sin(phase));
+            engine.process(left, right);
+            if (n >= 4096)
+                energy += right * right;
+        }
+        const double rms = std::sqrt(energy / 10240.0);
+        return rms;
+    };
+    require(std::abs(measure(96000.0, 4100.f, 100.f, .52) - .01621182) < .0036,
             "BP4 XP HQ tracks the measured 375 Hz sine level at maximum resonance");
+    require(std::abs(measure(48000.0, 6150.f, 97.f, .15) - .0017046572) < .00006,
+            "BP4 XP HQ tracks the quiet 375 Hz stopband level near peak resonance");
 }
 
 void testXpBandPass4AtMaximumCutoff()
