@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.9
+
+- Reduce driven BP4 XP HQ level error by adjusting feedback on strong signals and steep edges above 98% Resonance.
+
 ## v0.5.8
 
 - Reduce BP4 XP HQ output level error at high Cutoff and full Resonance.

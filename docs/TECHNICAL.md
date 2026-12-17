@@ -732,3 +732,13 @@ At 97% Resonance, mean BP4 XP HQ waveform agreement rises from 59.76% to 60.60% 
 The [ladder readout](../src/Engine.cpp) adds differences between stage outputs and substeps above 98% Resonance. This preserves rejection of constant signals. The extra weight peaks at tangent coefficient 0.32 and fades to zero at 0.22 and 0.58. The envelope follower brings in the correction between levels 0.07 and 0.25.
 
 Across 224 full-resonance BP4 XP HQ windows at 48 and 96 kHz, mean absolute level error falls from 3.21 to 2.99 dB. Mean waveform agreement rises from 44.04% to 44.16%. Twenty-four windows improve and seventeen score lower. A pulse wave at 10.5 kHz Cutoff rises from 60.25% to 72.11%. The largest drop is 1.11 percentage points for a saw at 96 kHz and 14.5 kHz Cutoff. The 112 held-out windows rise from 56.43% to 56.46%. All 224 corresponding windows at 97% Resonance match v0.5.7 sample for sample. The period doubling observed in CamelSpace remains a difference.
+
+## BP4 XP HQ feedback in v0.5.9
+
+In [processBandPass4Xp](../src/Engine.cpp), the driven feedback boost now falls with input magnitude and the absolute sample-to-sample difference. Both terms are bounded. The existing drive gate fades in from 0.13 to 0.29 absolute input above 98% Resonance and fades out between tangent coefficients 0.145 and 0.17. Pole tuning, input saturation, stage damping and output gain were adjusted together. The upper branch is unchanged.
+
+Across 224 full-resonance calibration windows at 48 and 96 kHz, mean absolute RMS level error falls from 2.986 to 2.935 dB and mean waveform agreement rises from 44.16% to 44.40%. Agreement is 100 times the positive part of one minus the error norm divided by the reference norm. Forty-two scores rise, fifty fall and 132 stay unchanged. The largest gain is 25.30 points on a 375 Hz sine at 96 kHz and 4100 Hz Cutoff. The largest loss is 3.32 points on a triangle at 96 kHz and 2700 Hz Cutoff. All 224 corresponding windows at 97% Resonance are sample-identical to v0.5.8.
+
+A separate check with 200 and 250 Hz saw and square waves at 48 kHz, peaks 0.30 and 0.60, compares samples 8192 through 23551 of each segment. At full Resonance, mean agreement rises from 28.47% to 28.85% at 3200 Hz Cutoff and falls from 11.82% to 11.74% at 5000 Hz. Mean absolute level error improves at both settings.
+
+Period doubling remains unresolved. In 280 periodic windows, we averaged pairs of cycles and measured the energy of half the difference between the two cycle averages relative to total signal energy. Eleven reference windows exceed 10% alternating energy, compared with zero in APflex. These isolated filter scores do not estimate preset bank fidelity.

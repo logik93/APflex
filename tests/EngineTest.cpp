@@ -1513,6 +1513,34 @@ void testXpBandPass4DrivenSine()
     }
 }
 
+void testXpBandPass4DrivenLevel()
+{
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 25.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 4100.f;
+    settings.values[resonance] = 100.f;
+
+    Engine engine;
+    engine.prepare(96000.0);
+    engine.beginBlock(settings, {});
+    double energy = 0.0;
+    for (int n = 0; n < 14336; ++n)
+    {
+        float left = 0.f;
+        const double phase = 6.283185307179586 * 375.0 * (n - 1024) / 96000.0;
+        float right = n < 1024 ? 0.f : static_cast<float>(.52 * std::sin(phase));
+        engine.process(left, right);
+        if (n >= 4096)
+            energy += right * right;
+    }
+    const double rms = std::sqrt(energy / 10240.0);
+    require(std::abs(rms - .01621182) < .0036,
+            "BP4 XP HQ tracks the measured 375 Hz sine level at maximum resonance");
+}
+
 void testXpBandPass4AtMaximumCutoff()
 {
     Engine engine;
@@ -2209,6 +2237,7 @@ int main()
     testFourthOrderLadderOnset();
     testXpDrivenResonance();
     testXpBandPass4DrivenSine();
+    testXpBandPass4DrivenLevel();
     testXpBandPass4AtMaximumCutoff();
     testXpBandPass4DrivenReadout();
     testMgBandPass4Headroom();

@@ -337,6 +337,7 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     const auto drive = 2.1 * resonance * resonance;
     if (pole <= .17)
     {
+        const auto edge = std::min(2.0, std::abs(static_cast<double>(input) - previousInput));
         previousInput = input;
         bandPassLevel = 0.0;
         const auto amount = std::clamp((resonance - .96) / .04, 0.0, 1.0)
@@ -358,20 +359,23 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
         const auto poleCorrection = lowCutoffResonance * (.0015 + .008 * drivenPole);
 
         // Near self-oscillation, move the damping from the input to each ladder stage.
-        const auto step = pole * (1.0 - .001 * amount - .00033 * drivenAmount + .0048 * fullResonanceDrive
+        const auto step = pole * (1.0 - .001 * amount - .00033 * drivenAmount + .00509 * fullResonanceDrive
             - poleCorrection);
         const auto coefficient = step / (1.0 + step);
-        const auto feedback = (3.958 + .007 * amount + .0043 * drivenAmount + .0274 * fullResonanceDrive) * resonance;
+        // Back off feedback on strong signals and steep edges near maximum resonance.
+        const auto boost = .0274 - .022 * std::min(1.0f, std::abs(input)) - .0148 * edge;
+        const auto feedback = (3.958 + .007 * amount + .0043 * drivenAmount
+            + boost * fullResonanceDrive) * resonance;
         const auto inputDrive = drive * (1.0 - .95238 * amount) * (1.0 - .199 * drivenAmount)
-            * (1.0 - .093 * fullResonanceDrive);
-        const auto damping = 2.5 * amount + .754 * drivenAmount + .625 * fullResonanceDrive;
+            * (1.0 - .156 * fullResonanceDrive);
+        const auto damping = 2.5 * amount + .754 * drivenAmount + (.608 - .066 * amount) * fullResonanceDrive;
         const auto early = advance(input, coefficient, feedback, inputDrive, damping);
         const auto late = advance(input, coefficient, feedback, inputDrive, damping);
         const auto earlyBand = early[1] - 2.0 * early[2] + early[3];
         const auto lateBand = late[1] - 2.0 * late[2] + late[3];
         const auto readout = .10 * amount - .404 * drivenAmount - .469 * fullResonanceDrive;
         const auto band = lateBand + readout * (lateBand - earlyBand);
-        return band * (2.85 + .05 * amount) * gain;
+        return band * (2.85 + .05 * amount) * gain * (1.0 + .0144 * fullResonanceDrive);
     }
 
     const auto transition = std::min((pole - .17) / .18, 1.0);
