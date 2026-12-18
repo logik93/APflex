@@ -339,6 +339,9 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
     const auto compensate = [&](double output)
     {
         bandOutputLevel += envelopeCoefficient * (std::abs(output) - bandOutputLevel);
+        const auto delta = output - previousBandOutput;
+        previousBandOutput = output;
+        bandSlopeLevel += envelopeCoefficient * (std::abs(delta) - bandSlopeLevel);
         if (resonance <= .94)
             return output;
 
@@ -353,7 +356,17 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
         const auto position = std::clamp((.26 - pole) / .04, 0.0, 1.0);
         const auto taper = position * position * (3.0 - 2.0 * position);
         const auto attenuation = (1.0 - blend) * trim;
-        return output * (1.0 + peak * (blend * .015 - attenuation) - full * taper * attenuation);
+        const auto adjusted = output * (1.0 + peak * (blend * .015 - attenuation) - full * taper * attenuation);
+
+        // Align quiet, slowly varying stopband signals without delaying resonant peaks.
+        const auto activity = bandOutputLevel + 30.0 * bandSlopeLevel;
+        if (activity >= .025 || pole <= .22 || pole >= .43)
+            return adjusted;
+
+        const auto quiet = 1.0 - activity / .025;
+        const auto region = std::min({1.0, (pole - .22) / .09, (.43 - pole) / .08});
+        const auto delay = .8 * region * (peak + full) * quiet * quiet * (3.0 - 2.0 * quiet);
+        return adjusted - delay * (delta - .004 * output);
     };
 
     if (pole <= .17)

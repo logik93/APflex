@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.12
+
+- Improve BP4 XP HQ phase alignment for quiet, slowly varying signals at high Cutoff and Resonance.
+
 ## v0.5.11
 
 - Keep the BP4 XP HQ quiet stopband trim active above 97% Resonance. Preserve the existing gain curve for louder signals.

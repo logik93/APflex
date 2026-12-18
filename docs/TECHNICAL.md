@@ -760,3 +760,11 @@ The 960 comparisons below use isolated BP4 XP HQ settings and eight input signal
 - The original 224 full-resonance windows at 48 and 96 kHz improve from 44.40% to 45.32% mean agreement. Mean absolute RMS level error falls from 2.935 to 2.826 dB. All 224 corresponding windows at 97% Resonance are sample-identical to v0.5.10.
 - The 512 new windows cover 98.5% and 100% Resonance. The first set uses 44.1 and 88.2 kHz at 2400 to 7800 Hz Cutoff. The second uses 44.1 and 48 kHz at 6600 to 8900 Hz Cutoff. Mean agreement rises from 55.27% to 55.80%. Mean absolute level error falls from 1.883 to 1.823 dB.
 - Across all 480 full-resonance windows, mean agreement rises from 47.49% to 48.30%. Across all 960 windows, 141 scores rise, 5 fall and 814 stay unchanged. The largest gain is 12.12 points on a two-tone input at 44.1 kHz and 5350 Hz Cutoff. The largest loss is 0.70 points on a triangle at 48 kHz and 7440 Hz Cutoff. Period doubling remains unresolved.
+
+## BP4 XP HQ phase in v0.5.12
+
+The [output compensation](../src/Engine.cpp) tracks absolute sample differences with a second 40 Hz envelope per channel. A quiet signal with a low slope receives a fractional delay of up to 0.8 samples from the current and previous uncompensated outputs. A small gain term offsets interpolation loss. The correction fades in between tangent coefficients 0.22 and 0.31 and fades out from 0.35 to 0.43. It is outside the feedback path. The regression test compares the complex amplitude of 100 cycles of a 441 Hz sine at 44.1 kHz against the reference capture.
+
+The same 960 calibration windows described in v0.5.11 compare both versions with saved CamelSpace outputs at 44.1, 48, 88.2 and 96 kHz. Mean waveform agreement rises from 54.76% to 54.91%. Of these scores, 72 increase and 888 stay unchanged. Mean absolute RMS level error stays close to 2.099 dB. The largest gain is 4.94 percentage points for two tones at 44.1 kHz, 7800 Hz Cutoff and full Resonance. In that window the level error rises slightly from 0.238 to 0.241 dB.
+
+Mean agreement at 97% Resonance rises from 61.81% to 61.92% across 224 windows. At 98.5% it rises from 60.71% to 60.90% across 256 windows. At 100% it rises from 48.30% to 48.45% across 480 windows. These results cover isolated BP4 XP HQ settings. Period doubling remains unresolved.

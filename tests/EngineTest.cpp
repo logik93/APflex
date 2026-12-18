@@ -1520,7 +1520,7 @@ void testXpBandPass4DrivenLevel()
     settings.values[filterOn] = 1.f;
     settings.values[filterType] = 25.f;
     settings.values[filterMix] = 100.f;
-    const auto measure = [&](double rate, float frequency, float resonancePercent, double peak, double tone)
+    const auto measure = [&](double rate, float frequency, float resonancePercent, double peak, double tone, bool checkPhase = false)
     {
         settings.values[cutoff] = frequency;
         settings.values[resonance] = resonancePercent;
@@ -1528,15 +1528,26 @@ void testXpBandPass4DrivenLevel()
         Engine engine;
         engine.prepare(rate);
         engine.beginBlock(settings, {});
-        double energy = 0.0;
+        double energy = 0.0, cosine = 0.0, sine = 0.0;
         for (int n = 0; n < 14336; ++n)
         {
             float left = 0.f;
             const double phase = 6.283185307179586 * tone * (n - 1024) / rate;
             float right = n < 1024 ? 0.f : static_cast<float>(peak * std::sin(phase));
             engine.process(left, right);
+            if (checkPhase && n >= 4096 && n < 14096)
+            {
+                cosine += right * std::cos(phase);
+                sine += right * std::sin(phase);
+            }
             if (n >= 4096)
                 energy += right * right;
+        }
+        if (checkPhase)
+        {
+            // Compare the complex amplitude against 100 cycles of the measured 441 Hz tone.
+            const auto error = std::hypot(cosine / 5000.0 - .0000365685, sine / 5000.0 + .0011800393);
+            require(error < .000235, "BP4 XP HQ tracks the quiet 441 Hz tone in amplitude and phase");
         }
         return std::sqrt(energy / 10240.0);
     };
@@ -1546,7 +1557,7 @@ void testXpBandPass4DrivenLevel()
             "BP4 XP HQ tracks the quiet 375 Hz stopband level near peak resonance");
     require(std::abs(measure(48000.0, 6150.f, 100.f, .15, 375.0) - .0017091568) < .00006,
             "BP4 XP HQ retains the quiet 375 Hz stopband trim at maximum resonance");
-    require(std::abs(measure(44100.0, 7800.f, 100.f, .095, 441.0) - .0008346528) < .000025,
+    require(std::abs(measure(44100.0, 7800.f, 100.f, .095, 441.0, true) - .0008346528) < .000025,
             "BP4 XP HQ avoids excess attenuation at high cutoff and 44.1 kHz");
 }
 

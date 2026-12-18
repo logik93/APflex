@@ -357,3 +357,7 @@ BP4 XP HQ now lets less of a quiet low note through when Cutoff is well above th
 ## Playback changes in v0.5.11
 
 With BP4 XP HQ selected, turn Resonance from 97% to 100% while playing a quiet note well below Cutoff. At moderate Cutoff settings, the low note now stays attenuated as you turn the knob. This adjustment fades away at high Cutoff settings. The small gain increase on louder signals still fades out at maximum Resonance. Existing presets and automation work without conversion.
+
+## Playback changes in v0.5.12
+
+BP4 XP HQ adjusts the timing of quiet signals below the passband at high Cutoff and above 94% Resonance. The correction fades away as the signal gets louder or changes faster. It adds no host latency. Preset and automation values stay unchanged.
