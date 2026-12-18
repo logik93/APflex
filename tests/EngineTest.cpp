@@ -1547,7 +1547,7 @@ void testXpBandPass4DrivenLevel()
         {
             // Compare the complex amplitude against 100 cycles of the measured 441 Hz tone.
             const auto error = std::hypot(cosine / 5000.0 - .0000365685, sine / 5000.0 + .0011800393);
-            require(error < .000235, "BP4 XP HQ tracks the quiet 441 Hz tone in amplitude and phase");
+            require(error < .00014, "BP4 XP HQ tracks the quiet 441 Hz tone in amplitude and phase");
         }
         return std::sqrt(energy / 10240.0);
     };

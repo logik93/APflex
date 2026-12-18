@@ -774,3 +774,11 @@ Mean agreement at 97% Resonance rises from 61.81% to 61.92% across 224 windows. 
 The [release workflow](../.github/workflows/build-release.yml) requires an Intel macOS runner. CMake builds x86_64 natively and cross-compiles arm64. The workflow checks both Mach-O executables with lipo before packaging. Runtime tests run on Intel. ARM64 execution requires separate testing on Apple Silicon.
 
 In v0.5.14 the workflow reads the architecture list from each binary with `lipo -archs` and checks both names as whole words.
+
+## BP4 XP HQ phase in v0.5.15
+
+The [output compensation](../src/Engine.cpp) continuously updates a first-order all-pass stage with transfer function (z⁻¹ − 0.63) / (1 − 0.63 z⁻¹). Its output difference is mixed into the compensated signal outside the ladder feedback path. The correction is strongest at tangent coefficients 0.285 to 0.31 and fades to zero at 0.19 and 0.375. It requires Resonance above 94%. The mix fades out when the 40 Hz envelope of absolute sample differences reaches 10.8% of the signal envelope or the latter reaches 0.04. A regression test compares the complex amplitude of 100 cycles of a 441 Hz sine at 44.1 kHz to the DLL capture.
+
+Across the same 960 isolated BP4 XP HQ calibration windows, mean waveform agreement rises from 54.91% to 55.56%. Sixty sine and four two-tone scores rise. The other 896 scores stay unchanged. The largest gain is 70.69% to 89.94% on a 375 Hz sine with 9400 Hz Cutoff at 48 kHz and full Resonance. Mean absolute RMS level error changes from 2.0988 to 2.0982 dB overall and rises slightly from 2.0029 to 2.0038 dB at 97% Resonance.
+
+Mean agreement at 97% Resonance rises from 61.92% to 62.22% across 224 windows. At 98.5% it rises from 60.90% to 61.85% across 256 windows. At 100% it rises from 48.45% to 49.09% across 480 windows. Period doubling remains unresolved. These measurements do not estimate preset bank fidelity.

@@ -342,6 +342,10 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
         const auto delta = output - previousBandOutput;
         previousBandOutput = output;
         bandSlopeLevel += envelopeCoefficient * (std::abs(delta) - bandSlopeLevel);
+        // Keep the all-pass state warm when the correction is inactive.
+        constexpr double phaseCoefficient = .63;
+        const auto shifted = bandAllpassState - phaseCoefficient * output;
+        bandAllpassState = output + phaseCoefficient * shifted;
         if (resonance <= .94)
             return output;
 
@@ -360,13 +364,26 @@ double Engine::Ladder::processBandPass4Xp(float input, double pole, float resona
 
         // Align quiet, slowly varying stopband signals without delaying resonant peaks.
         const auto activity = bandOutputLevel + 30.0 * bandSlopeLevel;
-        if (activity >= .025 || pole <= .22 || pole >= .43)
+        if (pole <= .19 || pole >= .43)
             return adjusted;
+
+        const auto smooth = [](double value)
+        {
+            const auto x = std::clamp(value, 0.0, 1.0);
+            return x * x * (3.0 - 2.0 * x);
+        };
+        // A low slope relative to amplitude distinguishes slow tones from fast resonant edges.
+        const auto slow = smooth((.108 * bandOutputLevel - bandSlopeLevel) / (.05 * bandOutputLevel + 1.e-10));
+        const auto window = smooth(std::min((pole - .19) / .095, (.375 - pole) / .065));
+        const auto depth = (peak + full) * window * slow * smooth(1.0 - bandOutputLevel / .04);
+        const auto aligned = adjusted + depth * (shifted - output);
+        if (activity >= .025 || pole <= .22)
+            return aligned;
 
         const auto quiet = 1.0 - activity / .025;
         const auto region = std::min({1.0, (pole - .22) / .09, (.43 - pole) / .08});
         const auto delay = .8 * region * (peak + full) * quiet * quiet * (3.0 - 2.0 * quiet);
-        return adjusted - delay * (delta - .004 * output);
+        return aligned - delay * (delta - .004 * output);
     };
 
     if (pole <= .17)

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.15
+
+- Improve quiet BP4 XP HQ phase alignment using a slope-sensitive all-pass stage.
+
 ## v0.5.14
 
 - Check the architecture list reported by lipo before packaging each Intel-hosted Universal build.

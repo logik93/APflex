@@ -365,3 +365,7 @@ BP4 XP HQ adjusts the timing of quiet signals below the passband at high Cutoff 
 ## macOS in v0.5.14
 
 The Universal download includes Intel and Apple Silicon code in both plug-ins. Install the same bundles on either processor.
+
+## Playback changes in v0.5.15
+
+BP4 XP HQ now adjusts the phase of quiet, sustained low tones at high Cutoff and Resonance. This can change how a filtered note combines with the dry signal. The correction fades away on fast edges. No new controls or preset conversion are required.
