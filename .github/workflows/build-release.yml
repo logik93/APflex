@@ -22,9 +22,9 @@ jobs:
           - os: windows-2022
             platform: windows-x64
             configure: -A x64
-          - os: macos-15
+          - os: macos-15-intel
             platform: macos-universal
-            configure: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+            configure: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -38,6 +38,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build pkg-config libasound2-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxcomposite-dev xvfb xauth
+      - name: Require an Intel Mac for cross-compilation
+        if: runner.os == 'macOS'
+        run: |
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = x86_64
       - name: Locate Ninja on macOS
         if: runner.os == 'macOS'
         run: command -v ninja || brew install ninja
@@ -56,6 +61,15 @@ jobs:
               done || true
             exit 1
           fi
+      - name: Verify both architectures in each macOS plug-in
+        if: runner.os == 'macOS'
+        run: |
+          products=build/APflex_artefacts/Release
+          for bundle in VST3/APflex.vst3 CLAP/APflex.clap; do
+            binary="$products/$bundle/Contents/MacOS/APflex"
+            lipo -archs "$binary"
+            lipo -verify_arch x86_64 arm64 "$binary"
+          done
       - name: Run tests
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Embed the Linux editor in a host window

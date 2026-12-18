@@ -768,3 +768,7 @@ The [output compensation](../src/Engine.cpp) tracks absolute sample differences 
 The same 960 calibration windows described in v0.5.11 compare both versions with saved CamelSpace outputs at 44.1, 48, 88.2 and 96 kHz. Mean waveform agreement rises from 54.76% to 54.91%. Of these scores, 72 increase and 888 stay unchanged. Mean absolute RMS level error stays close to 2.099 dB. The largest gain is 4.94 percentage points for two tones at 44.1 kHz, 7800 Hz Cutoff and full Resonance. In that window the level error rises slightly from 0.238 to 0.241 dB.
 
 Mean agreement at 97% Resonance rises from 61.81% to 61.92% across 224 windows. At 98.5% it rises from 60.71% to 60.90% across 256 windows. At 100% it rises from 48.30% to 48.45% across 480 windows. These results cover isolated BP4 XP HQ settings. Period doubling remains unresolved.
+
+## Intel-hosted macOS builds in v0.5.13
+
+The [release workflow](../.github/workflows/build-release.yml) requires an Intel macOS runner. CMake builds x86_64 natively and cross-compiles arm64. The workflow checks both Mach-O executables with lipo before packaging. Runtime tests run on Intel. ARM64 execution requires separate testing on Apple Silicon.

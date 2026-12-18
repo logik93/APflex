@@ -16,7 +16,7 @@ You need Git, CMake 3.25 or newer, a C++17 compiler, and access to GitHub to dow
 sudo apt-get install build-essential ninja-build pkg-config libasound2-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxcomposite-dev
 ```
 
-Run these commands from the repository root. On Windows, add `-A x64` to the configure command with the Visual Studio generator. For a universal macOS build, add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0`.
+Run these commands from the repository root. On Windows, add `-A x64` to the configure command with the Visual Studio generator. For the release build on an Intel Mac, use Ninja and add `-DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0`.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
