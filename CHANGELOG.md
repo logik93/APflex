@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.14
+
+- Check the architecture list reported by lipo before packaging each Intel-hosted Universal build.
+
 ## v0.5.13
 
 - Build macOS Universal plug-ins on Intel, cross-compile the ARM64 slice and verify both slices before packaging. Includes the v0.5.12 DSP changes.

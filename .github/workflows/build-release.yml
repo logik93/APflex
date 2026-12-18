@@ -67,8 +67,14 @@ jobs:
           products=build/APflex_artefacts/Release
           for bundle in VST3/APflex.vst3 CLAP/APflex.clap; do
             binary="$products/$bundle/Contents/MacOS/APflex"
-            lipo -archs "$binary"
-            lipo -verify_arch x86_64 arm64 "$binary"
+            archs=$(lipo -archs "$binary")
+            echo "$bundle: $archs"
+            for arch in x86_64 arm64; do
+              if [[ " $archs " != *" $arch "* ]]; then
+                echo "::error::$bundle lacks $arch (found $archs)"
+                exit 1
+              fi
+            done
           done
       - name: Run tests
         run: ctest --test-dir build -C Release --output-on-failure

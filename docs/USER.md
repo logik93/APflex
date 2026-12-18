@@ -362,6 +362,6 @@ With BP4 XP HQ selected, turn Resonance from 97% to 100% while playing a quiet n
 
 BP4 XP HQ adjusts the timing of quiet signals below the passband at high Cutoff and above 94% Resonance. The correction fades away as the signal gets louder or changes faster. It adds no host latency. Preset and automation values stay unchanged.
 
-## macOS in v0.5.13
+## macOS in v0.5.14
 
 The Universal download includes Intel and Apple Silicon code in both plug-ins. Install the same bundles on either processor.

@@ -772,3 +772,5 @@ Mean agreement at 97% Resonance rises from 61.81% to 61.92% across 224 windows. 
 ## Intel-hosted macOS builds in v0.5.13
 
 The [release workflow](../.github/workflows/build-release.yml) requires an Intel macOS runner. CMake builds x86_64 natively and cross-compiles arm64. The workflow checks both Mach-O executables with lipo before packaging. Runtime tests run on Intel. ARM64 execution requires separate testing on Apple Silicon.
+
+In v0.5.14 the workflow reads the architecture list from each binary with `lipo -archs` and checks both names as whole words.
