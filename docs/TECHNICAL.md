@@ -893,3 +893,26 @@ The 542-program mean across both fixtures rises from 98.20% to 98.23%. The media
 The same 542 programs and two recorded-seed fixtures average 98.24% versus 98.23% in v0.6.2. Glassworks rises from 75.29% to 87.79% at 97 BPM and remains at 88.79% rounded at 120 BPM. The other programs retain their scores.
 
 The separate 360-window XP calibration set rises from 80.95% to 85.19%. In the 960-window BP4 set, mean waveform agreement rises from 57.97% to 59.73% and mean absolute level error falls from 1.98 to 1.91 dB. Of these windows, 189 improve, 88 decline and 683 retain their score. The largest loss is 6.13 percentage points on a triangle at 96 kHz with 9400 Hz cutoff and full resonance. These measurements describe the specified signals and do not guarantee a match on other inputs.
+
+## Reverb onset in v0.6.4
+
+[MeasuredReverb::Partition::tick](../src/MeasuredReverb.cpp) previously chose a response bank at the start of each FFT block. When a phrase started mid-block, the first input spectrum could use the impulse bank even after the sustained-input detector had latched. This was especially audible in the 4096 and 8192 frame partitions.
+
+When the detector switches to sustained during a block, the current input spectrum now uses the driven bank at render time. The products for older input spectra retain the bank used throughout their accumulation. Both paths use the same Size index and blend captured at the start of the block. The eight-sample detector, impulse response data and tail release are unchanged.
+
+[testRoomPhraseAlignment](../tests/EngineTest.cpp) aligns a 4096-frame triangle burst after 2048 and 7168 frames of silence at Size 23.5%. Relative stereo waveform error over 24576 frames fell from 0.40524 to below 0.000001 at 48 kHz. This checks alignment within APflex. Phrases that cross a block boundary before the detector can latch may still differ.
+
+Eight selected programs were compared with the original DLL at 48 kHz using the same two inputs and matching random seeds where applicable. The mean across these 16 renders rose from 88.00% to 93.47%. The full bank was not retested for this release.
+
+| Program | 97 BPM, before → after | 120 BPM, before → after |
+|---|---:|---:|
+| Metal Box | 92.29 → 99.21% | 80.42 → 99.79% |
+| RYM Metal Box | 92.56 → 99.23% | 80.40 → 99.79% |
+| Trippin | 92.00 → 99.83% | 90.58 → 99.83% |
+| Bright Infinity | 92.80 → 98.85% | 90.44 → 97.41% |
+| Glassworks | 87.79 → 88.26% | 88.79 → 93.12% |
+| CoastDelay | 95.25 → 95.45% | 82.71 → 82.78% |
+| Stutterer | 94.38 → 94.40% | 84.06 → 84.08% |
+| HollowHills | 92.44 → 92.44% | 71.03 → 71.03% |
+
+A separate capture from fresh DLL instances at the Metal Box settings isolated Reverb at Size 23.5% and full Mix. With Reverb alone the score rose from 96.3947% to 99.9991% at 120 BPM and from 97.1765% to 99.9990% at 97 BPM. With every stage except Reverb active, scores were unchanged at 99.8166% and 99.1463%, respectively. The full chain on those fresh seeds rose from 79.7004% to 99.7808% and from 92.4453% to 99.2230%. These measurements apply only to the tested room, input levels and signals.

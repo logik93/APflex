@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.4
+
+- Fix early reverb reflections when sustained input starts partway through an FFT block. Keep the existing response for isolated impulses.
+- Add a regression test that aligns the same phrase after two different lengths of silence.
+
 ## v0.6.3
 
 - Extend the shared LP4 and BP4 XP HQ response through the upper cutoff range. Shift more of the level-dependent loss into the integrators.

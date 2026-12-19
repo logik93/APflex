@@ -393,3 +393,7 @@ Try HollowHills at 120 BPM on a sustained note. As Filter Mod sweeps Cutoff, lis
 Load Glassworks and play a sustained chord at 97 BPM. Listen for changes in the ringing as Filter Mod moves BP4 XP HQ between cutoff settings. Random Square can choose different positions each time you open a new instance. For a repeatable comparison, switch off Filter Mod and sweep Cutoff manually with Resonance near maximum. Start at a low monitor level.
 
 Both LP4 XP HQ and BP4 XP HQ now transition into the driven response between 92.5 and 97.5% Resonance. The update also affects maximum resonance at higher cutoff settings. Existing projects keep their control values.
+
+## Reverb onset in v0.6.4
+
+The first reflections of sustained notes now depend less on how much silence precedes them. To hear the change, load Metal Box or Trippin and play a chord after a short pause. For a repeatable comparison, bypass the other effects and move a recorded chord slightly later on the timeline. Align the starts of the two recordings before comparing the reverb. Size and Mix retain their saved values.

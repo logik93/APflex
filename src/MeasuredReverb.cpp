@@ -202,7 +202,11 @@ MeasuredReverb::Stereo MeasuredReverb::Partition::tick(float value, int response
     input[position] = value;
     if (++position == block)
     {
-        render(frameResponse, frameBlend);
+        // The phrase may have qualified as sustained while this block filled.
+        // Promote only the new input. Older products already used the bank
+        // selected at frame start, and Size must stay fixed across all bins.
+        const bool becameSustained = frameResponse < sizeCount && response >= sizeCount;
+        render(becameSustained ? frameResponse + sizeCount : frameResponse, frameBlend);
         position = 0;
     }
     return result;

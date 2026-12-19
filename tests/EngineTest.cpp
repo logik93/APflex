@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <vector>
 
 using namespace apflex;
 
@@ -827,6 +828,41 @@ void testReverbResponse()
     require(firstRight >= 1152 && firstRight <= 1296, "Mid-size reverb starts around 25 ms");
     require(wetPeak > .0015f && wetPeak < .004f, "Mid-size reverb has a diffuse wet return");
     require(lastWet >= 34740 && lastWet <= 34780, "Mid-size reverb matches the measured decay threshold");
+}
+
+void testRoomPhraseAlignment()
+{
+    MeasuredReverb room;
+    room.prepare(48000.0);
+    room.configure(.235f);
+    const auto render = [&](int preRoll)
+    {
+        room.reset();
+        for (int i = 0; i < preRoll; ++i)
+            room.tick(0.f, 0.f);
+
+        std::vector<std::array<float, 2>> wet(24576);
+        for (int n = 0; n < static_cast<int>(wet.size()); ++n)
+        {
+            const auto tone = (std::abs(n % 240 - 120) - 60) / 512.f;
+            wet[n] = room.tick(n < 4096 ? tone : 0.f, 0.f);
+        }
+        return wet;
+    };
+
+    // The same phrase fills different fractions of the first long FFT block.
+    const auto first = render(2048);
+    const auto second = render(7168);
+    double energy = 0.0, error = 0.0;
+    for (std::size_t n = 0; n < first.size(); ++n)
+        for (int c = 0; c < 2; ++c)
+        {
+            const auto difference = first[n][c] - second[n][c];
+            error += difference * difference;
+            energy += first[n][c] * first[n][c];
+        }
+    require(energy > 0.0 && std::sqrt(error / energy) < .0001,
+            "Room onset must follow the phrase across FFT block offsets");
 }
 
 void testDrivenRoomDecay()
@@ -2407,6 +2443,7 @@ int main()
     testFlangerFeedback();
     testReverbResponse();
     testReverbLongTail();
+    testRoomPhraseAlignment();
     testDrivenRoomDecay();
     testPrimaryFilters();
     testFatFilterSaturation();
