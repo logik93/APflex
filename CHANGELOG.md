@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.0
+
+- Refine saturation and damping for LP4 XP HQ and BP2 XP HQ during resonant low-cutoff sweeps.
+- Add a 315 Hz sweep regression for both modes and update the bank comparison.
+
 ## v0.6.4
 
 - Fix early reverb reflections when sustained input starts partway through an FFT block. Keep the existing response for isolated impulses.

@@ -916,3 +916,22 @@ Eight selected programs were compared with the original DLL at 48 kHz using the 
 | HollowHills | 92.44 → 92.44% | 71.03 → 71.03% |
 
 A separate capture from fresh DLL instances at the Metal Box settings isolated Reverb at Size 23.5% and full Mix. With Reverb alone the score rose from 96.3947% to 99.9991% at 120 BPM and from 97.1765% to 99.9990% at 97 BPM. With every stage except Reverb active, scores were unchanged at 99.8166% and 99.1463%, respectively. The full chain on those fresh seeds rose from 79.7004% to 99.7808% and from 92.4453% to 99.2230%. These measurements apply only to the tested room, input levels and signals.
+
+## Low cutoff XP response in v0.7.0
+
+[Engine::Ladder::processResonantXp](../src/Engine.cpp) reduces LP4 input saturation in the transition between the two ladder responses. The reduction fades out as the tangent coefficient rises from 0.015 to 0.030 or as Resonance reaches 100%. The BP4 branch is unchanged.
+
+[Engine::Ladder::processBandPass2](../src/Engine.cpp) shifts some BP2 XP loss from the feedback input to the four integrators. The amount ramps from zero at 65% Resonance to full at 82%, then falls toward zero above 85%. It also falls to zero between stage coefficients 0.04 and 0.08. At full correction the input drive multiplier is 0.35 and the stage damping coefficient is 1.65. BP2 MG retains its previous constants.
+
+[testXpLowSweep](../tests/EngineTest.cpp) compares 12 points during a rising 47–6400 Hz sine sweep at 48 kHz and 0.19 peak with Cutoff at 315 Hz. LP4 uses 95.5% Resonance and BP2 uses 83.5%. The regression checks the early part of the sweep after reset. The calibration windows include the preceding noise and decay.
+
+| Program | 97 BPM, before → after | 120 BPM, before → after |
+|---|---:|---:|
+| HollowHills | 92.44 → 94.27% | 71.03 → 80.77% |
+| CoastDelay | 95.45 → 96.92% | 82.78 → 90.40% |
+| PonicBlurp | 97.75 → 98.08% | 92.80 → 96.26% |
+| DrippySpace | 98.95 → 98.96% | 99.27 → 99.25% |
+
+Across the 542-program bank at 48 kHz, mean waveform agreement over both tempos rises from 99.39% to 99.41%. The median stays at 99.92%. The same reference recordings and random seeds were used for both versions.
+
+Separate filter measurements cover two impulses, triangle, white noise, a sine sweep and square. Mean LP4 agreement rises from 87.24% to 87.96% over 180 windows at 95.5% and 100% Resonance. BP2 rises from 80.70% to 81.34% over 144 windows at 62%, 83.5% and 100% Resonance. Across the two sets, 64 windows improve and 14 decline by more than 0.00001 percentage points. The tests cover specific signals and settings. The bank average does not predict every isolated filter response.

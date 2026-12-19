@@ -397,3 +397,9 @@ Both LP4 XP HQ and BP4 XP HQ now transition into the driven response between 92.
 ## Reverb onset in v0.6.4
 
 The first reflections of sustained notes now depend less on how much silence precedes them. To hear the change, load Metal Box or Trippin and play a chord after a short pause. For a repeatable comparison, bypass the other effects and move a recorded chord slightly later on the timeline. Align the starts of the two recordings before comparing the reverb. Size and Mix retain their saved values.
+
+## Low cutoff sweeps in v0.7.0
+
+Try HollowHills and CoastDelay at 120 BPM. Listen to the ringing as Filter Mod sweeps past the fundamental of a held note. For a repeatable comparison, turn off Filter Mod and move Cutoff slowly through 315 Hz. Try LP4 XP HQ with Resonance at 95.5% or BP2 XP HQ at 83.5%. Start with a low monitoring level.
+
+Both filters now respond differently to strong signals at low cutoff. The behavior at 100% Resonance is unchanged. Existing sessions retain their settings.

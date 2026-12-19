@@ -319,7 +319,11 @@ double Engine::Ladder::processResonantXp(float input, double pole, double resona
     // At higher cutoff, measured sweeps lose less energy at the input
     // and slow down more within the four integrators.
     const auto upper = std::clamp((pole - .11) / .065, 0.0, 1.0);
-    const auto inputDrive = .906 - .55 * upper;
+    // Below full resonance the low-pass blend already loses energy in
+    // the parallel ladder. Reduce input saturation at low cutoff.
+    const auto lower = bandPass ? 0.0 : std::clamp((.03 - pole) / .015, 0.0, 1.0)
+        * std::clamp((1.0 - resonance) / .045, 0.0, 1.0);
+    const auto inputDrive = .906 - .55 * (upper + lower);
     const auto stageLoss = 1.0 + .40 * upper;
     const auto advanceXp = [&]()
     {
@@ -596,7 +600,14 @@ double Engine::Ladder::processHighPass4(float input, double coefficient, double 
 float Engine::Ladder::processBandPass2(float input, double coefficient, double feedback, double drive, bool xp)
 {
     const auto history = xp ? .16423f : .172f;
-    const auto stageDamping = xp ? 0.0 : .011107;
+    // Shift some loss from the input to the integrators for resonant
+    // low-frequency sweeps. Keep the fully resonant response intact.
+    const auto resonance = feedback / 3.958;
+    const auto amount = xp ? std::clamp((.08 - coefficient) / .04, 0.0, 1.0)
+        * std::clamp((resonance - .65) / .17, 0.0, 1.0)
+        * std::clamp((1.0 - resonance) / .15, 0.0, 1.0) : 0.0;
+    drive *= 1.0 - .65 * amount;
+    const auto stageDamping = xp ? 1.65 * amount : .011107;
     const auto early = advance(interpolate(input, previousInput, history), coefficient, feedback, drive, stageDamping);
     previousInput = input;
     const auto late = advance(input, coefficient, feedback, drive, stageDamping);

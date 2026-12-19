@@ -1585,6 +1585,47 @@ void testXpResonantDecay()
     }
 }
 
+void testXpLowSweep()
+{
+    // Reference samples from a 47–6400 Hz sweep through a 315 Hz cutoff.
+    constexpr std::array<std::array<float, 12>, 2> reference {{
+        {.318312f, -.139446f, .758271f, -.570099f, -.814166f, .179412f,
+         .721485f, .073066f, -.587878f, -.291874f, .372782f, .397421f},
+        {.168508f, -.347996f, -1.321033f, 1.439892f, .627033f, -.148858f,
+         -.423848f, -.188655f, .902964f, -.303767f, -.416078f, .269150f}
+    }};
+    Engine engine;
+    engine.prepare(48000.0);
+    for (std::size_t mode = 0; mode < reference.size(); ++mode)
+    {
+        auto settings = initPreset();
+        settings.values[bypass] = 0.f;
+        settings.values[filterOn] = 1.f;
+        settings.values[filterType] = mode == 0 ? 19.f : 23.f;
+        settings.values[filterMix] = 100.f;
+        settings.values[cutoff] = 315.f;
+        settings.values[resonance] = mode == 0 ? 95.5f : 83.5f;
+        engine.reset();
+        engine.beginBlock(settings, {});
+        double error = 0.0, energy = 0.0;
+        for (int n = 0; n < 1600; ++n)
+        {
+            const auto time = n / 48000.0;
+            const auto cycles = 47.0 * time + (6400.0 - 47.0) * time * time / (2.0 * 7167.0 / 48000.0);
+            float left = static_cast<float>(.19 * std::sin(6.283185307179586 * cycles)), right = 0.f;
+            engine.process(left, right);
+            if (n >= 100 && (n - 100) % 125 == 0)
+            {
+                const auto target = reference[mode][(n - 100) / 125];
+                error += (left - target) * (left - target);
+                energy += target * target;
+            }
+        }
+        require(std::sqrt(error / energy) < (mode == 0 ? .12 : .30),
+                "Resonant XP filters follow the measured low-cutoff sweep");
+    }
+}
+
 void testXpUpperSweep()
 {
     // Reference samples near the end of a 7168-frame linear sweep from 47 to 6400 Hz.
@@ -2460,6 +2501,7 @@ int main()
     testFourthOrderLadderOnset();
     testXpDrivenResonance();
     testXpResonantDecay();
+    testXpLowSweep();
     testXpUpperSweep();
     testXpBandPass4DrivenSine();
     testXpBandPass4DrivenLevel();
