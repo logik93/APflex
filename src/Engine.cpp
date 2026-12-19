@@ -698,7 +698,6 @@ void Engine::reset()
     filterRamp = panRamp = {};
     cutoffSlew = {};
     wasPositioned = false;
-    forwardSeek = false;
     randomState = initialRandomSeed;
     panRandom = filterRandom = {};
     routes = {};
@@ -762,8 +761,6 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
                     * std::ldexp(1.0, static_cast<int>(settings[length]) - 3) * patternTiming;
     const bool positioned = time.playing && time.hasPosition;
     const bool seek = positioned && (!wasPositioned || std::abs(time.beat - beat) > .25);
-    if (seek)
-        forwardSeek = wasPositioned && time.beat > beat;
     if (positioned)
         beat = time.beat;
     wasPositioned = positioned;
@@ -990,7 +987,7 @@ void Engine::seekRandomLfo(RandomLfo& lfo, LfoRamp& ramp, Param shape, Param syn
     {
         const auto phase = beat / noteBeats(static_cast<int>(settings[division]), static_cast<int>(settings[feel]));
         // A seek moves the clock without consuming or rewinding any random draws.
-        lfo.segment = std::floor(randomLfoHalfCycles(phase, settings[feel] == 1.f) + 1.e-10);
+        lfo.phase = wrap(phase);
     }
 }
 
@@ -998,24 +995,51 @@ void Engine::updateRandomLfo(RandomLfo& lfo, int shape, double phase, Param sync
                              Param feel, double frequency, float polarity)
 {
     if (!isRandomLfo(shape))
+    {
+        lfo.syncIndex = -1;
         return;
+    }
+
     const bool synced = settings[sync] != 0.f;
-    const auto increment = synced
-        ? beatIncrement / noteBeats(static_cast<int>(settings[division]), static_cast<int>(settings[feel]))
-        : frequency / rate;
-    const auto position = randomLfoHalfCycles(phase + stepControlFrames * increment, synced && settings[feel] == 1.f);
-    // A forward seek defers a draw when its boundary lands exactly on the grid.
-    const auto segment = std::floor(position + (synced && forwardSeek ? -1.e-10 : 1.e-10));
-    if (segment > lfo.segment)
+    const auto divisionIndex = static_cast<int>(settings[division]);
+    const auto feelIndex = static_cast<int>(settings[feel]);
+    const int syncIndex = synced ? divisionIndex * 3 + feelIndex : -1;
+    if (syncIndex != lfo.syncIndex)
+    {
+        lfo.phase = synced ? wrap(phase) : phase;
+        lfo.syncIndex = syncIndex;
+    }
+
+    // The synced clock advances in double precision from a single-precision
+    // rate. Recomputing phase from PPQ can move a draw by one control block
+    // when the half-cycle ends exactly on the 64-frame grid.
+    double end = phase + stepControlFrames * (frequency / rate);
+    if (synced)
+    {
+        const auto hz = static_cast<float>(bpm / (60.0 * noteBeats(divisionIndex, feelIndex)));
+        end = lfo.phase + stepControlFrames * static_cast<double>(hz) / rate;
+    }
+    const auto tolerance = synced ? 0.0 : 1.e-10;
+    const auto position = 2.0 * end;
+    const auto segment = std::floor(position + tolerance);
+    if (segment > std::floor(2.0 * lfo.phase + tolerance))
     {
         lfo.previous = lfo.next;
         randomState = 214013u * randomState + 2531011u;
         const auto draw = (randomState >> 16) & 32767u;
         lfo.next = polarity * (1.f - 2.f * static_cast<float>(draw) / 32767.f);
     }
-    lfo.segment = segment;
-    lfo.value = shape == 6 ? interpolate(lfo.previous, lfo.next,
-        static_cast<float>(std::clamp(position - segment, 0.0, 1.0))) : lfo.next;
+    lfo.phase = synced ? wrap(end) : end;
+    lfo.value = lfo.next;
+    if (shape == 6)
+    {
+        // Random Triangle follows the host between draws. Use the nearest
+        // matching half-cycle when rounding keeps a boundary in the old one.
+        const auto increment = synced ? beatIncrement / noteBeats(divisionIndex, feelIndex) : frequency / rate;
+        const auto progress = randomLfoHalfCycles(phase + stepControlFrames * increment, synced && feelIndex == 1);
+        const auto start = std::round(progress - (position - segment));
+        lfo.value = interpolate(lfo.previous, lfo.next, static_cast<float>(std::clamp(progress - start, 0.0, 1.0)));
+    }
 }
 
 float Engine::rawCutoffFrequency() const

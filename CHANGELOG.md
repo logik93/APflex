@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.17
+
+- Align synced Random Square and Random Triangle draws with the measured half-cycle boundaries in Auto Pan and Filter Mod. This improves RSandH, Cave Troll and Kick Drops at 120 BPM.
+
 ## v0.5.16
 
 - Correct RingMod phase resets when Filter Mod moves away from maximum Cutoff. This improves Space Robots and other sounds that sweep down from the top of the dial.

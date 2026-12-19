@@ -139,8 +139,9 @@ private:
 
     struct RandomLfo
     {
-        double segment = 0.0;
+        double phase = 0.0;
         float previous = 0.f, next = 0.f, value = 0.f;
+        int syncIndex = -1;
     };
 
     static constexpr int stepControlFrames = 64;
@@ -166,7 +167,6 @@ private:
     double panPhase = 0.0, modPhase = 0.0;
     float flangePhase = 0.f, flangePhaseIncrement = 0.f;
     bool wasPositioned = false;
-    bool forwardSeek = false;
     const std::uint32_t initialRandomSeed;
     std::uint32_t randomState = 0;
     RandomLfo panRandom, filterRandom;

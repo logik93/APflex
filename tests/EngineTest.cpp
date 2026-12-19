@@ -275,11 +275,12 @@ void testRingCarrierAtMaximumCutoff()
 {
     // Samples of a 0.13 DC input in the reference at 97 BPM and 48 kHz.
     // A one-subsample slip at a phase reset is audible many blocks later.
-    struct Probe { float shape, depth, division, feel; int frame; float expected; };
-    const std::array<Probe, 3> probes {{
-        {5.f, 100.f, 4.f, 0.f, 59526, -.05628541f},
-        {0.f,  50.f, 2.f, 2.f, 43769, -.12695628f},
-        {2.f,  50.f, 2.f, 2.f, 94206,  .11425332f},
+    struct Probe { std::uint32_t seed; float shape, depth, division, feel; int frame; float expected; };
+    const std::array<Probe, 4> probes {{
+        {1797638235u, 5.f, 100.f, 4.f, 0.f, 59526, -.05628541f},
+        {1797638244u, 0.f,  50.f, 2.f, 2.f, 43769, -.12695628f},
+        {1797638251u, 2.f,  50.f, 2.f, 2.f, 94206,  .11425332f},
+        {1797638720u, 6.f,  95.f, 6.f, 0.f, 60704, -.03768947f},
     }};
     auto settings = defaults();
     settings.values[gateOn] = 0.f;
@@ -296,7 +297,7 @@ void testRingCarrierAtMaximumCutoff()
         settings.values[modDepth] = probe.depth;
         settings.values[modDivision] = probe.division;
         settings.values[modFeel] = probe.feel;
-        Engine engine(1797638235u);
+        Engine engine(probe.seed);
         engine.prepare(rate);
         for (const int blockSize : {256, 113})
         {
@@ -2151,6 +2152,50 @@ void testRandomPanControlRamp()
     }
 }
 
+void testSeededRandomPanBoundaries()
+{
+    // At nominal half-cycle boundaries the next draw can already be in the
+    // ramp or it can still be pending. Check both cases against the VST2.
+    struct Probe { std::uint32_t seed; double bpm; float division; int frame; float left, next; };
+    constexpr std::array probes {
+        Probe {1797640027u,  90., 4.f, 16000, .11676155f, .11676155f},
+        Probe {1797640023u, 100., 5.f, 28800, .13000000f, .11667903f},
+        Probe {1797640020u, 120., 5.f, 48000, .11661556f, .14526975f},
+        Probe {1797640020u, 120., 4.f, 24000, .14526975f, .14526975f},
+        Probe {1797640021u, 120., 3.f, 24000, .19665559f, .16198893f},
+        Probe {1797640021u, 120., 2.f, 24000, .18369858f, .16824897f},
+        Probe {1797640030u, 125., 1.f,  2880, .11682503f, .15149170f},
+        Probe {1797640025u, 150., 4.f, 19200, .11671712f, .08205046f}
+    };
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[panOn] = 1.f;
+    settings.values[panDepth] = 80.f;
+    settings.values[panShape] = 5.f;
+    settings.values[panSync] = 1.f;
+    settings.values[panFeel] = 0.f;
+    for (const auto& probe : probes)
+    {
+        settings.values[panDivision] = probe.division;
+        Engine engine(probe.seed);
+        engine.prepare(rate);
+        for (const int blockSize : {256, 113})
+        {
+            engine.reset();
+            for (int n = 0; n <= probe.frame + 64; ++n)
+            {
+                if (n % blockSize == 0)
+                    engine.beginBlock(settings, {probe.bpm, 4, n * probe.bpm / (60.0 * rate), true, true});
+                float l = .13f, r = .13f;
+                engine.process(l, r);
+                if (n == probe.frame || n == probe.frame + 64)
+                    require(std::abs(l - (n == probe.frame ? probe.left : probe.next)) < 2.e-6f,
+                            "Synced Random Square draws on the measured control frame");
+            }
+        }
+    }
+}
+
 void testSeededRandomPanTransport()
 {
     auto settings = initPreset();
@@ -2315,6 +2360,7 @@ int main()
     testModesAndBypass();
     testInvertedLfos();
     testRandomPanControlRamp();
+    testSeededRandomPanBoundaries();
     testSeededRandomPanTransport();
     testFilterModCutoffFloor();
     testFactory();

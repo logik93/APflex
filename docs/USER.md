@@ -373,3 +373,9 @@ BP4 XP HQ now adjusts the phase of quiet, sustained low tones at high Cutoff and
 ## Playback changes in v0.5.16
 
 RingMod now follows Filter Mod more closely when Cutoff starts fully clockwise. To hear the change, play a sustained chord through Space Robots, or set RingMod to full Mix, turn Cutoff all the way up and sweep it with a synced Ramp Up LFO. The carrier keeps its timing as the filter moves away from the top of the dial. Existing projects pick up the change automatically. Random LFO shapes can still vary between instances.
+
+## Playback changes in v0.5.17
+
+With Sync enabled, the timing of Random Square and Random Triangle now follows the reference more closely in Auto Pan and Filter Mod. This is easiest to hear on a sustained sound with RingMod and a large Filter Mod Depth. A small change in the timing of one random value can affect the pitch and phase of the carrier for the rest of the note.
+
+If you use RSandH, Cave Troll or Kick Drops, try playing the same passage at 120 BPM. Keep the tempo and playback start point fixed when comparing renders. Opening a new instance can give you a different sequence of random values. Existing banks and automation need no conversion.

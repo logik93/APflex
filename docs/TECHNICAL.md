@@ -785,9 +785,9 @@ Mean agreement at 97% Resonance rises from 61.92% to 62.22% across 224 windows. 
 
 ## RingMod phase and preset bank in v0.5.16
 
-Full Cutoff corresponds to a dial position of 1. The displayed frequency saturates at 16 kHz. Inverting that frequency yields a position of 0.9999. The difference shifts the oscillator's phase resets when modulation pulls the carrier away from the limit. The [cutoff target](../src/Engine.cpp#L819-L824) now preserves zero distance to the endpoint for the two selectors sharing the carrier. The [oscillator](../src/Engine.cpp#L632-L667) still limits the frequency after modulation.
+Full Cutoff corresponds to a dial position of 1. The displayed frequency saturates at 16 kHz. Inverting that frequency yields a position of 0.9999. The difference shifts the oscillator's phase resets when modulation pulls the carrier away from the limit. The [cutoff target](https://github.com/logik93/APflex/blob/v0.5.16/src/Engine.cpp#L819-L824) now preserves zero distance to the endpoint for the two selectors sharing the carrier. The [oscillator](https://github.com/logik93/APflex/blob/v0.5.16/src/Engine.cpp#L632-L667) still limits the frequency after modulation.
 
-At full travel, the [periodic synced LFO](../src/Engine.cpp#L1365-L1379) uses a single-precision frequency in Hz with double-precision transport time. The [carrier control](../src/Engine.cpp#L1392-L1408) adds eight single-precision increments in normalized dial space per 64-frame interval. The oscillator advances twice per audio frame and zeroes its phase on wrap. Rounding just once across the interval can shift a wrap by one oscillator sample. The [regression test](../tests/EngineTest.cpp#L274-L315) checks Random Square, Sine and Ramp Up with 256- and 113-frame host blocks. The changes apply by signal path and dial position. Preset names, saved parameters and the random number generator are unchanged.
+At full travel, the [periodic synced LFO](https://github.com/logik93/APflex/blob/v0.5.16/src/Engine.cpp#L1365-L1379) uses a single-precision frequency in Hz with double-precision transport time. The [carrier control](https://github.com/logik93/APflex/blob/v0.5.16/src/Engine.cpp#L1392-L1408) adds eight single-precision increments in normalized dial space per 64-frame interval. The oscillator advances twice per audio frame and zeroes its phase on wrap. Rounding just once across the interval can shift a wrap by one oscillator sample. The [regression test](https://github.com/logik93/APflex/blob/v0.5.16/tests/EngineTest.cpp#L274-L315) checks Random Square, Sine and Ramp Up with 256- and 113-frame host blocks. The changes apply by signal path and dial position. Preset names, saved parameters and the random number generator are unchanged.
 
 ### Full presets
 
@@ -813,3 +813,42 @@ Separate captures from the reference DLL use a constant 0.13 on both channels an
 | 40 additional cases | 65,536 | 65.27% | 99.36% | 99.22% |
 
 One zero-depth calibration case drops by 0.00036 percentage points. No additional case declines. Most remaining error occurs in the first 64 frames. Excluding that interval raises the minimum above 99.99% in both sets. The bank scores above include startup.
+
+## Synced random LFO timing in v0.5.17
+
+A Random Square or Random Triangle LFO draws a new target when it crosses a half-cycle boundary. At 48 kHz, moving a draw by one 64-frame control interval shifts it by 1.33 ms. The result can remain audible much longer in RingMod because the change in frequency affects the phase of every subsequent oscillator cycle.
+
+The [synced clock](https://github.com/logik93/APflex/blob/v0.5.17/src/Engine.cpp#L994-L1031) rounds its frequency to single precision in Hz, adds 64 frames of travel to a double-precision phase and checks for a crossing before wrapping. The timing follows measurements at the plug-in output. The previous clock reconstructed phase from the host beat at every control interval, which could schedule the next draw too early. The generator and the order in which the two LFOs consume draws stay the same.
+
+A [transport seek](https://github.com/logik93/APflex/blob/v0.5.17/src/Engine.cpp#L979-L992) sets the phase from the new host position without rewinding the random sequence. Changing the sync division or feel also realigns phase. [Random Triangle](https://github.com/logik93/APflex/blob/v0.5.17/src/Engine.cpp#L1032-L1043) uses transport progress within the selected half-cycle for interpolation so that rounding in the clock does not accumulate in the slope.
+
+### Timing tests
+
+The reference DLL processed a constant 0.13 on both channels through Auto Pan with Random Square, Sync enabled and Depth at 80%. Thirty recordings cover five straight periods from 1/8 to 2 quarter notes at five tempos, with a second pass at 120 BPM. We detected the start of each transition in the left channel sampled every eight frames. Captures used 48 kHz, 256-frame blocks and 131,072 frames per run. Each comparison uses the seed recorded at instance creation.
+
+| Tempo | Measured transitions | Aligned in v0.5.16 | Aligned in v0.5.17 |
+| --- | ---: | ---: | ---: |
+| 90 BPM | 125 | 125 | 125 |
+| 100 BPM | 139 | 99 | 139 |
+| 120 BPM | 332 | 304 | 332 |
+| 125 BPM | 174 | 46 | 174 |
+| 150 BPM | 209 | 141 | 209 |
+| Total | 979 | 715 | 979 |
+
+The [boundary tests](https://github.com/logik93/APflex/blob/v0.5.17/tests/EngineTest.cpp#L2155-L2197) check both sides of selected transitions with 113- and 256-frame blocks. Three additional [transport probes](https://github.com/logik93/APflex/blob/v0.5.17/tests/EngineTest.cpp#L2199-L2250) cover continuous playback, a loop and a forward seek. The maximum absolute left-channel error after the first 64 frames stays below 0.000001 on all three. The 68 isolated RingMod measurements from v0.5.16 retain their scores.
+
+### Two-tempo bank results
+
+Both tests use the [same waveform metric and sample positions](#full-presets) as v0.5.16. The 97 BPM test uses stereo tones and noise. The 120 BPM test uses triangle waves with transients. For each of 115 programs with active random LFOs, we captured a separate reference seed at each tempo. Each score compares APflex to the DLL with that tempo's seed. These two tests change the input, tempo and seed together.
+
+| Input | Programs | v0.5.16 mean | v0.5.17 mean | v0.5.17 median |
+| --- | ---: | ---: | ---: | ---: |
+| 97 BPM | 542 | 98.23% | 98.23% | 99.32% |
+| 120 BPM | 542 | 97.52% | 98.09% | 99.28% |
+| 97 BPM, active random LFOs | 115 | 97.38% | 97.38% | 98.55% |
+| 120 BPM, active random LFOs | 115 | 94.38% | 97.05% | 98.77% |
+| Both inputs, equally weighted | 1,084 renders | 97.88% | 98.16% | 99.29% |
+
+At 120 BPM, RSandH rises from the score floor of 0% to 97.58%, Cave Troll from 0% to 94.16%, and Kick Drops from 10.68% to 98.80%. Long Paws improves from 81.88% to 94.56%. Twenty scores rise by more than 0.001 percentage points. The largest decrease is below 0.00001 points on Shimmer. No 97 BPM score changes at six decimal places.
+
+Of 542 programs, 465 reach 95% or more on both inputs. The lowest scores are HollowHills at 120 BPM (55.44%) and Glassworks at 97 BPM (59.02%). A zero score means the waveform error is as large as the reference or larger. Phase differences alone can produce this result. The scores quantify waveform agreement on the recorded inputs and cannot establish compatibility across all sessions.
