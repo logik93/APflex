@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.16
+
+- Correct RingMod phase resets when Filter Mod moves away from maximum Cutoff. This improves Space Robots and other sounds that sweep down from the top of the dial.
+
 ## v0.5.15
 
 - Improve quiet BP4 XP HQ phase alignment using a slope-sensitive all-pass stage.

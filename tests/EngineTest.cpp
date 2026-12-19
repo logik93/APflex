@@ -271,6 +271,48 @@ void testRingCarrierModulation()
     }
 }
 
+void testRingCarrierAtMaximumCutoff()
+{
+    // Samples of a 0.13 DC input in the reference at 97 BPM and 48 kHz.
+    // A one-subsample slip at a phase reset is audible many blocks later.
+    struct Probe { float shape, depth, division, feel; int frame; float expected; };
+    const std::array<Probe, 3> probes {{
+        {5.f, 100.f, 4.f, 0.f, 59526, -.05628541f},
+        {0.f,  50.f, 2.f, 2.f, 43769, -.12695628f},
+        {2.f,  50.f, 2.f, 2.f, 94206,  .11425332f},
+    }};
+    auto settings = defaults();
+    settings.values[gateOn] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 9.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 16000.f;
+    settings.values[filterModOn] = 1.f;
+    settings.values[modSource] = 1.f;
+    settings.values[modSync] = 1.f;
+    for (const auto& probe : probes)
+    {
+        settings.values[modShape] = probe.shape;
+        settings.values[modDepth] = probe.depth;
+        settings.values[modDivision] = probe.division;
+        settings.values[modFeel] = probe.feel;
+        Engine engine(1797638235u);
+        engine.prepare(rate);
+        for (const int blockSize : {256, 113})
+        {
+            engine.reset();
+            float output = 0.f;
+            for (int n = 0; n <= probe.frame; n += blockSize)
+            {
+                engine.beginBlock(settings, {97, 4, n * 97.0 / (60.0 * rate), true, true});
+                output = processConstant(engine, std::min(blockSize, probe.frame + 1 - n), .13f);
+            }
+            require(std::abs(output - probe.expected) < .00025f,
+                    "RingMod preserves carrier phase at maximum Cutoff across host blocks");
+        }
+    }
+}
+
 void testPanLaws()
 {
     auto s = defaults();
@@ -2229,6 +2271,7 @@ int main()
     testBandPassCoefficientChanges();
     testRingCarrierStartup();
     testRingCarrierModulation();
+    testRingCarrierAtMaximumCutoff();
     testPanLaws();
     testEchoAndReset();
     testEchoResize();

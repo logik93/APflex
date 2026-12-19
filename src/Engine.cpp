@@ -84,6 +84,7 @@ float waveform(double phase, int shape)
 }
 
 constexpr int carrierSinePoints = 200;
+constexpr int carrierHoldFrames = 8;
 constexpr int modulatorWavePoints = 100;
 const auto sineCycle = []
 {
@@ -631,7 +632,6 @@ float Engine::CutoffSlew::advance()
 float Engine::RingCarrier::process(double cutoffDistance, float modulation, float targetModulation, double sampleRate)
 {
     constexpr int startupFrames = 64;
-    constexpr int frequencyHoldFrames = 8;
     if (controlFrame == 0)
     {
         const auto maximumDistance = std::max(1.0, cutoffDistance);
@@ -650,7 +650,7 @@ float Engine::RingCarrier::process(double cutoffDistance, float modulation, floa
                                                  20.0, std::min(20000.0, .45 * sampleRate)));
         increment = frequency / (2.0 * sampleRate);
     }
-    controlFrame = (controlFrame + 1) % frequencyHoldFrames;
+    controlFrame = (controlFrame + 1) % carrierHoldFrames;
     startupFrame = std::min(startupFrame + 1, startupFrames);
 
     double output = 0.0;
@@ -816,7 +816,11 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     echoDamping = static_cast<float>(2.0 * std::sinh(.75 * std::log(2.0) * echoAngle / std::sin(echoAngle)));
     const auto q = settings[resonance] * .01f;
     damping = 1.f / (1.f + 6.f * q);
-    const auto targetCutoffDistance = std::pow(10.f, (80.f - settings[cutoff]) / 3980.f);
+    // At full travel, the carrier modulates from the dial endpoint. Inverting
+    // the 16 kHz limit here leaves a 0.0001 offset that shifts phase resets.
+    const bool usesCarrier = settings[filterType] == 9.f || settings[filterType] == 11.f;
+    const auto targetCutoffDistance = usesCarrier && settings[cutoff] >= 16000.f
+        ? 0.f : std::pow(10.f, (80.f - settings[cutoff]) / 3980.f);
     if (resetFilter || cutoffSlew.target < 0.f)
     {
         cutoffSlew.snap(targetCutoffDistance);
@@ -1350,6 +1354,7 @@ void Engine::process(float& left, float& right)
         : modShapeIndex == 4 || modShapeIndex == 9 ? .5 : 0.0;
     const bool stepModulation = settings[modSource] == 2.f;
     const bool lfoModulation = settings[modSource] == 1.f;
+    const bool carrierAtLimit = type == 9 && cutoffControlDistance == 0.f;
     const auto modAmount = settings[filterModOn] * settings[modDepth] * .01f;
     float modTarget = 0.f;
     float finalModTarget = 0.f;
@@ -1360,7 +1365,15 @@ void Engine::process(float& left, float& right)
             const auto increment = settings[modSync]
                 ? beatIncrement / noteBeats(static_cast<int>(settings[modDivision]), static_cast<int>(settings[modFeel]))
                 : modFrequency / rate;
-            const auto nextPhase = modLfo + (stepControlFrames - controlFrame) * increment + modPhaseOffset;
+            auto nextPhase = modLfo + (stepControlFrames - controlFrame) * increment + modPhaseOffset;
+            if (carrierAtLimit && settings[modSync] && !isRandomLfo(modShapeIndex))
+            {
+                // At the ceiling, even rounding the LFO rate can change which
+                // carrier subsample wraps. Keep the clock in seconds and Hz.
+                const auto hz = static_cast<float>(increment * rate);
+                const auto seconds = beat * 60.0 / bpm + (stepControlFrames - controlFrame) / rate;
+                nextPhase = seconds * hz + modPhaseOffset;
+            }
             const auto target = modAmount * (isRandomLfo(modShapeIndex)
                 ? filterRandom.value : periodicControlWaveform(nextPhase, modShapeIndex));
             filterRamp.retarget(target, rate);
@@ -1380,7 +1393,18 @@ void Engine::process(float& left, float& right)
         const auto maximum = 2.f * cutoffControlDistance;
         const auto start = stepModulation ? modAmount * (2.f * stepStart[filter] - 1.f) : filterRamp.start;
         finalModTarget = std::clamp(finalModTarget, minimum, maximum);
-        modTarget = interpolate(std::clamp(start, minimum, maximum), finalModTarget, stepFraction);
+        const auto initial = std::clamp(start, minimum, maximum);
+        modTarget = interpolate(initial, finalModTarget, stepFraction);
+        if (carrierAtLimit && lfoModulation && ringCarrier.controlFrame == 0)
+        {
+            // Reconstruct the held dial from its grid point. Each of the eight
+            // increments rounds in dial space, independently of host block size.
+            float position = 1.f + .5f * initial;
+            const auto delta = (1.f + .5f * finalModTarget - position) / (stepControlFrames / carrierHoldFrames);
+            for (int i = carrierHoldFrames; i <= controlFrame; i += carrierHoldFrames)
+                position += delta;
+            modTarget = 2.f * (position - 1.f);
+        }
     }
     gateMix += coefficient * (settings[gateOn] - gateMix);
     panBlend += coefficient * (panAmount - panBlend);

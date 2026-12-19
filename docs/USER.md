@@ -369,3 +369,7 @@ The Universal download includes Intel and Apple Silicon code in both plug-ins. I
 ## Playback changes in v0.5.15
 
 BP4 XP HQ now adjusts the phase of quiet, sustained low tones at high Cutoff and Resonance. This can change how a filtered note combines with the dry signal. The correction fades away on fast edges. No new controls or preset conversion are required.
+
+## Playback changes in v0.5.16
+
+RingMod now follows Filter Mod more closely when Cutoff starts fully clockwise. To hear the change, play a sustained chord through Space Robots, or set RingMod to full Mix, turn Cutoff all the way up and sweep it with a synced Ramp Up LFO. The carrier keeps its timing as the filter moves away from the top of the dial. Existing projects pick up the change automatically. Random LFO shapes can still vary between instances.

@@ -782,3 +782,34 @@ The [output compensation](../src/Engine.cpp) continuously updates a first-order 
 Across the same 960 isolated BP4 XP HQ calibration windows, mean waveform agreement rises from 54.91% to 55.56%. Sixty sine and four two-tone scores rise. The other 896 scores stay unchanged. The largest gain is 70.69% to 89.94% on a 375 Hz sine with 9400 Hz Cutoff at 48 kHz and full Resonance. Mean absolute RMS level error changes from 2.0988 to 2.0982 dB overall and rises slightly from 2.0029 to 2.0038 dB at 97% Resonance.
 
 Mean agreement at 97% Resonance rises from 61.92% to 62.22% across 224 windows. At 98.5% it rises from 60.90% to 61.85% across 256 windows. At 100% it rises from 48.45% to 49.09% across 480 windows. Period doubling remains unresolved. These measurements do not estimate preset bank fidelity.
+
+## RingMod phase and preset bank in v0.5.16
+
+Full Cutoff corresponds to a dial position of 1. The displayed frequency saturates at 16 kHz. Inverting that frequency yields a position of 0.9999. The difference shifts the oscillator's phase resets when modulation pulls the carrier away from the limit. The [cutoff target](../src/Engine.cpp#L819-L824) now preserves zero distance to the endpoint for the two selectors sharing the carrier. The [oscillator](../src/Engine.cpp#L632-L667) still limits the frequency after modulation.
+
+At full travel, the [periodic synced LFO](../src/Engine.cpp#L1365-L1379) uses a single-precision frequency in Hz with double-precision transport time. The [carrier control](../src/Engine.cpp#L1392-L1408) adds eight single-precision increments in normalized dial space per 64-frame interval. The oscillator advances twice per audio frame and zeroes its phase on wrap. Rounding just once across the interval can shift a wrap by one oscillator sample. The [regression test](../tests/EngineTest.cpp#L274-L315) checks Random Square, Sine and Ramp Up with 256- and 113-frame host blocks. The changes apply by signal path and dial position. Preset names, saved parameters and the random number generator are unchanged.
+
+### Full presets
+
+The test loads 542 legacy programs into the APflex processor and compares stereo output with recorded CamelSpace VST2 output at 48 kHz and 97 BPM. Each program receives the same 131,072 frames of tones and noise in 256-frame blocks. The comparison uses 4,096 stereo frames per program, starting at frame 3 and taking every 32nd frame. For all 115 programs with active random LFOs, APflex uses the seed recorded at creation of the corresponding reference instance.
+
+Each score is `100 × max(0, 1 − RMS(APflex − reference) / RMS(reference))`. The mean weights every program equally. Results describe this signal and timing. They do not predict every input, host or random seed.
+
+| Programs | Count | v0.5.15 mean | v0.5.16 mean | v0.5.16 median |
+| --- | ---: | ---: | ---: | ---: |
+| Entire bank | 542 | 98.15% | 98.23% | 99.32% |
+| Active random LFOs | 115 | 96.99% | 97.38% | 98.55% |
+| No active random LFO | 427 | 98.46% | 98.46% | 99.46% |
+
+Space Robots improves from 53.71% to 99.18%. It is the only program in this bank with the carrier active at full Cutoff. The other 541 programs produce identical samples at all measured positions. Of the 542 programs, 300 reach 99% and 488 reach 95%. Four score below 90% — Glassworks (59.02%), SandHz (78.15%), Pychodel (88.56%) and Bad Sci-Fi (89.07%).
+
+### Isolated RingMod
+
+Separate captures from the reference DLL use a constant 0.13 on both channels and a fully wet carrier at 48 kHz and 97 BPM. The scores below include every left-channel sample from startup. The first 28 cases include six independently seeded Random Square runs, periodic and random sweeps, five reduced Cutoff positions and two zero-depth controls. The second set uses four new combinations of Cutoff, Depth and synced Rate for each of the ten shapes.
+
+| Capture | Frames per case | v0.5.15 mean | v0.5.16 mean | v0.5.16 minimum |
+| --- | ---: | ---: | ---: | ---: |
+| 28 calibration cases | 131,072 | 53.58% | 99.52% | 99.44% |
+| 40 additional cases | 65,536 | 65.27% | 99.36% | 99.22% |
+
+One zero-depth calibration case drops by 0.00036 percentage points. No additional case declines. Most remaining error occurs in the first 64 frames. Excluding that interval raises the minimum above 99.99% in both sets. The bank scores above include startup.
