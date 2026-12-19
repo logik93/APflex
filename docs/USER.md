@@ -379,3 +379,7 @@ RingMod now follows Filter Mod more closely when Cutoff starts fully clockwise. 
 With Sync enabled, the timing of Random Square and Random Triangle now follows the reference more closely in Auto Pan and Filter Mod. This is easiest to hear on a sustained sound with RingMod and a large Filter Mod Depth. A small change in the timing of one random value can affect the pitch and phase of the carrier for the rest of the note.
 
 If you use RSandH, Cave Troll or Kick Drops, try playing the same passage at 120 BPM. Keep the tempo and playback start point fixed when comparing renders. Opening a new instance can give you a different sequence of random values. Existing banks and automation need no conversion.
+
+## Resonant XP filters in v0.6.0
+
+Load SandHz and play a sustained chord. Lower your monitor level before turning Resonance up. Listen to the ringing as Cutoff moves. LP4 XP HQ retains bass below the peak, while BP4 XP HQ isolates the moving band. Both now follow the measured decay more closely at maximum resonance. Existing sessions keep their settings. For an exact recall of an older mix, retain a render from the previous version.

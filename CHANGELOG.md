@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.0
+
+- Share the high-resonance response of LP4 XP HQ and BP4 XP HQ. Improve ringing and driven sweeps in Glassworks, SandHz and FiltrPlucks.
+- Add a phase and decay regression test for both filters.
+
 ## v0.5.17
 
 - Align synced Random Square and Random Triangle draws with the measured half-cycle boundaries in Auto Pan and Filter Mod. This improves RSandH, Cave Troll and Kick Drops at 120 BPM.

@@ -309,6 +309,39 @@ double Engine::Ladder::processFourthOrder(float input, double coefficient, doubl
     return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
 }
 
+double Engine::Ladder::processResonantXp(float input, double pole, double resonance, bool bandPass)
+{
+    // Fit the ringing frequency and decay independently of the output tap.
+    const auto step = pole * (.9983 + pole * (.026 - .094 * pole));
+    const auto c = step / (1.0 + step);
+    const auto loss = 1.0 - c;
+    const auto feedback = (3.9616 - .023 * pole) * resonance;
+    const auto advanceXp = [&]()
+    {
+        const auto last = loss * (states[3] + c * (states[2] + c * (states[1] + c * states[0])));
+        auto signal = (input - feedback * last) / (1.0 + feedback * c * c * c * c);
+        signal /= std::sqrt(1.0 + .906 * signal * signal);
+        std::array<double, 4> taps;
+        for (std::size_t i = 0; i < states.size(); ++i)
+        {
+            const auto source = signal;
+            signal = c * source + loss * states[i];
+            // Positive quadratic loss slows each integrator under drive.
+            const auto difference = source - 1.56 * signal;
+            const auto damping = 1.58 * difference * difference + 3.0 * signal * signal;
+            states[i] += 2.0 * (signal - states[i]) / std::sqrt(1.0 + damping);
+            taps[i] = signal;
+        }
+        return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
+    };
+    const auto early = advanceXp();
+    const auto late = advanceXp();
+    const auto gain = 1.0 + 7.92 * resonance;
+    if (bandPass)
+        return late * (3.0 - 2.84 * pole) * gain;
+    return (late + .54 * (late - early)) * (1.004 - .208 * pole) * gain;
+}
+
 double Engine::Ladder::processLowPass4Xp(float input, double pole, float resonancePercent)
 {
     const auto resonance = resonancePercent * .01;
@@ -1244,11 +1277,39 @@ float Engine::processFilter(float input, int channel, int type)
             .03958 * settings[resonance], drive, type == 30);
         return static_cast<float>(output * (xp ? 1.0 + 7.92 * amount : 1.0));
     }
-    if (type == 19)
-        return static_cast<float>(ladders[channel].processLowPass4Xp(input, g, settings[resonance]));
-    if (type == 25)
-        return static_cast<float>(ladders[channel].processBandPass4Xp(input, g, settings[resonance],
-            bandPassEnvelopeCoefficient));
+    if (type == 19 || type == 25)
+    {
+        auto& ladder = ladders[channel];
+        const auto q = settings[resonance];
+        // Retain the strong-drive band-pass response across zero crossings.
+        ladder.inputPeak = std::max(std::abs(input), ladder.inputPeak * .9995f);
+        const auto headroom = type == 25 ? std::clamp((.32f - ladder.inputPeak) / .10f, 0.f, 1.f) : 1.f;
+        const auto weight = headroom * std::clamp((q - 96.f) / 1.5f, 0.f, 1.f)
+            * std::clamp((.16f - g) / .025f, 0.f, 1.f);
+        const auto standard = [&]()
+        {
+            return type == 19 ? ladder.processLowPass4Xp(input, g, q)
+                              : ladder.processBandPass4Xp(input, g, q, bandPassEnvelopeCoefficient);
+        };
+        if (weight <= 0.f)
+            return static_cast<float>(standard());
+
+        // Start both responses from the same history and blend the integrators
+        // as well as the output while crossing the resonance or cutoff boundary.
+        const auto initial = ladder.states;
+        const auto driven = ladder.processResonantXp(input, g, .01 * q, type == 25);
+        if (weight >= 1.f)
+        {
+            ladder.previousInput = input;
+            return static_cast<float>(driven);
+        }
+        const auto updated = ladder.states;
+        ladder.states = initial;
+        const auto normal = standard();
+        for (std::size_t i = 0; i < updated.size(); ++i)
+            ladder.states[i] += weight * (updated[i] - ladder.states[i]);
+        return static_cast<float>(normal + weight * (driven - normal));
+    }
     if (isFourthOrderLadder(type))
     {
         const bool mgBandPass = type == 26;

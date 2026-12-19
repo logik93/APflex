@@ -852,3 +852,18 @@ Both tests use the [same waveform metric and sample positions](#full-presets) as
 At 120 BPM, RSandH rises from the score floor of 0% to 97.58%, Cave Troll from 0% to 94.16%, and Kick Drops from 10.68% to 98.80%. Long Paws improves from 81.88% to 94.56%. Twenty scores rise by more than 0.001 percentage points. The largest decrease is below 0.00001 points on Shimmer. No 97 BPM score changes at six decimal places.
 
 Of 542 programs, 465 reach 95% or more on both inputs. The lowest scores are HollowHills at 120 BPM (55.44%) and Glassworks at 97 BPM (59.02%). A zero score means the waveform error is as large as the reference or larger. Phase differences alone can produce this result. The scores quantify waveform agreement on the recorded inputs and cannot establish compatibility across all sessions.
+
+## XP resonance in v0.6.0
+
+[Engine::Ladder::processResonantXp](../src/Engine.cpp) uses two substeps per sample. A quiet impulse revealed nearly equal dominant pole pairs for LP4 XP HQ and BP4 XP HQ. The new shared feedback loop fits their decay and phase. A positive quadratic function of each stage input and output slows the integrator under drive. LP4 reads the last stage with phase compensation. BP4 combines the last three taps with weights of 1, −2 and 1 and applies a cutoff-dependent gain.
+
+[Engine::processFilter](../src/Engine.cpp) fades the model in between 96 and 97.5% Resonance and out between normalized tangent coefficients 0.135 and 0.16. Both paths start with identical integrator histories in the transition. Interpolation covers the four states and the audio output. For BP4 a peak follower with a 0.9995 per-sample release fades back to the existing strong-drive path between 0.22 and 0.32 input amplitude. No preset names or seeds enter this decision. [testXpResonantDecay](../tests/EngineTest.cpp) checks the relative waveform error at eleven points after a 0.025 impulse at 610 Hz and 48 kHz.
+
+The isolated 48 kHz calibration set spans 15 cutoffs from 80 to 7350 Hz, two filter modes and 95.5% and 100% Resonance. Each capture contains two impulses (0.025 and 0.75), triangle, noise, a 47–6400 Hz sine sweep and square. Score each successive 8192-frame window from frame 512, ending the last at frame 49152. The mean of 360 window scores rises from 69.74% to 79.40%. At full resonance across the 13 cutoffs through 4000 Hz, LP4 rises from 65.87% to 89.98% and BP4 from 66.17% to 86.65%. These are calibration results. High cutoff and lower resonance remain on the previous path.
+| Factory preset | 97 BPM, before → after | 120 BPM, before → after |
+|---|---:|---:|
+| Glassworks | 59.02 → 75.29% | 87.48 → 88.79% |
+| SandHz | 78.15 → 92.35% | 93.89 → 96.61% |
+| FiltrPlucks | 95.67 → 96.90% | 97.43 → 97.93% |
+
+Across 542 programs and two 48 kHz fixtures the mean waveform score moves from 98.16% to 98.20%. The median is 99.29%. The separate 360-window XP calibration set improves from 69.74% to 79.40%. These scores describe specific signals and seeds. They do not measure perceived similarity or guarantee an exact match.

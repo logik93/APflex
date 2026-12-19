@@ -81,6 +81,7 @@ private:
     {
         double processFourthOrder(float input, double coefficient, double feedback, bool bandPass,
                                   double drive, double stageDamping);
+        double processResonantXp(float input, double pole, double resonance, bool bandPass);
         double processLowPass4Xp(float input, double pole, float resonancePercent);
         double processHighPass2Xp(float input, double pole, float resonancePercent);
         double processHighPass4(float input, double coefficient, double feedback, double drive, bool xp);
@@ -91,6 +92,7 @@ private:
                                       double drive = 0.0, double stageDamping = 0.0);
         std::array<double, 4> states {};
         float previousInput = 0.f;
+        float inputPeak = 0.f;
         double bandPassLevel = 0.0;
         double bandOutputLevel = 0.0;
         double previousBandOutput = 0.0;

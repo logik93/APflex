@@ -1510,6 +1510,43 @@ void testXpDrivenResonance()
     check(25.f, bandPass, .34, "BP4 XP follows the measured driven resonance at low Cutoff");
 }
 
+void testXpResonantDecay()
+{
+    // Reference impulse at frame 512, sampled every 187 frames from frame 530.
+    constexpr std::array<std::array<float, 11>, 2> reference {{
+        {.00213033f, .00043128f, -.00242155f, .00274964f, -.00132618f, -.00083083f,
+         .00231386f, -.00223812f, .00076078f, .00109087f, -.00212673f},
+        {-.00328989f, -.00140909f, .00717501f, -.00802481f, .00377059f, .00255476f,
+         -.00682935f, .00651053f, -.00212144f, -.00329254f, .00625615f}
+    }};
+    for (std::size_t mode = 0; mode < reference.size(); ++mode)
+    {
+        auto settings = initPreset();
+        settings.values[bypass] = 0.f;
+        settings.values[filterOn] = 1.f;
+        settings.values[filterType] = mode == 0 ? 19.f : 25.f;
+        settings.values[filterMix] = 100.f;
+        settings.values[cutoff] = 610.f;
+        settings.values[resonance] = 100.f;
+        Engine engine;
+        engine.prepare(48000.0);
+        engine.beginBlock(settings, {});
+        double error = 0.0, energy = 0.0;
+        for (int n = 0; n <= 2400; ++n)
+        {
+            float left = n == 512 ? .025f : 0.f, right = 0.f;
+            engine.process(left, right);
+            if (n >= 530 && (n - 530) % 187 == 0)
+            {
+                const auto target = reference[mode][(n - 530) / 187];
+                error += (left - target) * (left - target);
+                energy += target * target;
+            }
+        }
+        require(std::sqrt(error / energy) < .01, "XP resonance preserves impulse phase and decay");
+    }
+}
+
 void testXpBandPass4DrivenSine()
 {
     auto settings = initPreset();
@@ -2344,6 +2381,7 @@ int main()
     testSvfMaximumResonanceDecay();
     testFourthOrderLadderOnset();
     testXpDrivenResonance();
+    testXpResonantDecay();
     testXpBandPass4DrivenSine();
     testXpBandPass4DrivenLevel();
     testXpBandPass4AtMaximumCutoff();
