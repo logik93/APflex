@@ -383,3 +383,7 @@ If you use RSandH, Cave Troll or Kick Drops, try playing the same passage at 120
 ## Resonant XP filters in v0.6.1
 
 Load SandHz and play a sustained chord. Lower your monitor level before turning Resonance up. Listen to the ringing as Cutoff moves. LP4 XP HQ retains bass below the peak, while BP4 XP HQ isolates the moving band. Both now follow the measured decay more closely at maximum resonance. Existing sessions keep their settings. For an exact recall of an older mix, retain a render from the previous version.
+
+## LP4 XP HQ in v0.6.2
+
+Try HollowHills at 120 BPM on a sustained note. As Filter Mod sweeps Cutoff, listen for the ringing around the note. The revised response fades in from 92.5% to 97.5% Resonance. Existing sessions keep their saved controls, but the sound can change within this range. At 100% Resonance the response is unchanged.

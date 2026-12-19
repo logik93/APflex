@@ -1284,7 +1284,9 @@ float Engine::processFilter(float input, int channel, int type)
         // Retain the strong-drive band-pass response across zero crossings.
         ladder.inputPeak = std::max(std::abs(input), ladder.inputPeak * .9995f);
         const auto headroom = type == 25 ? std::clamp((.32f - ladder.inputPeak) / .10f, 0.f, 1.f) : 1.f;
-        const auto weight = headroom * std::clamp((q - 96.f) / 1.5f, 0.f, 1.f)
+        // LP4 develops level-dependent loss earlier in the resonance sweep.
+        const auto start = type == 19 ? 92.5f : 96.f;
+        const auto weight = headroom * std::clamp((q - start) / (97.5f - start), 0.f, 1.f)
             * std::clamp((.16f - g) / .025f, 0.f, 1.f);
         const auto standard = [&]()
         {

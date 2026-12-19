@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.2
+
+- Widen the LP4 XP HQ resonance transition. Improve modulated sweeps in HollowHills, PonicBlurp and DrippySpace.
+- Extend the impulse decay regression test to 95.5% Resonance.
+
 ## v0.6.1
 
 - Refresh the manual source links after the final BP4 strong-drive adjustment. DSP is unchanged from the v0.6.0 tag.

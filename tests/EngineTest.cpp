@@ -1513,21 +1513,23 @@ void testXpDrivenResonance()
 void testXpResonantDecay()
 {
     // Reference impulse at frame 512, sampled every 187 frames from frame 530.
-    constexpr std::array<std::array<float, 11>, 2> reference {{
+    constexpr std::array<std::array<float, 11>, 3> reference {{
         {.00213033f, .00043128f, -.00242155f, .00274964f, -.00132618f, -.00083083f,
          .00231386f, -.00223812f, .00076078f, .00109087f, -.00212673f},
         {-.00328989f, -.00140909f, .00717501f, -.00802481f, .00377059f, .00255476f,
-         -.00682935f, .00651053f, -.00212144f, -.00329254f, .00625615f}
+         -.00682935f, .00651053f, -.00212144f, -.00329254f, .00625615f},
+        {.00204746f, .00081130f, -.00197956f, .00120120f, .00025521f, -.00101893f,
+         .00072581f, .00003699f, -.00051277f, .00042576f, -.00003453f}
     }};
     for (std::size_t mode = 0; mode < reference.size(); ++mode)
     {
         auto settings = initPreset();
         settings.values[bypass] = 0.f;
         settings.values[filterOn] = 1.f;
-        settings.values[filterType] = mode == 0 ? 19.f : 25.f;
+        settings.values[filterType] = mode == 1 ? 25.f : 19.f;
         settings.values[filterMix] = 100.f;
         settings.values[cutoff] = 610.f;
-        settings.values[resonance] = 100.f;
+        settings.values[resonance] = mode == 2 ? 95.5f : 100.f;
         Engine engine;
         engine.prepare(48000.0);
         engine.beginBlock(settings, {});
@@ -1543,7 +1545,7 @@ void testXpResonantDecay()
                 energy += target * target;
             }
         }
-        require(std::sqrt(error / energy) < .01, "XP resonance preserves impulse phase and decay");
+        require(std::sqrt(error / energy) < (mode == 2 ? .025 : .01), "XP resonance preserves impulse phase and decay");
     }
 }
 

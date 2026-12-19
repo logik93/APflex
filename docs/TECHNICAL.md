@@ -867,3 +867,19 @@ The isolated 48 kHz calibration set spans 15 cutoffs from 80 to 7350 Hz, two fil
 | FiltrPlucks | 95.67 → 96.90% | 97.43 → 97.93% |
 
 Across 542 programs and two 48 kHz fixtures the mean waveform score moves from 98.16% to 98.20%. The median is 99.29%. The separate 360-window XP calibration set improves from 69.74% to 79.40%. These scores describe specific signals and seeds. They do not measure perceived similarity or guarantee an exact match.
+
+## LP4 XP HQ resonance transition in v0.6.2
+
+[Engine::processFilter](../src/Engine.cpp) now ramps the LP4 contribution of the shared XP model linearly from 92.5% through 97.5% Resonance. BP4 retains the 96–97.5% ramp and its peak follower. Both retain the cutoff taper. At 95.5% Resonance below the taper the driven path contributes 60% of the output and integrator update. Switching fully to that path worsened HollowHills at 120 BPM. [testXpResonantDecay](../tests/EngineTest.cpp) now checks the intermediate blend against an impulse capture at 610 Hz.
+
+Across the 90 LP4 windows at 95.5% Resonance described above, the mean increases from 79.68% to 85.87%. The 15 sine sweeps improve from 47.61% to 65.00%. Across all 360 XP windows the mean rises from 79.40% to 80.95%.
+
+A separate stereo fixture uses a 553 Hz sine and a 633 Hz square, peaks of 0.0075, 0.04, 0.15 and 0.65, cutoff settings of 610, 1278.1 and 2582 Hz, and resonance settings of 94%, 95.5% and 100%. The mean of 36 windows per sample rate rises from 89.65% to 92.62% at 48 kHz and from 89.27% to 92.03% at 96 kHz.
+
+| Program | 97 BPM, before → after | 120 BPM, before → after |
+|---|---:|---:|
+| HollowHills | 90.64 → 92.44% | 55.44 → 71.03% |
+| PonicBlurp | 97.02 → 97.75% | 81.20 → 92.80% |
+| DrippySpace | 98.03 → 98.95% | 98.69 → 99.27% |
+
+The 542-program mean across both fixtures rises from 98.20% to 98.23%. The median stays at 99.29%. These waveform scores use the same recorded random seeds at 48 kHz. HollowHills at 120 BPM still differs substantially from the reference.
