@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.1
+
+- Improve HP2 K20 HQ during fast Cutoff sweeps and at high frequencies.
+- Add regression tests for the high-pass response at 12,020 Hz and a fast falling Cutoff edit at 83% Resonance.
+
 ## v0.7.0
 
 - Refine saturation and damping for LP4 XP HQ and BP2 XP HQ during resonant low-cutoff sweeps.

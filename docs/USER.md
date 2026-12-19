@@ -403,3 +403,9 @@ The first reflections of sustained notes now depend less on how much silence pre
 Try HollowHills and CoastDelay at 120 BPM. Listen to the ringing as Filter Mod sweeps past the fundamental of a held note. For a repeatable comparison, turn off Filter Mod and move Cutoff slowly through 315 Hz. Try LP4 XP HQ with Resonance at 95.5% or BP2 XP HQ at 83.5%. Start with a low monitoring level.
 
 Both filters now respond differently to strong signals at low cutoff. The behavior at 100% Resonance is unchanged. Existing sessions retain their settings.
+
+## HP2 K20 HQ in v0.7.1
+
+Load Stutterer at 97 BPM and play a sustained chord. Listen to the attack as the high-pass filter sweeps up and back. To hear the filter on its own, start from Init, enable Multimode Filter, select HP2 K20 HQ and set Mix to 100%. Set Resonance to 41% and sweep Cutoff from 300 Hz to 12 kHz over a held sawtooth.
+
+The change applies to all uses of HP2 K20 HQ. Saved settings and automation stay intact.

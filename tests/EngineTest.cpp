@@ -1214,6 +1214,38 @@ void testK20CutoffRamp()
                 "HP2 K20 follows the measured high-cutoff impulse response");
     }
 
+    const auto checkImpulse = [&](const std::array<float, 8>& expected, const char* message)
+    {
+        for (std::size_t n = 0; n < expected.size(); ++n)
+        {
+            float left = n == 0 ? .005f : 0.f;
+            float right = -left;
+            engine.process(left, right);
+            require(std::abs((left - right) / .01f - expected[n]) < .003f, message);
+        }
+    };
+
+    engine.reset();
+    settings.values[cutoff] = 12020.f;
+    engine.beginBlock(settings, {});
+    checkImpulse({.29196274f, -.65119481f, .38899180f, .13837096f,
+                  -.26666641f, .06192352f, .10503488f, -.08373338f},
+                 "HP2 K20 matches the measured 12020 Hz impulse at 41% resonance");
+
+    // Impulse 24 samples after a downward edit, midway through the first active ramp.
+    engine.reset();
+    settings.values[cutoff] = 16000.f;
+    settings.values[resonance] = 83.f;
+    engine.beginBlock(settings, {});
+    processConstant(engine, 512, 0.f);
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.88f);
+    engine.beginBlock(settings, {});
+    processConstant(engine, 24, 0.f);
+    checkImpulse({.37050387f, -1.00015295f, -.00873063f, .88620698f,
+                  .60047245f, -.29108754f, -.77711391f, -.54264885f},
+                 "HP2 K20 follows a fast falling cutoff at 83% resonance");
+    settings.values[resonance] = 41.f;
+
     const auto checkDrivenWave = [&](const auto& frames, const auto& reference, float tolerance, const char* message)
     {
         engine.reset();

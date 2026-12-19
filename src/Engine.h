@@ -62,6 +62,7 @@ private:
         Outputs advance(float input, float coefficient, float damping, float stateLimit = 0.f);
         float s1 = 0, s2 = 0;
         float process(float input, float coefficient, float damping, int type);
+        float processK20HighPass(float input, float pole, float feedback, float limit);
         float processSvfHq(float input, float coefficient, float damping, int type);
     };
 

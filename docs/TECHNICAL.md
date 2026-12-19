@@ -935,3 +935,28 @@ A separate capture from fresh DLL instances at the Metal Box settings isolated R
 Across the 542-program bank at 48 kHz, mean waveform agreement over both tempos rises from 99.39% to 99.41%. The median stays at 99.92%. The same reference recordings and random seeds were used for both versions.
 
 Separate filter measurements cover two impulses, triangle, white noise, a sine sweep and square. Mean LP4 agreement rises from 87.24% to 87.96% over 180 windows at 95.5% and 100% Resonance. BP2 rises from 80.70% to 81.34% over 144 windows at 62%, 83.5% and 100% Resonance. Across the two sets, 64 windows improve and 14 decline by more than 0.00001 percentage points. The tests cover specific signals and settings. The bank average does not predict every isolated filter response.
+
+## HP2 K20 HQ cutoff response in v0.7.1
+
+Across the static impulse grid, the first sample followed `1 - sin(pi * cutoff / sampleRate)` independently of Resonance. After a Cutoff edit it moved linearly between control updates. [Engine::updateControl](../src/Engine.cpp) now sets the high-pass target to `p = sin(pi * cutoff / sampleRate)` with feedback `k = 1.98 * resonance / 100`. The control interval remains 16 frames. LP2 and BP2 K20 keep their previous coefficients.
+
+[Filter::processK20HighPass](../src/Engine.cpp) carries a band state `a` and a low state `b` through the ramp. For input `x` and `d = 1 - p`, the output is `d * (x - b - (1 + k*p)*a)`. Both state updates use the previous pair. The normalized quantities `sqrt(d * (d + k*p)) * a` and `b + p*a` retain the previous headroom limits. The 0.45 sample-rate cutoff cap keeps the scale positive. This model was derived from input and output measurements.
+
+### Targeted checks at 48 kHz
+
+The waveform score is `100 * max(0, 1 - norm(error) / norm(reference))`. The following sets use different inputs and are reported separately.
+
+| HP2 K20 HQ measurement | Cases | v0.7.0 | v0.7.1 |
+|---|---:|---:|---:|
+| Static impulses | 360 | 97.05% | 99.14% |
+| Rising and falling Cutoff edits | 128 | 92.15% | 99.83% |
+| Falling edits at 83% Resonance, included above | 32 | 74.21% | 99.74% |
+| High-cutoff level sequences | 21 | 78.81% | 79.57% |
+
+Static measurements use opposite-polarity impulses of amplitude 0.005 after 512 silent samples. Compare 256 samples of the stereo difference divided by 0.01 across 20 cutoff values from 300 Hz to 16 kHz and 18 resonance values from 5% to 100%. Of 360 cases, 314 improved and 41 declined by more than 0.00001 percentage points. The largest decline was 0.0443 points or less. At 12,020 Hz and 41% Resonance the score rose from 97.62% to 99.90%.
+
+For the moving test, switch from 300 Hz to 16 kHz or from 16 kHz to about 301 Hz after 512 frames. Place one impulse at offsets 0 through 124 in steps of four, resetting between trials. Test at 41% and 83% Resonance. [testK20CutoffRamp](../tests/EngineTest.cpp) checks eight samples at a fixed cutoff and eight more during a falling edit.
+
+The level test includes a 553 Hz sine and a 633 Hz square up to 0.65 peak, with 49,152 frames per case. At 16 kHz and 75% Resonance the score dropped from 88.53% to 84.63%. At 16 kHz and 100% Resonance both versions scored zero, meaning the error was at least as large as the reference in this metric. Strong drive near full resonance remains an open problem.
+
+Eight K20 programs were replayed with the same input and seeds as v0.7.0. Stutterer was the only one using HP2 K20 HQ. Agreement rose from 94.40% to 96.22% at 97 BPM and from 84.08% to 84.28% at 120 BPM. The other seven stayed within 0.001 percentage points. The most recent full-bank result is still the v0.7.0 measurement.
