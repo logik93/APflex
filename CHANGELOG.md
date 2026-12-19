@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.3
+
+- Extend the shared LP4 and BP4 XP HQ response through the upper cutoff range. Shift more of the level-dependent loss into the integrators.
+- Bring BP4 onto the same resonance transition as LP4 and test both modes with a rising sine sweep.
+
 ## v0.6.2
 
 - Widen the LP4 XP HQ resonance transition. Improve modulated sweeps in HollowHills, PonicBlurp and DrippySpace.

@@ -387,3 +387,9 @@ Load SandHz and play a sustained chord. Lower your monitor level before turning 
 ## LP4 XP HQ in v0.6.2
 
 Try HollowHills at 120 BPM on a sustained note. As Filter Mod sweeps Cutoff, listen for the ringing around the note. The revised response fades in from 92.5% to 97.5% Resonance. Existing sessions keep their saved controls, but the sound can change within this range. At 100% Resonance the response is unchanged.
+
+## Upper cutoff sweeps in v0.6.3
+
+Load Glassworks and play a sustained chord at 97 BPM. Listen for changes in the ringing as Filter Mod moves BP4 XP HQ between cutoff settings. Random Square can choose different positions each time you open a new instance. For a repeatable comparison, switch off Filter Mod and sweep Cutoff manually with Resonance near maximum. Start at a low monitor level.
+
+Both LP4 XP HQ and BP4 XP HQ now transition into the driven response between 92.5 and 97.5% Resonance. The update also affects maximum resonance at higher cutoff settings. Existing projects keep their control values.

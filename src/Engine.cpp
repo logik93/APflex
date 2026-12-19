@@ -316,11 +316,16 @@ double Engine::Ladder::processResonantXp(float input, double pole, double resona
     const auto c = step / (1.0 + step);
     const auto loss = 1.0 - c;
     const auto feedback = (3.9616 - .023 * pole) * resonance;
+    // At higher cutoff, measured sweeps lose less energy at the input
+    // and slow down more within the four integrators.
+    const auto upper = std::clamp((pole - .11) / .065, 0.0, 1.0);
+    const auto inputDrive = .906 - .55 * upper;
+    const auto stageLoss = 1.0 + .40 * upper;
     const auto advanceXp = [&]()
     {
         const auto last = loss * (states[3] + c * (states[2] + c * (states[1] + c * states[0])));
         auto signal = (input - feedback * last) / (1.0 + feedback * c * c * c * c);
-        signal /= std::sqrt(1.0 + .906 * signal * signal);
+        signal /= std::sqrt(1.0 + inputDrive * signal * signal);
         std::array<double, 4> taps;
         for (std::size_t i = 0; i < states.size(); ++i)
         {
@@ -329,7 +334,7 @@ double Engine::Ladder::processResonantXp(float input, double pole, double resona
             // Positive quadratic loss slows each integrator under drive.
             const auto difference = source - 1.56 * signal;
             const auto damping = 1.58 * difference * difference + 3.0 * signal * signal;
-            states[i] += 2.0 * (signal - states[i]) / std::sqrt(1.0 + damping);
+            states[i] += 2.0 * (signal - states[i]) / std::sqrt(1.0 + stageLoss * damping);
             taps[i] = signal;
         }
         return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
@@ -1284,10 +1289,8 @@ float Engine::processFilter(float input, int channel, int type)
         // Retain the strong-drive band-pass response across zero crossings.
         ladder.inputPeak = std::max(std::abs(input), ladder.inputPeak * .9995f);
         const auto headroom = type == 25 ? std::clamp((.32f - ladder.inputPeak) / .10f, 0.f, 1.f) : 1.f;
-        // LP4 develops level-dependent loss earlier in the resonance sweep.
-        const auto start = type == 19 ? 92.5f : 96.f;
-        const auto weight = headroom * std::clamp((q - start) / (97.5f - start), 0.f, 1.f)
-            * std::clamp((.16f - g) / .025f, 0.f, 1.f);
+        const auto weight = headroom * std::clamp((q - 92.5f) / 5.f, 0.f, 1.f)
+            * std::clamp((.24f - g) / .045f, 0.f, 1.f);
         const auto standard = [&]()
         {
             return type == 19 ? ladder.processLowPass4Xp(input, g, q)

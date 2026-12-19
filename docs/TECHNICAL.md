@@ -883,3 +883,13 @@ A separate stereo fixture uses a 553 Hz sine and a 633 Hz square, peaks of 0.007
 | DrippySpace | 98.03 → 98.95% | 98.69 → 99.27% |
 
 The 542-program mean across both fixtures rises from 98.20% to 98.23%. The median stays at 99.29%. These waveform scores use the same recorded random seeds at 48 kHz. HollowHills at 120 BPM still differs substantially from the reference.
+
+## Upper XP cutoff in v0.6.3
+
+[Engine::processFilter](../src/Engine.cpp) now uses the same 92.5–97.5% resonance ramp for both XP four-pole modes. The coefficient taper moves from 0.135–0.16 to 0.195–0.24. BP4 retains the input peak follower for strong signals.
+
+[Engine::Ladder::processResonantXp](../src/Engine.cpp) interpolates two loss terms as the tangent coefficient rises from 0.11 to 0.175. The quadratic input saturation coefficient falls from 0.906 to 0.356 while the integrator damping multiplier rises from 1 to 1.4. This preserves the small-signal feedback equation and changes the decay under drive. The mapping is shared across presets and channels. [testXpUpperSweep](../tests/EngineTest.cpp) checks 15 samples per mode near the end of a 47–6400 Hz sine sweep at 48 kHz, with 5800 Hz cutoff and maximum resonance.
+
+The same 542 programs and two recorded-seed fixtures average 98.24% versus 98.23% in v0.6.2. Glassworks rises from 75.29% to 87.79% at 97 BPM and remains at 88.79% rounded at 120 BPM. The other programs retain their scores.
+
+The separate 360-window XP calibration set rises from 80.95% to 85.19%. In the 960-window BP4 set, mean waveform agreement rises from 57.97% to 59.73% and mean absolute level error falls from 1.98 to 1.91 dB. Of these windows, 189 improve, 88 decline and 683 retain their score. The largest loss is 6.13 percentage points on a triangle at 96 kHz with 9400 Hz cutoff and full resonance. These measurements describe the specified signals and do not guarantee a match on other inputs.
