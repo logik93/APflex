@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.1
+
+- Refresh the manual source links after the final BP4 strong-drive adjustment. DSP is unchanged from the v0.6.0 tag.
+
 ## v0.6.0
 
 - Share the high-resonance response of LP4 XP HQ and BP4 XP HQ. Improve ringing and driven sweeps in Glassworks, SandHz and FiltrPlucks.

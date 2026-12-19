@@ -853,7 +853,7 @@ At 120 BPM, RSandH rises from the score floor of 0% to 97.58%, Cave Troll from 0
 
 Of 542 programs, 465 reach 95% or more on both inputs. The lowest scores are HollowHills at 120 BPM (55.44%) and Glassworks at 97 BPM (59.02%). A zero score means the waveform error is as large as the reference or larger. Phase differences alone can produce this result. The scores quantify waveform agreement on the recorded inputs and cannot establish compatibility across all sessions.
 
-## XP resonance in v0.6.0
+## XP resonance in v0.6.1
 
 [Engine::Ladder::processResonantXp](../src/Engine.cpp) uses two substeps per sample. A quiet impulse revealed nearly equal dominant pole pairs for LP4 XP HQ and BP4 XP HQ. The new shared feedback loop fits their decay and phase. A positive quadratic function of each stage input and output slows the integrator under drive. LP4 reads the last stage with phase compensation. BP4 combines the last three taps with weights of 1, −2 and 1 and applies a cutoff-dependent gain.
 
