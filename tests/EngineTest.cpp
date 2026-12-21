@@ -1270,6 +1270,11 @@ void testK20CutoffRamp()
     checkDrivenWave(std::array {534, 913, 951, 989}, std::array {.218505f, .218347f, -.218458f, .218392f},
                     .025f, "HP2 K20 preserves the measured driven square-wave transitions");
 
+    settings.values[cutoff] = 7000.f;
+    settings.values[resonance] = 90.f;
+    checkDrivenWave(std::array {2242}, std::array {-.55959255f}, .025f,
+                    "HP2 K20 retains the driven 633 Hz square response at high resonance");
+
     settings.values[filterType] = 22.f;
     settings.values[cutoff] = 80.f - 3980.f * std::log10(.5f);
     settings.values[resonance] = 100.f;

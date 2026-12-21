@@ -960,3 +960,11 @@ For the moving test, switch from 300 Hz to 16 kHz or from 16 kHz to about 301 Hz
 The level test includes a 553 Hz sine and a 633 Hz square up to 0.65 peak, with 49,152 frames per case. At 16 kHz and 75% Resonance the score dropped from 88.53% to 84.63%. At 16 kHz and 100% Resonance both versions scored zero, meaning the error was at least as large as the reference in this metric. Strong drive near full resonance remains an open problem.
 
 Eight K20 programs were replayed with the same input and seeds as v0.7.0. Stutterer was the only one using HP2 K20 HQ. Agreement rose from 94.40% to 96.22% at 97 BPM and from 84.08% to 84.28% at 120 BPM. The other seven stayed within 0.001 percentage points. The most recent full-bank result is still the v0.7.0 measurement.
+
+## Driven HP2 K20 HQ in v0.7.2
+
+[Filter::processK20HighPass](../src/Engine.cpp) now reduces feedback when the squared band state exceeds a frequency-dependent threshold. Below the threshold the original feedback stays intact. The denominator grows with excess energy, resonance above 60% and the square of the remaining pole factor. Both the state update and output use the reduced feedback. State normalization uses the original coefficient. A separate headroom floor reduces early clipping. Both corrections fade out as the sine coefficient approaches 0.83.
+
+The 48 kHz reference grid uses ten cutoff frequencies from 1.3 to 16 kHz and five resonance values from 70% to 100%. The left channel carries a 553 Hz sine and the right a 633 Hz square. Compare 2,048 stereo frames starting at frame 37,000 for 0.15 peak and frame 44,000 for 0.65 peak. Use the v0.7.1 waveform metric per window and average the scores equally. These measurements informed tuning.
+
+At 0.65 peak agreement rose from 61.63% to 72.05%. At 0.15 peak it rose from 88.68% to 89.09%. The largest drop was 2.64 percentage points at 13 kHz and 70% Resonance. The earlier 21 level sequences improved from 79.57% to 82.61%. The 16 kHz full-resonance sequence still scores zero. [testK20CutoffRamp](../tests/EngineTest.cpp) checks the driven square at 7 kHz and 90% Resonance.

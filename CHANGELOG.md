@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.2
+
+- Reduce feedback progressively under strong drive in HP2 K20 HQ.
+- Add a driven square-wave regression at 7 kHz Cutoff and 90% Resonance.
+
 ## v0.7.1
 
 - Improve HP2 K20 HQ during fast Cutoff sweeps and at high frequencies.

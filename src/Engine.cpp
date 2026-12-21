@@ -213,16 +213,25 @@ float Engine::Filter::processK20HighPass(float input, float pole, float feedback
     const auto dry = 1.f - pole;
     const auto residual = input - s2;
     const auto band = s1;
-    const auto update = band + 2.f * pole * (residual - (2.f - feedback * dry) * band);
+    // The driven response loses feedback before the state limiter engages.
+    // Fade the correction out at the top of the measured cutoff range.
+    const auto weight = std::clamp((.83f - pole) * 12.f, 0.f, 1.f);
+    const auto drive = .8f * weight * std::max(0.f, feedback / 1.98f - .6f);
+    const auto shape = 1.f - pole * pole;
+    const auto knee = .45f + .4f * pole * pole;
+    const auto excess = std::max(0.f, band * band - knee * knee);
+    const auto effective = feedback / (1.f + drive * shape * shape * excess);
+    const auto update = band + 2.f * pole * (residual - (2.f - effective * dry) * band);
     const auto low = s2 + 2.f * pole * band;
 
-    // Apply the original headroom limits in normalized coordinates.
+    // Retain more headroom for driven resonant signals.
+    limit = std::max(limit, 1.f + .36f * weight);
     // Cutoff is capped at 0.45 * sampleRate, so scale stays positive.
     const auto scale = std::sqrt(dry * (dry + feedback * pole));
     const auto bandLimit = limit / scale;
     s1 = std::clamp(update, -bandLimit, bandLimit);
     s2 = std::clamp(low + pole * update, -limit, limit) - pole * s1;
-    return dry * (residual - (1.f + feedback * pole) * band);
+    return dry * (residual - (1.f + effective * pole) * band);
 }
 
 float Engine::Filter::process(float input, float g, float k, int type)

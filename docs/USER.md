@@ -409,3 +409,7 @@ Both filters now respond differently to strong signals at low cutoff. The behavi
 Load Stutterer at 97 BPM and play a sustained chord. Listen to the attack as the high-pass filter sweeps up and back. To hear the filter on its own, start from Init, enable Multimode Filter, select HP2 K20 HQ and set Mix to 100%. Set Resonance to 41% and sweep Cutoff from 300 Hz to 12 kHz over a held sawtooth.
 
 The change applies to all uses of HP2 K20 HQ. Saved settings and automation stay intact.
+
+## Driven high-pass filter in v0.7.2
+
+Start at low monitor volume. Select HP2 K20 HQ and set Mix to 100%, Cutoff to 7 kHz and Resonance to 90%. Play a square wave and raise its level before the filter. Listen to the ringing after each transition. The filter now reduces feedback progressively as the signal gets stronger. Lower the input level for less saturation. Existing sessions keep their saved controls.
