@@ -207,18 +207,21 @@ Engine::Filter::Outputs Engine::Filter::advance(float input, float g, float k, f
     return {v2, v1};
 }
 
-float Engine::Filter::processK20HighPass(float input, float pole, float feedback, float limit)
+float Engine::Filter::processK20HighPass(float input, float pole, float feedback, float limit, float release)
 {
     // Keep both integrator states in the same coordinates across cutoff edits.
     const auto dry = 1.f - pole;
     const auto residual = input - s2;
     const auto band = s1;
-    // The driven response loses feedback before the state limiter engages.
-    // Fade the correction out at the top of the measured cutoff range.
-    const auto weight = std::clamp((.83f - pole) * 12.f, 0.f, 1.f);
+    // A short per-channel peak hold lowers the feedback knee under strong
+    // drive near full resonance. It never multiplies the audio output.
+    inputPeak = std::max(std::abs(input), inputPeak * release);
+    const auto hot = std::clamp((inputPeak - .45f) * 5.f, 0.f, 1.f)
+        * std::clamp((feedback / 1.98f - .9f) * 20.f, 0.f, 1.f);
+    const auto weight = interpolate(std::clamp((.83f - pole) * 12.f, 0.f, 1.f), 1.f, hot);
     const auto drive = .8f * weight * std::max(0.f, feedback / 1.98f - .6f);
     const auto shape = 1.f - pole * pole;
-    const auto knee = .45f + .4f * pole * pole;
+    const auto knee = interpolate(.45f + .4f * pole * pole, .2f, hot);
     const auto excess = std::max(0.f, band * band - knee * knee);
     const auto effective = feedback / (1.f + drive * shape * shape * excess);
     const auto update = band + 2.f * pole * (residual - (2.f - effective * dry) * band);
@@ -749,6 +752,7 @@ void Engine::prepare(double sampleRate)
     room.prepare(rate);
     coefficient = smoothCoefficient(.008, rate);
     modCoefficient = smoothCoefficient(.001, rate);
+    peakRelease = 1.f - smoothCoefficient(.002, rate);
     bandPassEnvelopeCoefficient = smoothCoefficient(1.0 / (tau * 40.0), rate);
     combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
     echoHighPass = static_cast<float>(std::tan(tau * .5 * 300.0 / rate));
@@ -1286,7 +1290,7 @@ float Engine::processFilter(float input, int channel, int type)
         if (type == 28)
         {
             const auto limit = 1.f + std::clamp((80.f - settings[resonance]) / 20.f, 0.f, 1.f);
-            return first.processK20HighPass(input, pole, damping, limit);
+            return first.processK20HighPass(input, pole, damping, limit, peakRelease);
         }
 
         const auto bandGain = interpolate(hqStart.bandGain, hqTarget.bandGain, fraction);

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.3
+
+- Adapt HP2 K20 HQ feedback to the input peak above 90% Resonance.
+- Check driven ringing at 9 kHz Cutoff and full Resonance.
+
 ## v0.7.2
 
 - Reduce feedback progressively under strong drive in HP2 K20 HQ.

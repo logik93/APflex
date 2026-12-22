@@ -1275,6 +1275,15 @@ void testK20CutoffRamp()
     checkDrivenWave(std::array {2242}, std::array {-.55959255f}, .025f,
                     "HP2 K20 retains the driven 633 Hz square response at high resonance");
 
+    // Reference samples from the 0.65 peak square at maximum resonance.
+    settings.values[cutoff] = 9000.f;
+    settings.values[resonance] = 100.f;
+    checkDrivenWave(std::array {2016, 2024, 2032, 2040, 2048, 2056, 2064, 2072,
+                                2080, 2088, 2096, 2104, 2112, 2120, 2128, 2136},
+                    std::array {.26577f, -.25700f, .23461f, -.19861f, .75487f, -.17004f, .02910f, .03859f,
+                                -.05922f, .99354f, -.43152f, .25259f, -.15444f, .09582f, .67124f, -.46108f},
+                    .18f, "HP2 K20 controls driven ringing at full resonance");
+
     settings.values[filterType] = 22.f;
     settings.values[cutoff] = 80.f - 3980.f * std::log10(.5f);
     settings.values[resonance] = 100.f;

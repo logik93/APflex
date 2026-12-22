@@ -413,3 +413,7 @@ The change applies to all uses of HP2 K20 HQ. Saved settings and automation stay
 ## Driven high-pass filter in v0.7.2
 
 Start at low monitor volume. Select HP2 K20 HQ and set Mix to 100%, Cutoff to 7 kHz and Resonance to 90%. Play a square wave and raise its level before the filter. Listen to the ringing after each transition. The filter now reduces feedback progressively as the signal gets stronger. Lower the input level for less saturation. Existing sessions keep their saved controls.
+
+## High resonance in v0.7.3
+
+Try HP2 K20 HQ at 9 kHz with Resonance above 90%. Keep the monitor volume low and raise the level before APflex. As the input peak rises from about −7 to −4 dBFS, the filter progressively reduces feedback on strong transitions. Each channel responds independently. Turn down the input for the previous response. The change needs no new controls.

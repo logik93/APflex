@@ -60,9 +60,9 @@ private:
     {
         struct Outputs { float low, band; };
         Outputs advance(float input, float coefficient, float damping, float stateLimit = 0.f);
-        float s1 = 0, s2 = 0;
+        float s1 = 0, s2 = 0, inputPeak = 0;
         float process(float input, float coefficient, float damping, int type);
-        float processK20HighPass(float input, float pole, float feedback, float limit);
+        float processK20HighPass(float input, float pole, float feedback, float limit, float release);
         float processSvfHq(float input, float coefficient, float damping, int type);
     };
 
@@ -206,7 +206,7 @@ private:
     int combFadeSamples = 1, combFadeRemaining = 0;
     float flangeWet = 0.f, flangeLoop = 0.f, flangeBase = 0.f, flangeSweep = 0.f;
     float flangeTargetBase = 0.f, flangeTargetSweep = 0.f;
-    float coefficient = 0, modCoefficient = 0;
+    float coefficient = 0, modCoefficient = 0, peakRelease = 0;
     int controlCountdown = 0;
 };
 }

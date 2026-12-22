@@ -968,3 +968,13 @@ Eight K20 programs were replayed with the same input and seeds as v0.7.0. Stutte
 The 48 kHz reference grid uses ten cutoff frequencies from 1.3 to 16 kHz and five resonance values from 70% to 100%. The left channel carries a 553 Hz sine and the right a 633 Hz square. Compare 2,048 stereo frames starting at frame 37,000 for 0.15 peak and frame 44,000 for 0.65 peak. Use the v0.7.1 waveform metric per window and average the scores equally. These measurements informed tuning.
 
 At 0.65 peak agreement rose from 61.63% to 72.05%. At 0.15 peak it rose from 88.68% to 89.09%. The largest drop was 2.64 percentage points at 13 kHz and 70% Resonance. The earlier 21 level sequences improved from 79.57% to 82.61%. The 16 kHz full-resonance sequence still scores zero. [testK20CutoffRamp](../tests/EngineTest.cpp) checks the driven square at 7 kHz and 90% Resonance.
+
+## Peak-dependent feedback in v0.7.3
+
+[Filter::processK20HighPass](../src/Engine.cpp) tracks absolute input per channel with instant attack and a 2 ms exponential release. The product of two linear ramps, 0.45 to 0.65 peak and 90% to 95% Resonance, moves the band threshold toward 0.2 and extends the feedback correction into the upper cutoff range. The follower acts on the filter coefficients and headroom. It applies no output gain. Reset clears both peaks along with the integrators.
+
+The v0.7.2 grid improved from 72.05% to 77.14% at 0.65 peak and held at 89.09% at 0.15. [testK20CutoffRamp](../tests/EngineTest.cpp) checks 16 samples of the 633 Hz square response at 9 kHz and full resonance.
+
+A second grid uses a 441 Hz saw and a 777 Hz square at eight cutoff frequencies between 2,250 and 15,800 Hz with 92.5%, 97.5% and 100% Resonance. Compare 2,048 stereo frames starting at frames 12,000 and 44,000 at 48 kHz. At 0.42 peak the score held at 70.71%. At 0.85 it rose from 44.89% to 51.55%. Both grids informed tuning.
+
+The 21 high-cutoff level sequences rose from 82.61% to 83.30%. At 16 kHz and full resonance the 0.65 peak window improved from 14.69% to 31.73%, while the complete sequence still scored zero. The full preset bank was not repeated.
