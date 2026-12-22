@@ -1293,6 +1293,64 @@ void testK20CutoffRamp()
                     .065f, "BP2 K20 follows the measured driven response at maximum Resonance");
 }
 
+void testK20HighPassFeedback()
+{
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 28.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 16000.f;
+    // Signed stereo impulses after 512 silent samples at the same dial position.
+    const auto check = [&](double sampleRate, float amount, const std::array<float, 8>& expected)
+    {
+        Engine engine;
+        engine.prepare(sampleRate);
+        settings.values[resonance] = amount;
+        engine.beginBlock(settings, {});
+        processConstant(engine, 512, 0.f);
+        for (std::size_t n = 0; n < expected.size(); ++n)
+        {
+            float left = n == 0 ? .025f : 0.f;
+            float right = -left;
+            engine.process(left, right);
+            require(std::abs((left - right) / .05f - expected[n]) < .003f,
+                    "HP2 K20 limits feedback and cutoff relative to the sample rate");
+        }
+    };
+    check(48000., 100.f, {.1339852f, -.5929958f, .8122857f, -.2853224f,
+                          -.4747593f, .7691547f, -.3529297f, -.3629870f});
+    check(44100., 100.f, {.0914571f, -.3992347f, .6475703f, -.5228532f,
+                          .1216015f, .3153248f, -.5469605f, .4619766f});
+    check(32000., 95.f, {.0489451f, -.2061099f, .3767290f, -.4429139f,
+                         .3945696f, -.2514379f, .0559981f, .1398055f});
+
+    // Sample every eighth frame of the driven 633 Hz square after warm-up.
+    constexpr std::array<float, 16> driven {
+        -.047973f, -.231705f, .077392f, .119830f, .104242f, .281879f, -.153705f, -.106494f,
+        .109301f, -.374719f, .253842f, .071760f, -.148564f, -.020981f, -.388914f, -.017724f
+    };
+    Engine engine;
+    engine.prepare(rate);
+    settings.values[resonance] = 100.f;
+    engine.beginBlock(settings, {});
+    double error = 0., energy = 0.;
+    for (int n = 0; n < 2016 + 8 * static_cast<int>(driven.size()); ++n)
+    {
+        const auto angle = 6.283185307179586 * n / rate;
+        float left = .65f * static_cast<float>(std::sin(553.0 * angle));
+        float right = n == 0 ? 0.f : std::sin(633.0 * angle) < 0.0 ? -.65f : .65f;
+        engine.process(left, right);
+        if (n >= 2016 && (n - 2016) % 8 == 0)
+        {
+            const auto target = driven[static_cast<std::size_t>((n - 2016) / 8)];
+            error += (right - target) * (right - target);
+            energy += target * target;
+        }
+    }
+    require(std::sqrt(error / energy) < .5, "HP2 K20 bounds driven error at 16 kHz and full resonance");
+}
+
 void testMgBandPassResonantWaveforms()
 {
     Engine engine;
@@ -2540,6 +2598,7 @@ int main()
     testHqLowPassGain();
     testHqResonantWaveforms();
     testK20CutoffRamp();
+    testK20HighPassFeedback();
     testMgBandPassResonantWaveforms();
     testSvfCutoffRamp();
     testSvfHqResonantWaveforms();

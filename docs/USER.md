@@ -417,3 +417,9 @@ Start at low monitor volume. Select HP2 K20 HQ and set Mix to 100%, Cutoff to 7 
 ## High resonance in v0.7.3
 
 Try HP2 K20 HQ at 9 kHz with Resonance above 90%. Keep the monitor volume low and raise the level before APflex. As the input peak rises from about −7 to −4 dBFS, the filter progressively reduces feedback on strong transitions. Each channel responds independently. Turn down the input for the previous response. The change needs no new controls.
+
+## High cutoff at different sample rates in v0.7.4
+
+In HP2 K20 HQ, the highest effective cutoff is 40% of the project sample rate. At 32 kHz the sound stops changing above 12.8 kHz, even if the dial reads 16 kHz. At 44.1 and 48 kHz you can use the full 16 kHz range. Saved dial positions and automation stay intact.
+
+Try a square wave at low monitor volume. Set Resonance near maximum and move Cutoff from 14 to 16 kHz at 48 kHz. The feedback now decreases near the top of the sweep. Stronger input can lower the pitch of the ringing. Existing projects using this part of the range may sound different.

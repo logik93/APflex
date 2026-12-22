@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.4
+
+- Match the sample-rate-dependent cutoff and resonance limits measured in HP2 K20 HQ.
+- Model the shift in ringing frequency under strong drive near the top of the cutoff range.
+- Test high-pass impulses at 32, 44.1 and 48 kHz and a driven square wave at full resonance.
+
 ## v0.7.3
 
 - Adapt HP2 K20 HQ feedback to the input peak above 90% Resonance.

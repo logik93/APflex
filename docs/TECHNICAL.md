@@ -978,3 +978,35 @@ The v0.7.2 grid improved from 72.05% to 77.14% at 0.65 peak and held at 89.09% a
 A second grid uses a 441 Hz saw and a 777 Hz square at eight cutoff frequencies between 2,250 and 15,800 Hz with 92.5%, 97.5% and 100% Resonance. Compare 2,048 stereo frames starting at frames 12,000 and 44,000 at 48 kHz. At 0.42 peak the score held at 70.71%. At 0.85 it rose from 44.89% to 51.55%. Both grids informed tuning.
 
 The 21 high-cutoff level sequences rose from 82.61% to 83.30%. At 16 kHz and full resonance the 0.65 peak window improved from 14.69% to 31.73%, while the complete sequence still scored zero. The full preset bank was not repeated.
+
+## HP2 K20 HQ near the sample-rate limit in v0.7.4
+
+[Engine::updateControl](../src/Engine.cpp) uses a feedback ceiling derived from paired impulse responses. Let f be the requested cutoff, Fs the sample rate and R the resonance fraction.
+
+```
+p = sin(pi * min(f / Fs, 0.4))
+k = 1.98 * R
+feedback = min(k, 1 + 3 * k * (1 - p))
+```
+
+The measured first sample stops changing at 0.4 Fs. In the region where the feedback ceiling applies, the fitted ratio (feedback − 1) / (1 − p) is approximately 5.94 at full resonance. At 16 kHz Cutoff and 48 kHz sampling, the resulting feedback is about 1.796. The usual 16-frame ramp interpolates both targets.
+
+[Filter::processK20HighPass](../src/Engine.cpp) blends in a driven response as p rises from 0.83 to 0.84 and feedback rises from 1 to 1.25. An estimate of excitation uses both state variables. Bounded rational curves lower the integration step and vary feedback with excitation. The original pole remains the basis for normalizing the state limits. These curves are empirical fits to the measured ringing. They are applied globally in this filter mode.
+
+### Reference measurements
+
+The v0.7.1 relative waveform metric is averaged per window. The impulse grid uses opposite stereo impulses of magnitude 0.025 after 512 silent samples. Each score compares 256 frames of the channel difference divided by 0.05. [testK20HighPassFeedback](../tests/EngineTest.cpp) checks three eight-sample responses and the relative error of a driven square at full resonance.
+
+| HP2 K20 HQ dataset | Windows | v0.7.3 | v0.7.4 |
+|---|---:|---:|---:|
+| Impulses at 32, 44.1, 48 and 96 kHz | 414 | 77.70% | 99.83% |
+| Original 48 kHz static grid | 360 | 99.14% | 99.82% |
+| Moving cutoff | 128 | 99.83% | 99.83% |
+| Sine and square | 100 | 83.12% | 87.09% |
+| Saw and square | 48 | 61.13% | 65.90% |
+| High-cutoff level sequences | 21 | 83.30% | 86.04% |
+| White noise and square | 480 | 44.91% | 65.98% |
+
+These checks include tuning data. At 16 kHz and full resonance the 48 kHz impulse score rose from zero to 99.71%. The full level sequence rose from zero to 53.72%. The noise test uses a fixed random input and a square on opposite channels at 32, 44.1, 48 and 88.2 kHz. Compare the last 1,024 frames of each 4,096-frame segment at 0.06, 0.26 and 0.7 peak. Thirteen noise windows declined by more than 0.0001 percentage points. The largest decline was 9.27 points. Eight K20 presets were checked at 97 and 120 BPM. The full bank was not repeated.
+
+A separate two-tone and triangle check used 60 configurations at 44.1, 48 and 96 kHz. The stimulus uses two sines on the left and a triangle on the right, with identical sample sequences at each rate. Measurements cover three amplitudes per configuration (0.1, 0.35 and 0.8), following the noise test window timing. This set did not inform tuning. Mean agreement rose from 82.11% to 91.51% over 180 windows. Of those, 84 improved and 96 were unchanged within 0.0001 percentage points. The unchanged windows include all 60 at 96 kHz, where the tested cutoffs stay below the new correction range.

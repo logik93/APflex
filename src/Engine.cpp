@@ -223,18 +223,33 @@ float Engine::Filter::processK20HighPass(float input, float pole, float feedback
     const auto shape = 1.f - pole * pole;
     const auto knee = interpolate(.45f + .4f * pole * pole, .2f, hot);
     const auto excess = std::max(0.f, band * band - knee * knee);
-    const auto effective = feedback / (1.f + drive * shape * shape * excess);
-    const auto update = band + 2.f * pole * (residual - (2.f - effective * dry) * band);
-    const auto low = s2 + 2.f * pole * band;
-
-    // Retain more headroom for driven resonant signals.
+    auto effective = feedback / (1.f + drive * shape * shape * excess);
     limit = std::max(limit, 1.f + .36f * weight);
-    // Cutoff is capped at 0.45 * sampleRate, so scale stays positive.
+
     const auto scale = std::sqrt(dry * (dry + feedback * pole));
+    // Crossfade into the measured high-cutoff response near the feedback knee.
+    const auto high = std::clamp(std::min((pole - .83f) * 100.f, (feedback - 1.f) * 4.f), 0.f, 1.f);
+    auto step = pole;
+    if (high > 0.f)
+    {
+        // Driven impulses ring at a lower frequency. Estimate the excitation
+        // from both states and bound the fitted frequency and feedback changes.
+        const auto error = residual - pole * band;
+        const auto energy = std::clamp(error * error + shape * band * band - .004f, 0.f, 64.f);
+        const auto squared = energy * energy;
+        const auto shift = energy / (1.f + .42f * energy);
+        step -= high * (.011f + .5f * std::max(0.f, pole - .866f)) * shift;
+        const auto loss = .4f * squared / (1.f + squared);
+        effective = interpolate(effective, std::min(1.98f, feedback + .18f * shift - loss), high);
+        limit = interpolate(limit, 2.6f, high);
+    }
+    const auto update = band + 2.f * step * (residual - (2.f - effective * (1.f - step)) * band);
+    const auto low = s2 + 2.f * step * band;
+    // Use the unshifted pole for both directions of the state transform.
     const auto bandLimit = limit / scale;
     s1 = std::clamp(update, -bandLimit, bandLimit);
     s2 = std::clamp(low + pole * update, -limit, limit) - pole * s1;
-    return dry * (residual - (1.f + effective * pole) * band);
+    return (1.f - step) * (residual - (1.f + effective * step) * band);
 }
 
 float Engine::Filter::process(float input, float g, float k, int type)
@@ -1188,7 +1203,11 @@ void Engine::updateControl()
     {
         // The first impulse sample is 1 - sin(pi * cutoff / sampleRate)
         // at every resonance. The reference ramps this term linearly.
-        retargetHqFilter({std::sin(.5f * angle), 1.98f * resonanceAmount, 0.f});
+        // The impulse response stops moving at 40% of the sample rate.
+        // Above the resonance knee the fitted feedback is 1 + 3*k*(1-p).
+        const auto pole = std::sin(std::min(.5f * angle, static_cast<float>(tau * .2)));
+        const auto k = 1.98f * resonanceAmount;
+        retargetHqFilter({pole, std::min(k, 1.f + 3.f * k * (1.f - pole)), 0.f});
         return;
     }
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
