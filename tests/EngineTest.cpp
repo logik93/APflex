@@ -1301,7 +1301,7 @@ void testK20HighPassFeedback()
     settings.values[filterType] = 28.f;
     settings.values[filterMix] = 100.f;
     settings.values[cutoff] = 16000.f;
-    // Signed stereo impulses after 512 silent samples at the same dial position.
+    // Signed stereo impulses after 512 silent samples.
     const auto check = [&](double sampleRate, float amount, const std::array<float, 8>& expected)
     {
         Engine engine;
@@ -1315,7 +1315,7 @@ void testK20HighPassFeedback()
             float right = -left;
             engine.process(left, right);
             require(std::abs((left - right) / .05f - expected[n]) < .003f,
-                    "HP2 K20 limits feedback and cutoff relative to the sample rate");
+                    "K20 limits feedback and cutoff relative to the sample rate");
         }
     };
     check(48000., 100.f, {.1339852f, -.5929958f, .8122857f, -.2853224f,
@@ -1325,6 +1325,20 @@ void testK20HighPassFeedback()
     check(32000., 95.f, {.0489451f, -.2061099f, .3767290f, -.4429139f,
                          .3945696f, -.2514379f, .0559981f, .1398055f});
 
+    settings.values[filterType] = 16.f;
+    check(48000., 100.f, {-.7499820f, -.7146038f, .7129094f, -.0654897f,
+                          -.6103521f, .7017300f, -.1531185f, -.5079464f});
+    check(32000., 75.f, {-.9045060f, -.2797528f, .4075453f, -.4295948f,
+                         .3478750f, -.1896299f, -.0016145f, .1783805f});
+    settings.values[filterType] = 22.f;
+    check(48000., 100.f, {.1160333f, -.1215460f, -.0992790f, .2198029f,
+                          -.1356123f, -.0673663f, .1997379f, -.1450287f});
+    settings.values[cutoff] = 12020.f;
+    check(48000., 41.f, {.2067212f, -.1026278f, -.2609614f, .1817358f,
+                         .0425129f, -.1135219f, .0347464f, .0404973f});
+
+    settings.values[filterType] = 28.f;
+    settings.values[cutoff] = 16000.f;
     // Sample every eighth frame of the driven 633 Hz square after warm-up.
     constexpr std::array<float, 16> driven {
         -.047973f, -.231705f, .077392f, .119830f, .104242f, .281879f, -.153705f, -.106494f,

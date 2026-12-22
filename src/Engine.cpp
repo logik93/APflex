@@ -207,24 +207,28 @@ Engine::Filter::Outputs Engine::Filter::advance(float input, float g, float k, f
     return {v2, v1};
 }
 
-float Engine::Filter::processK20HighPass(float input, float pole, float feedback, float limit, float release)
+float Engine::Filter::processK20LowOrHighPass(float input, float pole, float feedback, float limit, float release, bool lowPass)
 {
     // Keep both integrator states in the same coordinates across cutoff edits.
     const auto dry = 1.f - pole;
     const auto residual = input - s2;
     const auto band = s1;
-    // A short per-channel peak hold lowers the feedback knee under strong
-    // drive near full resonance. It never multiplies the audio output.
-    inputPeak = std::max(std::abs(input), inputPeak * release);
-    const auto hot = std::clamp((inputPeak - .45f) * 5.f, 0.f, 1.f)
-        * std::clamp((feedback / 1.98f - .9f) * 20.f, 0.f, 1.f);
-    const auto weight = interpolate(std::clamp((.83f - pole) * 12.f, 0.f, 1.f), 1.f, hot);
-    const auto drive = .8f * weight * std::max(0.f, feedback / 1.98f - .6f);
     const auto shape = 1.f - pole * pole;
-    const auto knee = interpolate(.45f + .4f * pole * pole, .2f, hot);
-    const auto excess = std::max(0.f, band * band - knee * knee);
-    auto effective = feedback / (1.f + drive * shape * shape * excess);
-    limit = std::max(limit, 1.f + .36f * weight);
+    auto effective = feedback;
+    if (!lowPass)
+    {
+        // A short per-channel peak hold lowers the feedback knee under strong
+        // drive near full resonance. It never multiplies the audio output.
+        inputPeak = std::max(std::abs(input), inputPeak * release);
+        const auto hot = std::clamp((inputPeak - .45f) * 5.f, 0.f, 1.f)
+            * std::clamp((feedback / 1.98f - .9f) * 20.f, 0.f, 1.f);
+        const auto weight = interpolate(std::clamp((.83f - pole) * 12.f, 0.f, 1.f), 1.f, hot);
+        const auto drive = .8f * weight * std::max(0.f, feedback / 1.98f - .6f);
+        const auto knee = interpolate(.45f + .4f * pole * pole, .2f, hot);
+        const auto excess = std::max(0.f, band * band - knee * knee);
+        effective = feedback / (1.f + drive * shape * shape * excess);
+        limit = std::max(limit, 1.f + .36f * weight);
+    }
 
     const auto scale = std::sqrt(dry * (dry + feedback * pole));
     // Crossfade into the measured high-cutoff response near the feedback knee.
@@ -243,13 +247,14 @@ float Engine::Filter::processK20HighPass(float input, float pole, float feedback
         effective = interpolate(effective, std::min(1.98f, feedback + .18f * shift - loss), high);
         limit = interpolate(limit, 2.6f, high);
     }
-    const auto update = band + 2.f * step * (residual - (2.f - effective * (1.f - step)) * band);
+    const auto delta = step * (residual - (2.f - effective * (1.f - step)) * band);
+    const auto update = band + 2.f * delta;
     const auto low = s2 + 2.f * step * band;
     // Use the unshifted pole for both directions of the state transform.
     const auto bandLimit = limit / scale;
     s1 = std::clamp(update, -bandLimit, bandLimit);
     s2 = std::clamp(low + pole * update, -limit, limit) - pole * s1;
-    return (1.f - step) * (residual - (1.f + effective * step) * band);
+    return lowPass ? -(low + step * delta) : (1.f - step) * (residual - (1.f + effective * step) * band);
 }
 
 float Engine::Filter::process(float input, float g, float k, int type)
@@ -1199,29 +1204,26 @@ void Engine::updateControl()
         retargetHqFilter({pole, loss, 0.f});
         return;
     }
-    if (type == 28)
+    if (isK20Hq(type))
     {
-        // The first impulse sample is 1 - sin(pi * cutoff / sampleRate)
-        // at every resonance. The reference ramps this term linearly.
-        // The impulse response stops moving at 40% of the sample rate.
-        // Above the resonance knee the fitted feedback is 1 + 3*k*(1-p).
+        // All three K20 modes share the measured cutoff and feedback limits.
         const auto pole = std::sin(std::min(.5f * angle, static_cast<float>(tau * .2)));
         const auto k = 1.98f * resonanceAmount;
-        retargetHqFilter({pole, std::min(k, 1.f + 3.f * k * (1.f - pole)), 0.f});
+        const auto feedback = std::min(k, 1.f + 3.f * k * (1.f - pole));
+        if (type != 22)
+            retargetHqFilter({pole, feedback, 0.f});
+        else
+        {
+            // Keep the band-pass state coordinates and coefficient ramps.
+            // This normalization gives a first impulse sample of pole * (1 - pole).
+            filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
+            const auto corner = pole / (1.f - pole);
+            const auto gain = 1.f / std::sqrt(1.f + feedback * corner);
+            retargetHqFilter({corner * gain, (2.f - feedback) * gain, gain});
+        }
         return;
     }
     filterCoefficient = static_cast<float>(std::tan(tau * .5 * modulated / rate));
-    if (isK20Hq(type))
-    {
-        const auto g = filterCoefficient;
-        const auto loss = 1.f - resonanceAmount;
-        const auto poleGain = std::sqrt(1.f + g * g) + g;
-        const auto bandGain = (1.f + .01279f * g * g / (1.f + g * g))
-            / (1.f + resonanceAmount * (poleGain - 1.f + .55f * loss * g * g));
-        // The measured pole and damping both scale with the band-pass readout.
-        retargetHqFilter({g * poleGain * bandGain, (2.f - 1.98f * resonanceAmount) * bandGain, bandGain});
-        return;
-    }
     if (isLadderMode(type))
     {
         // The ladder advances at twice the input rate.
@@ -1306,16 +1308,16 @@ float Engine::processFilter(float input, int channel, int type)
         const auto damping = interpolate(hqStart.damping, hqTarget.damping, fraction);
         if (svf)
             return first.processSvfHq(input, pole, damping, type);
-        if (type == 28)
+        if (type != 22)
         {
-            const auto limit = 1.f + std::clamp((80.f - settings[resonance]) / 20.f, 0.f, 1.f);
-            return first.processK20HighPass(input, pole, damping, limit, peakRelease);
+            const auto limit = type == 16 ? 1.f : 1.f + std::clamp((80.f - settings[resonance]) / 20.f, 0.f, 1.f);
+            return first.processK20LowOrHighPass(input, pole, damping, limit, peakRelease, type == 16);
         }
 
         const auto bandGain = interpolate(hqStart.bandGain, hqTarget.bandGain, fraction);
         // The band-pass state develops level-dependent loss near maximum Resonance at lower Cutoff.
-        const auto drive = type == 22 ? std::clamp((settings[resonance] - 96.f) / 4.f, 0.f, 1.f)
-            * std::clamp((.36f - g) / .18f, 0.f, 1.f) : 0.f;
+        const auto drive = std::clamp((settings[resonance] - 96.f) / 4.f, 0.f, 1.f)
+            * std::clamp((.36f - g) / .18f, 0.f, 1.f);
         const auto [low, band] = first.advance(input, pole, damping, drive > 0.f ? 0.f : 1.f);
         if (drive > 0.f)
         {
@@ -1325,7 +1327,7 @@ float Engine::processFilter(float input, int channel, int type)
             first.s1 = std::clamp(first.s1 - pole * .05f * drive * bp * bp * bp, -bandLimit, bandLimit);
             first.s2 = std::clamp(first.s2 - pole * .021f * drive * low * low * low, -lowLimit, lowLimit);
         }
-        return type == 16 ? -low : bandGain * band;
+        return bandGain * band;
     }
     if (type == 23 || type == 24)
     {

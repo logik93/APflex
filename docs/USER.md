@@ -423,3 +423,9 @@ Try HP2 K20 HQ at 9 kHz with Resonance above 90%. Keep the monitor volume low an
 In HP2 K20 HQ, the highest effective cutoff is 40% of the project sample rate. At 32 kHz the sound stops changing above 12.8 kHz, even if the dial reads 16 kHz. At 44.1 and 48 kHz you can use the full 16 kHz range. Saved dial positions and automation stay intact.
 
 Try a square wave at low monitor volume. Set Resonance near maximum and move Cutoff from 14 to 16 kHz at 48 kHz. The feedback now decreases near the top of the sweep. Stronger input can lower the pitch of the ringing. Existing projects using this part of the range may sound different.
+
+## Low-pass and band-pass K20 filters in v0.7.5
+
+The 40% sample-rate cutoff limit now applies to LP2 K20 HQ and BP2 K20 HQ as well. Automation and saved dial positions stay intact. The loudness and ringing of existing presets may change, especially near maximum Resonance.
+
+To hear the difference, start at low monitor volume, enable the filter and set Mix to 100%. Play a bright chord and sweep Cutoff upward at 90% Resonance. Switch between LP2 K20 HQ and BP2 K20 HQ. Listen for changes in the ringing as you approach the upper end of the sweep.

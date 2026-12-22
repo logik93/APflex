@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.5
+
+- Match the measured cutoff and feedback limits of LP2 K20 HQ and BP2 K20 HQ.
+- Update the low-pass response under strong drive and normalize the band-pass gain.
+- Add impulse regressions at high cutoff and full resonance.
+
 ## v0.7.4
 
 - Match the sample-rate-dependent cutoff and resonance limits measured in HP2 K20 HQ.

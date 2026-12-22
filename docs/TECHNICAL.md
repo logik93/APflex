@@ -1010,3 +1010,30 @@ The v0.7.1 relative waveform metric is averaged per window. The impulse grid use
 These checks include tuning data. At 16 kHz and full resonance the 48 kHz impulse score rose from zero to 99.71%. The full level sequence rose from zero to 53.72%. The noise test uses a fixed random input and a square on opposite channels at 32, 44.1, 48 and 88.2 kHz. Compare the last 1,024 frames of each 4,096-frame segment at 0.06, 0.26 and 0.7 peak. Thirteen noise windows declined by more than 0.0001 percentage points. The largest decline was 9.27 points. Eight K20 presets were checked at 97 and 120 BPM. The full bank was not repeated.
 
 A separate two-tone and triangle check used 60 configurations at 44.1, 48 and 96 kHz. The stimulus uses two sines on the left and a triangle on the right, with identical sample sequences at each rate. Measurements cover three amplitudes per configuration (0.1, 0.35 and 0.8), following the noise test window timing. This set did not inform tuning. Mean agreement rose from 82.11% to 91.51% over 180 windows. Of those, 84 improved and 96 were unchanged within 0.0001 percentage points. The unchanged windows include all 60 at 96 kHz, where the tested cutoffs stay below the new correction range.
+
+## LP2 and BP2 K20 HQ in v0.7.5
+
+[Engine::updateControl](../src/Engine.cpp) now uses the v0.7.4 high-pass pole and feedback ceiling for all K20 modes. The previous low-pass and band-pass approximation drifted at high cutoff. For a unit impulse from rest, with pole p, the measured first output samples are −p² for LP2 and p(1 − p) for BP2.
+
+[Filter::processK20LowOrHighPass](../src/Engine.cpp) shares the two integrator updates and driven frequency shift between LP2 and HP2. LP2 reads the inverted low-pass output and skips the HP2 input peak follower. BP2 retains its own coefficient ramp and low-frequency saturation. For capped feedback k, the band-pass target uses the following normalization.
+
+```
+corner = p / (1 - p)
+gain = 1 / sqrt(1 + k * corner)
+pole target = corner * gain
+damping target = (2 - k) * gain
+```
+
+[Impulse regression tests](../tests/EngineTest.cpp) check both modes at 16 kHz and full resonance, LP2 at 32 kHz sampling and BP2 at 12,020 Hz with 41% Resonance. The paired measurements use the relative waveform score and input conventions described for v0.7.4.
+
+| Measurement | Cases | v0.7.4 | v0.7.5 |
+|---|---:|---:|---:|
+| LP2 impulses | 280 | 81.80% | 99.90% |
+| BP2 impulses | 280 | 80.08% | 99.87% |
+| LP2 noise and square | 336 | 73.46% | 82.27% |
+| BP2 noise and square | 336 | 63.14% | 73.99% |
+| BP2 high-cutoff level sequences | 21 | 65.11% | 69.21% |
+
+The impulse grid covers 32, 44.1, 48 and 96 kHz. The noise grid uses 32, 44.1, 48 and 88.2 kHz. Of 672 noise windows, 495 improved and 168 declined by more than 0.001 percentage points. The largest decline was 5.79 points. At 16 kHz Cutoff and full resonance, the BP2 level sequence rose from zero to 62.59%. All 414 HP2 impulse scores stayed unchanged. These results include tuning data. The full preset bank was not repeated.
+
+The targeted replay used eight K20 programs at 97 and 120 BPM with the same input and seeds. Mean agreement rose from 96.44% to 96.62%. DeepRez and WahBubble gained 1.70 and 1.21 percentage points at 97 BPM. At 120 BPM they lost 0.16 and 0.24 points respectively.
