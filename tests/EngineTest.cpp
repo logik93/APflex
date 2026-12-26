@@ -1736,8 +1736,50 @@ void testXpResonantDecay()
                 energy += target * target;
             }
         }
-        require(std::sqrt(error / energy) < (mode == 2 ? .025 : .01), "XP resonance preserves impulse phase and decay");
+        require(std::sqrt(error / energy) < (mode == 2 ? .002 : .01), "XP resonance preserves impulse phase and decay");
     }
+}
+
+void testXpLowTriangle()
+{
+    // 48 kHz reference capture, 200 Hz triangle after two separated impulses.
+    constexpr std::array<float, 20> reference {
+        .1885831f, -.0797906f, .3266849f, .2889218f, .0928424f, .2459775f,
+        -.3024033f, -.4138747f, -.2279878f, -.3639782f, .2281242f, .4409202f,
+        .2798238f, .4507970f, -.1214977f, -.4080386f, -.2866350f, -.5258161f,
+        -.0136518f, .3295368f
+    };
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 19.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 610.f;
+    settings.values[resonance] = 95.5f;
+    Engine engine;
+    engine.prepare(48000.0);
+    engine.beginBlock(settings, {});
+    double error = 0., energy = 0.;
+    constexpr int start = 16896;
+    for (int n = 0; n < start + 3000; ++n)
+    {
+        float left = n == 512 ? .025f : n == 8704 ? .75f : 0.f;
+        if (n >= start)
+        {
+            const auto phase = ((n - start) % 240) / 240.0;
+            left = static_cast<float>(.116 * (1.0 - 4.0 * std::abs(phase - .5)));
+        }
+        float right = left;
+        engine.process(left, right);
+        const auto offset = n - start - 100;
+        if (offset >= 0 && offset % 151 == 0)
+        {
+            const auto target = reference[static_cast<std::size_t>(offset / 151)];
+            error += (left - target) * (left - target);
+            energy += target * target;
+        }
+    }
+    require(std::sqrt(error / energy) < .035, "LP4 XP retains the driven low-cutoff triangle response");
 }
 
 void testXpLowSweep()
@@ -2657,6 +2699,7 @@ int main()
     testFourthOrderLadderOnset();
     testXpDrivenResonance();
     testXpResonantDecay();
+    testXpLowTriangle();
     testXpLowSweep();
     testXpUpperSweep();
     testXpBandPass4DrivenSine();

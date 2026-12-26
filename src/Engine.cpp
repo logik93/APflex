@@ -359,7 +359,7 @@ double Engine::Ladder::processFourthOrder(float input, double coefficient, doubl
     return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
 }
 
-double Engine::Ladder::processResonantXp(float input, double pole, double resonance, bool bandPass)
+double Engine::Ladder::processResonantXp(float input, double pole, double resonance, bool bandPass, double lowCutoff)
 {
     // Fit the ringing frequency and decay independently of the output tap.
     const auto step = pole * (.9983 + pole * (.026 - .094 * pole));
@@ -369,11 +369,13 @@ double Engine::Ladder::processResonantXp(float input, double pole, double resona
     // At higher cutoff, measured sweeps lose less energy at the input
     // and slow down more within the four integrators.
     const auto upper = std::clamp((pole - .11) / .065, 0.0, 1.0);
-    // Below full resonance the low-pass blend already loses energy in
-    // the parallel ladder. Reduce input saturation at low cutoff.
-    const auto lower = bandPass ? 0.0 : std::clamp((.03 - pole) / .015, 0.0, 1.0)
+    // At low cutoff and below full feedback, the measured decay depends
+    // more on the local integrator levels than on saturation at the input.
+    const auto feedbackRise = std::clamp((resonance - .955) / .045, 0.0, 1.0);
+    const auto low = lowCutoff * (1.0 - feedbackRise * feedbackRise);
+    const auto inputRelief = bandPass ? 0.0 : std::clamp((.03 - pole) / .015, 0.0, 1.0)
         * std::clamp((1.0 - resonance) / .045, 0.0, 1.0);
-    const auto inputDrive = .906 - .55 * (upper + lower);
+    const auto inputDrive = (1.0 - low) * (.906 - .55 * (upper + inputRelief)) + low * .08;
     const auto stageLoss = 1.0 + .40 * upper;
     const auto advanceXp = [&]()
     {
@@ -387,7 +389,10 @@ double Engine::Ladder::processResonantXp(float input, double pole, double resona
             signal = c * source + loss * states[i];
             // Positive quadratic loss slows each integrator under drive.
             const auto difference = source - 1.56 * signal;
-            const auto damping = 1.58 * difference * difference + 3.0 * signal * signal;
+            const auto lossAtFullFeedback = 1.58 * difference * difference + 3.0 * signal * signal;
+            const auto local = source - .75 * signal;
+            const auto lossAtLowCutoff = 2.25 * local * local + 1.1 * signal * signal;
+            const auto damping = (1.0 - low) * lossAtFullFeedback + low * lossAtLowCutoff;
             states[i] += 2.0 * (signal - states[i]) / std::sqrt(1.0 + stageLoss * damping);
             taps[i] = signal;
         }
@@ -1361,7 +1366,11 @@ float Engine::processFilter(float input, int channel, int type)
         // Retain the strong-drive band-pass response across zero crossings.
         ladder.inputPeak = std::max(std::abs(input), ladder.inputPeak * .9995f);
         const auto headroom = type == 25 ? std::clamp((.32f - ladder.inputPeak) / .10f, 0.f, 1.f) : 1.f;
-        const auto weight = headroom * std::clamp((q - 92.5f) / 5.f, 0.f, 1.f)
+        // LP4 reaches the resonant path earlier at low cutoff. The same
+        // taper controls its stage losses so cutoff sweeps stay continuous.
+        const auto lowCutoff = type == 19 ? std::clamp((.08 - g) / .04, 0.0, 1.0) : 0.0;
+        const auto width = static_cast<float>(5.0 - 4.0 * lowCutoff);
+        const auto weight = headroom * std::clamp((q - 92.5f) / width, 0.f, 1.f)
             * std::clamp((.24f - g) / .045f, 0.f, 1.f);
         const auto standard = [&]()
         {
@@ -1374,7 +1383,7 @@ float Engine::processFilter(float input, int channel, int type)
         // Start both responses from the same history and blend the integrators
         // as well as the output while crossing the resonance or cutoff boundary.
         const auto initial = ladder.states;
-        const auto driven = ladder.processResonantXp(input, g, .01 * q, type == 25);
+        const auto driven = ladder.processResonantXp(input, g, .01 * q, type == 25, lowCutoff);
         if (weight >= 1.f)
         {
             ladder.previousInput = input;

@@ -1057,3 +1057,22 @@ Against archived DLL renders, mean waveform agreement across 336 BP2 stereo wind
 The 504 tone and triangle windows retained 95.93% mean agreement. The 21 level sequences retained 92.31%. The 12,020 Hz full-resonance sequence at 48 kHz still scores 0.55%. No full bank rerun.
 
 Scoring channels independently at 44.1 kHz, 9 kHz Cutoff, full Resonance and 0.7 peak input, noise improved from 54.54% to 66.12% and the square wave from 43.79% to 59.00%. Each level uses 4,096 frames with the last 1,024 scored. The square wave uses a phase increment of 911/48000 cycles per sample at every test rate.
+
+## Low-cutoff LP4 XP HQ damping in v0.7.8
+
+[Engine::processFilter](../src/Engine.cpp) blends the two ladder responses and their states. For LP4, define g as the oversampled tangent coefficient and L = clamp((0.08 − g) / 0.04, 0, 1). The blend starts at 92.5% Resonance and spans 5 − 4L percentage points. At low cutoff this brings the resonant path to full weight at 93.5%. The high-cutoff taper is unchanged.
+
+[Engine::Ladder::processResonantXp](../src/Engine.cpp) scales the new damping law by L. Above 95.5% Resonance this contribution fades by a factor of 1 − t², where t rises linearly from zero at 95.5% to one at full Resonance. At full contribution, the input saturation coefficient is 0.08. Each integrator with input x and output y uses a loss term of 2.25(x − 0.75y)² + 1.1y². Both terms are nonnegative. This slows the state update under drive. BP4 sets L to zero. No preset identifier enters the calculation.
+
+[EngineTest.cpp](../tests/EngineTest.cpp) checks the impulse decay and a 200 Hz triangle at 610 Hz Cutoff and 95.5% Resonance. Across 180 isolated LP4 windows at 48 kHz, mean agreement rose from 87.962% to 88.627%. At a threshold of 0.00001 percentage points, 49 improved, 120 were unchanged and 11 declined. The largest loss was 1.63 points on a loud impulse at 80 Hz Cutoff. These comparisons include tuning data.
+
+A second black-box run captured 50 settings from the original DLL at 48 kHz. Ten cutoff values from 106 to 2300 Hz were paired with five resonance values from 93.5% to 97.4%. Each recording includes two impulses, a triangle, uniform noise, a sine sweep and a square wave. This set informed the final resonance transition. Across the 300 windows, agreement rose from 91.831% to 96.588%. There were 258 improvements and 42 declines. The largest decline was 2.86 points on a sweep at 727 Hz Cutoff and 96.5% Resonance.
+
+| Program | 97 BPM, v0.7.7 → v0.7.8 | 120 BPM, v0.7.7 → v0.7.8 |
+|---|---:|---:|
+| HollowHills | 94.27 → 98.71% | 80.77 → 97.17% |
+| PonicBlurp | 98.08 → 99.16% | 96.26 → 98.84% |
+| DrippySpace | 98.96 → 99.61% | 99.25 → 99.68% |
+| FiltrPlucks | 97.13 → 97.75% | 98.68 → 98.87% |
+
+The full bank mean increased from 99.4145% to 99.4389%. The remaining 538 programs had unchanged scores at both tempos. For each of 542 programs, the test compares 4,096 stereo frames sampled every 32 frames from a 131,072-frame render at 48 kHz against archived reference output. Each tempo uses its own input fixture. Random modulation uses the recorded seeds. The score is 100 × max(0, 1 − ‖output − reference‖₂ / ‖reference‖₂). It measures agreement on those fixtures and cannot predict every input or host.

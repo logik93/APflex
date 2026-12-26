@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.8
+
+- Improve LP4 XP HQ ringing at low cutoff and high resonance, including HollowHills, PonicBlurp and DrippySpace.
+- Tighten the impulse decay check and add a driven triangle regression at 610 Hz.
+
 ## v0.7.7
 
 - Delay internal limiting in BP2 K20 HQ near full resonance to improve the driven response around 9 kHz.

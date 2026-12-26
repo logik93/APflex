@@ -437,3 +437,7 @@ Start with low monitor volume. Select BP2 K20 HQ, set Mix to 100% and play a bri
 ## BP2 K20 HQ in v0.7.7
 
 At full Resonance, try a bright signal with Cutoff around 9 kHz. The band-pass filter now lets stronger peaks through before limiting its internal states. Check the output level when reopening a project that uses these settings.
+
+## LP4 XP HQ in v0.7.8
+
+Load HollowHills, set your project to 120 BPM and play a short rhythmic phrase. Listen to the pitch and decay of the ringing as the filter moves. LP4 XP HQ now responds differently to signal level at low Cutoff and high Resonance. The same change applies to your own patches, including saved projects. Your parameter values and automation stay intact.
