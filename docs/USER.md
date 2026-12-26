@@ -429,3 +429,7 @@ Try a square wave at low monitor volume. Set Resonance near maximum and move Cut
 The 40% sample-rate cutoff limit now applies to LP2 K20 HQ and BP2 K20 HQ as well. Automation and saved dial positions stay intact. The loudness and ringing of existing presets may change, especially near maximum Resonance.
 
 To hear the difference, start at low monitor volume, enable the filter and set Mix to 100%. Play a bright chord and sweep Cutoff upward at 90% Resonance. Switch between LP2 K20 HQ and BP2 K20 HQ. Listen for changes in the ringing as you approach the upper end of the sweep.
+
+## BP2 K20 HQ on strong signals in v0.7.6
+
+Start with low monitor volume. Select BP2 K20 HQ, set Mix to 100% and play a bright square wave. With Resonance at 90%, sweep Cutoff from 8 to 16 kHz. Strong transitions now have more room to ring before the filter limits its internal signal. If a saved session sounds louder, reduce the input level before the effect. Your saved settings and automation stay intact.

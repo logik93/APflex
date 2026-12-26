@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.6
+
+- Give BP2 K20 HQ more internal headroom on strong signals while preserving the tighter limits near full feedback.
+- Add a driven 633 Hz square-wave regression at 16 kHz Cutoff and 90% Resonance.
+
 ## v0.7.5
 
 - Match the measured cutoff and feedback limits of LP2 K20 HQ and BP2 K20 HQ.

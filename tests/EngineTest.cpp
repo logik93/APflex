@@ -1285,6 +1285,13 @@ void testK20CutoffRamp()
                     .18f, "HP2 K20 controls driven ringing at full resonance");
 
     settings.values[filterType] = 22.f;
+    settings.values[cutoff] = 16000.f;
+    settings.values[resonance] = 90.f;
+    checkDrivenWave(std::array {2016, 2024, 2032, 2040, 2048, 2056, 2064, 2072,
+                                2080, 2088, 2096, 2104, 2112, 2120, 2128, 2136},
+                    std::array {-.11064f, .02455f, .06192f, -.01927f, .11822f, -.06221f, -.06184f, .04185f,
+                                .03266f, .10591f, .04960f, -.06722f, -.02306f, .04084f, -.02245f, .09171f},
+                    .02f, "BP2 K20 preserves driven square transitions at 16 kHz and 90% resonance");
     settings.values[cutoff] = 80.f - 3980.f * std::log10(.5f);
     settings.values[resonance] = 100.f;
     // Measured driven band-pass response at maximum Resonance and 1,278 Hz Cutoff.

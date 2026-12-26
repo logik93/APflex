@@ -1316,18 +1316,22 @@ float Engine::processFilter(float input, int channel, int type)
 
         const auto bandGain = interpolate(hqStart.bandGain, hqTarget.bandGain, fraction);
         // The band-pass state develops level-dependent loss near maximum Resonance at lower Cutoff.
-        const auto drive = std::clamp((settings[resonance] - 96.f) / 4.f, 0.f, 1.f)
-            * std::clamp((.36f - g) / .18f, 0.f, 1.f);
-        const auto [low, band] = first.advance(input, pole, damping, drive > 0.f ? 0.f : 1.f);
-        if (drive > 0.f)
-        {
-            const auto bp = bandGain * band;
-            const auto bandLimit = 1.f + .34f * drive;
-            const auto lowLimit = 1.f + .59f * drive;
-            first.s1 = std::clamp(first.s1 - pole * .05f * drive * bp * bp * bp, -bandLimit, bandLimit);
-            first.s2 = std::clamp(first.s2 - pole * .021f * drive * low * low * low, -lowLimit, lowLimit);
-        }
-        return bandGain * band;
+        const auto lowCutoff = std::clamp((.36f - g) / .18f, 0.f, 1.f);
+        const auto drive = std::clamp((settings[resonance] - 96.f) / 4.f, 0.f, 1.f) * lowCutoff;
+        const auto [low, band] = first.advance(input, pole, damping);
+        const auto bp = bandGain * band;
+        const auto margin = 4.f * (1.f - .01f * settings[resonance]);
+        // Preserve the tighter limits when high cutoff and full feedback coincide.
+        const auto feedback = 2.f - damping / bandGain;
+        const auto tight = std::clamp((feedback - 1.81f) * 12.5f, 0.f, 1.f)
+            * std::clamp((g - .65f) * 3.f, 0.f, 1.f);
+        const auto headroom = std::min(3.f, 1.3f + std::min(.75f * g, 1.f) + margin);
+        const auto blend = (1.f - lowCutoff) * (1.f - tight);
+        const auto bandLimit = interpolate(1.f + .34f * drive, headroom, blend);
+        const auto lowLimit = interpolate(1.f + .59f * drive, std::min(3.f, 2.f + margin), blend);
+        first.s1 = std::clamp(first.s1 - pole * .05f * drive * bp * bp * bp, -bandLimit, bandLimit);
+        first.s2 = std::clamp(first.s2 - pole * .021f * drive * low * low * low, -lowLimit, lowLimit);
+        return bp;
     }
     if (type == 23 || type == 24)
     {

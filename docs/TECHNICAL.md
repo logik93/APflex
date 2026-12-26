@@ -1037,3 +1037,13 @@ damping target = (2 - k) * gain
 The impulse grid covers 32, 44.1, 48 and 96 kHz. The noise grid uses 32, 44.1, 48 and 88.2 kHz. Of 672 noise windows, 495 improved and 168 declined by more than 0.001 percentage points. The largest decline was 5.79 points. At 16 kHz Cutoff and full resonance, the BP2 level sequence rose from zero to 62.59%. All 414 HP2 impulse scores stayed unchanged. These results include tuning data. The full preset bank was not repeated.
 
 The targeted replay used eight K20 programs at 97 and 120 BPM with the same input and seeds. Mean agreement rose from 96.44% to 96.62%. DeepRez and WahBubble gained 1.70 and 1.21 percentage points at 97 BPM. At 120 BPM they lost 0.16 and 0.24 points respectively.
+
+## BP2 K20 HQ headroom in v0.7.6
+
+[Engine::processFilter](../src/Engine.cpp) previously clamped both integrator states to ±1 outside the low-cutoff drive region. The resulting loss of ringing was most apparent after square-wave transitions. BP2 now advances the integrators without clipping, applies the existing cubic loss, then clamps the two states separately. Limits depend on cutoff and resonance and never exceed ±3. The feedback estimate uses the interpolated coefficient ratio `2 - damping / bandGain`. As feedback rises from 1.81 to 1.89 at high cutoff, the limits return toward ±1. The thresholds are empirical and apply across presets. The small-signal coefficient targets are unchanged.
+
+[testK20CutoffRamp](../tests/EngineTest.cpp) checks 16 samples of the 633 Hz square at 0.65 peak, 16 kHz Cutoff and 90% Resonance. This regression fails on v0.7.5. The 21 high-cutoff level sequences improved from 69.21% to 92.31% on average. At 16 kHz and maximum resonance the score rose from 62.59% to 89.00%. At 12,020 Hz and maximum resonance the score remains only 0.55%.
+
+Using the v0.7.5 noise grid, BP2 rose from 73.99% to 82.64%. Of 336 windows, 131 improved and 10 declined by more than 0.001 percentage points. The largest decline was 1.14 points. These measurements informed tuning. All 560 low-pass and band-pass impulse scores stayed unchanged.
+
+The original low-cutoff limits remain active for prewarped cutoff g at or below 0.18. The new headroom fades in up to g = 0.36. This transition protects low-cutoff ringing. A second check uses two tones and a triangle at three amplitudes across 168 configurations at 32, 44.1, 48 and 96 kHz. This check informed the transition. Mean agreement rose from 94.62% to 95.93%. With a threshold of 0.001 percentage points, 49 windows improved and 455 stayed unchanged.
