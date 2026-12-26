@@ -1047,3 +1047,13 @@ The targeted replay used eight K20 programs at 97 and 120 BPM with the same inpu
 Using the v0.7.5 noise grid, BP2 rose from 73.99% to 82.64%. Of 336 windows, 131 improved and 10 declined by more than 0.001 percentage points. The largest decline was 1.14 points. These measurements informed tuning. All 560 low-pass and band-pass impulse scores stayed unchanged.
 
 The original low-cutoff limits remain active for prewarped cutoff g at or below 0.18. The new headroom fades in up to g = 0.36. This transition protects low-cutoff ringing. A second check uses two tones and a triangle at three amplitudes across 168 configurations at 32, 44.1, 48 and 96 kHz. This check informed the transition. Mean agreement rose from 94.62% to 95.93%. With a threshold of 0.001 percentage points, 49 windows improved and 455 stayed unchanged.
+
+## BP2 K20 HQ limiting in v0.7.7
+
+In [Engine::processFilter](../src/Engine.cpp), the high-feedback limiting transition now spans g = 0.85 to 1.0, where g = tan(pi × Cutoff / sample rate). This delays the reduction in headroom without changing the linear transfer function. The adjustment applies across presets.
+
+Against archived DLL renders, mean waveform agreement across 336 BP2 stereo windows (uniform noise on the left and a square wave on the right) increased from 82.64% to 82.71%. At 9 kHz and full resonance, the strongest stereo window improved from 49.79% to 62.99% at 44.1 kHz and from 73.58% to 75.15% at 48 kHz. Three windows improved and one declined by 0.36 percentage points at a 0.001-point threshold. These data informed tuning.
+
+The 504 tone and triangle windows retained 95.93% mean agreement. The 21 level sequences retained 92.31%. The 12,020 Hz full-resonance sequence at 48 kHz still scores 0.55%. No full bank rerun.
+
+Scoring channels independently at 44.1 kHz, 9 kHz Cutoff, full Resonance and 0.7 peak input, noise improved from 54.54% to 66.12% and the square wave from 43.79% to 59.00%. Each level uses 4,096 frames with the last 1,024 scored. The square wave uses a phase increment of 911/48000 cycles per sample at every test rate.

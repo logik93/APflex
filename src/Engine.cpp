@@ -1324,7 +1324,7 @@ float Engine::processFilter(float input, int channel, int type)
         // Preserve the tighter limits when high cutoff and full feedback coincide.
         const auto feedback = 2.f - damping / bandGain;
         const auto tight = std::clamp((feedback - 1.81f) * 12.5f, 0.f, 1.f)
-            * std::clamp((g - .65f) * 3.f, 0.f, 1.f);
+            * std::clamp((g - .85f) * (1.f / .15f), 0.f, 1.f);
         const auto headroom = std::min(3.f, 1.3f + std::min(.75f * g, 1.f) + margin);
         const auto blend = (1.f - lowCutoff) * (1.f - tight);
         const auto bandLimit = interpolate(1.f + .34f * drive, headroom, blend);

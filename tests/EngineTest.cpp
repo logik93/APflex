@@ -1344,6 +1344,36 @@ void testK20HighPassFeedback()
     check(48000., 41.f, {.2067212f, -.1026278f, -.2609614f, .1817358f,
                          .0425129f, -.1135219f, .0347464f, .0404973f});
 
+    // Reference square channel, every 32nd frame of the last 1024 at peak 0.7.
+    {
+        constexpr std::array<float, 32> reference {
+            0.4908897f, -0.6444105f, -0.2048931f, 0.7633718f, -0.4450394f, 0.0140778f, 0.5359317f, -0.4081928f,
+            -0.3954016f, 0.5415301f, -0.4051565f, -0.2333342f, 0.7353221f, -0.0139630f, -0.4909715f, 0.6444559f,
+            0.3999456f, -0.8257753f, 0.4042309f, 0.2833034f, -0.6733582f, -0.0994169f, 0.6737316f, -0.6477114f,
+            0.0119346f, 0.4897855f, -0.7810040f, -0.0559746f, 0.5440373f, -0.6514372f, -0.4005939f, 0.8261552f
+        };
+        Engine bp;
+        bp.prepare(44100.);
+        settings.values[cutoff] = 9000.f;
+        settings.values[resonance] = 100.f;
+        bp.beginBlock(settings, {});
+        double squaredError = 0., power = 0.;
+        for (int n = 0; n < 12288; ++n)
+        {
+            const int phase = ((n % 4096) * 911) % 48000;
+            const float peak = n < 4096 ? .06f : n < 8192 ? .26f : .7f;
+            float left = 0.f, right = phase == 0 ? 0.f : phase < 24000 ? peak : -peak;
+            bp.process(left, right);
+            if (n >= 11264 && n % 32 == 0)
+            {
+                const auto target = reference[static_cast<std::size_t>((n - 11264) / 32)];
+                squaredError += (right - target) * (right - target);
+                power += target * target;
+            }
+        }
+        require(std::sqrt(squaredError / power) < .5, "BP2 K20 retains driven square peaks at 9 kHz");
+    }
+
     settings.values[filterType] = 28.f;
     settings.values[cutoff] = 16000.f;
     // Sample every eighth frame of the driven 633 Hz square after warm-up.

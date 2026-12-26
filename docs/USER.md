@@ -433,3 +433,7 @@ To hear the difference, start at low monitor volume, enable the filter and set M
 ## BP2 K20 HQ on strong signals in v0.7.6
 
 Start with low monitor volume. Select BP2 K20 HQ, set Mix to 100% and play a bright square wave. With Resonance at 90%, sweep Cutoff from 8 to 16 kHz. Strong transitions now have more room to ring before the filter limits its internal signal. If a saved session sounds louder, reduce the input level before the effect. Your saved settings and automation stay intact.
+
+## BP2 K20 HQ in v0.7.7
+
+At full Resonance, try a bright signal with Cutoff around 9 kHz. The band-pass filter now lets stronger peaks through before limiting its internal states. Check the output level when reopening a project that uses these settings.
