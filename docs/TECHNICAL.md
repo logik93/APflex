@@ -1126,3 +1126,34 @@ The first two sets use quiet and loud impulses, triangle, uniform noise, a sine 
 For each Glassworks configuration we recorded four new DLL runs per tempo. Each APflex version used the same creation-time seed as the corresponding DLL render. Seeds differ between configurations. The complete preset improved in all eight runs, with scores ranging from 73.76% to 96.14%. These results show the remaining dependence on the random modulation sequence.
 
 The separate 542-program comparison uses stored DLL references at 48 kHz and matched seeds for random LFOs. Each render contributes 4096 stereo samples taken every 32 frames. The score is `100 × max(0, 1 − RMS(error) / RMS(reference))`. The two Glassworks bank renders informed tuning. Their scores rose from 88.26% to 92.96% at 97 BPM and from 93.12% to 95.30% at 120 BPM. The other 541 program scores were unchanged. The mean across both tempos rose from 99.4435% to 99.4498%. This measures waveform agreement for these inputs and seeds only.
+
+## Driven LP2 K20 HQ in v0.8.2
+
+The reference LP2 rings more slowly under drive, loses energy before the internal peak limit and allows a larger peak than the previous fixed limit. [Filter::processK20LowOrHighPass](../src/Engine.cpp) uses the band integrator to adjust the pole step and feedback inside the existing loop. The initial pole, state coordinates and wet tap remain unchanged. The calculation uses no preset identity, random draws, new state or allocation.
+
+For pole `p` and normalized feedback `r = feedback / 1.98`, the LP2 weight is `w = clamp(min((0.4 − p) / 0.13, (r − 0.8) / 0.12), 0, 1)`. Let `s = min(band², 2)` and `e = s × clamp((s − 0.01) / 0.03, 0, 1)`. The step becomes `p × (1 − 0.007 × w × e)`. The feedback reduction is `w × e × (0.006 + 0.035 × e + 0.02 × e²)` and the state limit rises to `1 + 0.24 × w`. The bound on energy keeps the step positive through abrupt edits. Below a band magnitude of 0.1 the nonlinear correction is zero.
+
+### Signal comparisons
+
+The first two sets use opposite-polarity stereo inputs and compare half the channel difference to reject the DLL's shared idle signal. Each setting contributes six 8192-frame windows containing a sine, triangle, uniform noise, sine sweep, square and saw. Each waveform runs for 7168 frames with 512 frames of silence on either side. The additional set uses different levels, frequencies, noise and cutoff settings. The score for each window is `100 × max(0, 1 − RMS(error) / RMS(reference))`.
+
+| LP2 K20 HQ test | Windows | v0.8.1 | v0.8.2 |
+|---|---:|---:|---:|
+| Calibration, 48 kHz | 252 | 98.36% | 99.35% |
+| Additional, 32, 44.1, 88.2 and 96 kHz | 288 | 97.95% | 99.28% |
+| Previous stereo noise and square grid | 336 | 82.27% | 83.11% |
+| Previous impulse grid | 280 | 99.90% | 99.90% |
+
+Across the first 540 windows, 365 improved and four declined by more than 0.001 percentage points. All four declines were saw waves. The largest was 1.21 points at 96 kHz, 720 Hz Cutoff and full Resonance. The separate noise and square grid had two declines over 0.001 points, the largest 0.24 points.
+
+[The sweep regression](../tests/EngineTest.cpp) checks 20 samples around the resonant peak of a 60–7060 Hz linear sweep at 48 kHz, 4100 Hz Cutoff, full Resonance and 0.13 input peak. Relative RMS error fell from 17.29% to 3.90% with a 6% tolerance. A separate burst test covered 702 combinations of rate, cutoff and resonance. All outputs stayed finite. At the three lowest cutoff settings and 98–100% Resonance, the final 1024 samples after four seconds of silence stayed below 0.000001 at all six rates.
+
+### Bad Sci-Fi and the flanger feedback loop
+
+A stage comparison used 24 configurations at each of 97 and 120 BPM. At 97 BPM the reference minus APflex mean after LP2 and Xcita was about −0.000064. Adding Flanger increased its magnitude to about 0.000647. With Flanger alone after pan and gate the score exceeded 99.97%. The shared history accumulates the reference filter's DC offset at high Feedback. APflex deliberately leaves silent input silent.
+
+In the stored bank references, the squared mean error accounts for about 98% of the mean squared error for Bad Sci-Fi at both tempos. For diagnosis only, subtracting each channel's mean from each render gives 98.45% at 97 BPM and 99.10% at 120 BPM. The published bank comparison keeps the original unadjusted scores of 89.13% and 93.60%.
+
+A separate, louder Bad Sci-Fi input at 97 BPM activates the new damping. Across all 131072 stereo frames the score improved from 92.50% to 94.95%. The largest absolute sample fell from 0.398 to 0.367, compared with 0.368 in the reference.
+
+Repeating all 542 programs at 97 and 120 BPM with the existing input signals and matched random seeds gave the same 1084 individual scores as v0.8.1. The bank mean remains 99.4498%.

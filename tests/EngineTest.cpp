@@ -1301,6 +1301,46 @@ void testK20CutoffRamp()
                     .065f, "BP2 K20 follows the measured driven response at maximum Resonance");
 }
 
+void testK20LowPassSweep()
+{
+    // Opposite-polarity inputs cancel the reference's shared idle signal.
+    // These samples span the peak of a 60–7060 Hz sweep at 48 kHz.
+    constexpr std::array<float, 20> reference {
+        .8241415f, -.7649409f, -.9056672f, .6123544f, 1.1087652f,
+        -.1896620f, -1.1843121f, -.5276306f, .7483109f, 1.1617508f,
+        .2831075f, -.7812234f, -1.1533312f, -.5597819f, .3528754f,
+        .9743018f, 1.0175447f, .5462469f, -.0723023f, -.5548880f
+    };
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 16.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 4100.f;
+    settings.values[resonance] = 100.f;
+    Engine engine;
+    engine.prepare(48000.0);
+    engine.beginBlock(settings, {});
+    double energy = 0., error = 0.;
+    std::size_t sample = 0;
+    for (int n = 0; sample < reference.size(); ++n)
+    {
+        const double seconds = n / 48000.0;
+        const double cycles = seconds * (60.0 + 3500.0 * n / 7167.0);
+        float left = static_cast<float>(.13 * std::sin(6.283185307179586 * cycles));
+        float right = -left;
+        engine.process(left, right);
+        if (n >= 4060 && (n - 4060) % 21 == 0)
+        {
+            const double target = reference[sample++];
+            const double difference = .5 * (left - right) - target;
+            energy += target * target;
+            error += difference * difference;
+        }
+    }
+    require(std::sqrt(error / energy) < .06, "LP2 K20 follows the driven sweep at full Resonance");
+}
+
 void testK20HighPassFeedback()
 {
     auto settings = initPreset();
@@ -2759,6 +2799,7 @@ int main()
     testHqLowPassGain();
     testHqResonantWaveforms();
     testK20CutoffRamp();
+    testK20LowPassSweep();
     testK20HighPassFeedback();
     testMgBandPassResonantWaveforms();
     testSvfCutoffRamp();

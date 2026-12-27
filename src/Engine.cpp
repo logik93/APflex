@@ -256,6 +256,20 @@ float Engine::Filter::processK20LowOrHighPass(float input, float pole, float fee
     // Crossfade into the measured high-cutoff response near the feedback knee.
     const auto high = std::clamp(std::min((pole - .83f) * 100.f, (feedback - 1.f) * 4.f), 0.f, 1.f);
     auto step = pole;
+    if (lowPass && pole < .4f && feedback > .8f * 1.98f)
+    {
+        // At low cutoff the driven LP2 resonance slows and loses energy
+        // before the integrators reach their peak limits.
+        const auto cutoffBlend = (.4f - pole) / .13f;
+        const auto resonanceBlend = (feedback / 1.98f - .8f) / .12f;
+        const auto amount = std::clamp(std::min(cutoffBlend, resonanceBlend), 0.f, 1.f);
+        // Keep small signals linear and bound the loss during cutoff edits.
+        const auto squared = std::min(band * band, 2.f);
+        const auto energy = squared * std::clamp((squared - .01f) / .03f, 0.f, 1.f);
+        step -= amount * pole * .007f * energy;
+        effective -= amount * energy * (.006f + energy * (.035f + .02f * energy));
+        limit += .24f * amount;
+    }
     if (high > 0.f)
     {
         // Driven impulses ring at a lower frequency. Estimate the excitation

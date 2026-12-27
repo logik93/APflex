@@ -457,3 +457,9 @@ The reference filter produces a low noise floor even on silent input. APflex acc
 Load Glassworks and play a sustained, harmonically rich note at a moderate level. Listen to the ringing as the filter sweeps down. Switch off Stereo Delay and Reverb to hear the filter on its own. Random Square can give you a different sequence each time you open the plug-in.
 
 The change applies to any BP4 XP HQ patch above 95.5% Resonance. It is strongest at full Resonance and low Cutoff. For a repeatable comparison, switch off Filter Mod, set Cutoff to 610 Hz and play a quiet 200 Hz triangle. Start with the monitor level down because the filter can produce large peaks. Existing projects need no conversion.
+
+## LP2 K20 HQ in v0.8.2
+
+Try Bad Sci-Fi with a sustained saw wave. Turn down your monitors, then switch off Flanger, Stereo Delay and Reverb. Listen to the ringing as you raise the input level. The change is most audible at high Resonance when the filter sweeps through a strong harmonic. Compare at the same input level, since the filter now responds differently to louder signals.
+
+The adjustment starts above 80% Resonance and reaches full strength from 92% at low Cutoff. The reference effect also produces a small DC offset that Flanger can amplify. APflex leaves that offset out. If you compare recordings, check the DC level separately before judging the sound.

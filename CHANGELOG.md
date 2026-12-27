@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.2
+
+- Refine LP2 K20 HQ damping, frequency and headroom for strong signals at low Cutoff above 80% Resonance. Quiet signals retain the previous response.
+- Add a driven sweep regression and document how the reference filter's DC offset affects Bad Sci-Fi. The audio path stays silent at rest. Existing controls, presets and automation remain compatible.
+
 ## v0.8.1
 
 - Refine BP4 XP HQ damping at low cutoff above 95.5% Resonance. The correction follows the filter settings in any project, including Glassworks.
