@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "Engine.h"
+#include "LegacyRandom.h"
 #include "Presets.h"
 
 #include <cmath>
@@ -2504,6 +2505,22 @@ void testRandomPanControlRamp()
     }
 }
 
+void testLegacyRandom()
+{
+    std::uint32_t state = 1;
+    for (const auto expected : {41u, 18467u, 6334u, 26500u, 19169u})
+        require(nextLegacyDraw(state) == expected, "Windows rand sequence");
+#if defined(_MSC_VER)
+    for (auto seed : {0u, 1u, 2u, 0xffffffffu})
+    {
+        std::srand(seed);
+        state = seed;
+        for (int i = 0; i < 4096; ++i)
+            require(nextLegacyDraw(state) == static_cast<unsigned>(std::rand()), "Windows CRT parity");
+    }
+#endif
+}
+
 void testSeededRandomPanBoundaries()
 {
     // At nominal half-cycle boundaries the next draw can already be in the
@@ -2718,6 +2735,7 @@ int main()
     testModesAndBypass();
     testInvertedLfos();
     testRandomPanControlRamp();
+    testLegacyRandom();
     testSeededRandomPanBoundaries();
     testSeededRandomPanTransport();
     testFilterModCutoffFloor();

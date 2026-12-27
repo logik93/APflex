@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "Engine.h"
+#include "LegacyRandom.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1130,8 +1131,7 @@ void Engine::updateRandomLfo(RandomLfo& lfo, int shape, double phase, Param sync
     if (segment > std::floor(2.0 * lfo.phase + tolerance))
     {
         lfo.previous = lfo.next;
-        randomState = 214013u * randomState + 2531011u;
-        const auto draw = (randomState >> 16) & 32767u;
+        const auto draw = nextLegacyDraw(randomState);
         lfo.next = polarity * (1.f - 2.f * static_cast<float>(draw) / 32767.f);
     }
     lfo.phase = synced ? wrap(end) : end;

@@ -1076,3 +1076,11 @@ A second black-box run captured 50 settings from the original DLL at 48 kHz. Ten
 | FiltrPlucks | 97.13 → 97.75% | 98.68 → 98.87% |
 
 The full bank mean increased from 99.4145% to 99.4389%. The remaining 538 programs had unchanged scores at both tempos. For each of 542 programs, the test compares 4,096 stereo frames sampled every 32 frames from a 131,072-frame render at 48 kHz against archived reference output. Each tempo uses its own input fixture. Random modulation uses the recorded seeds. The score is 100 × max(0, 1 − ‖output − reference‖₂ / ‖reference‖₂). It measures agreement on those fixtures and cannot predict every input or host.
+
+## Windows random sequence in v0.7.9
+
+[LegacyRandom.h](../src/LegacyRandom.h) advances the existing instance-local 32-bit state. [testLegacyRandom](../tests/EngineTest.cpp) checks five known values on every platform and compares 4,096 consecutive draws for each of four seeds against the Windows runtime on MSVC. Only the test executable calls the runtime generator.
+
+A separate Windows VST2 probe under Wine called srand before construction and again before processing. Across 32 silent renders at 48 kHz, the next host rand() value was always the first expected draw (41 for seed 1 and 45 for seed 2). For HP2 K20 HQ at 41% resonance, each of the two seeds produced eight distinct stereo buffers in the first 16 trials. Seeding the host CRT did not synchronize the noise. This experiment cannot exclude a private generator or a separate runtime inside the reference plug-in.
+
+An offline prototype added a shared uniform signal of ±0.0001 before HP2 K20 HQ. Over seeds 1 through 8, Stutterer averaged 94.64% at 97 BPM and 85.19% at 120 BPM. With the generator off the scores were 96.22% and 84.28%. The prototype was discarded. All 1,084 bank scores matched v0.7.8.

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.9
+
+- Isolate the per-instance Windows-compatible random draw and check 16,384 values against the Windows CRT in MSVC builds.
+- Document the K20 silence test. Audio settings and preset behavior are unchanged.
+
 ## v0.7.8
 
 - Improve LP4 XP HQ ringing at low cutoff and high resonance, including HollowHills, PonicBlurp and DrippySpace.
