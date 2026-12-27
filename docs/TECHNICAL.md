@@ -1084,3 +1084,22 @@ The full bank mean increased from 99.4145% to 99.4389%. The remaining 538 progra
 A separate Windows VST2 probe under Wine called srand before construction and again before processing. Across 32 silent renders at 48 kHz, the next host rand() value was always the first expected draw (41 for seed 1 and 45 for seed 2). For HP2 K20 HQ at 41% resonance, each of the two seeds produced eight distinct stereo buffers in the first 16 trials. Seeding the host CRT did not synchronize the noise. This experiment cannot exclude a private generator or a separate runtime inside the reference plug-in.
 
 An offline prototype added a shared uniform signal of ±0.0001 before HP2 K20 HQ. Over seeds 1 through 8, Stutterer averaged 94.64% at 97 BPM and 85.19% at 120 BPM. With the generator off the scores were 96.22% and 84.28%. The prototype was discarded. All 1,084 bank scores matched v0.7.8.
+
+## HP2 K20 HQ and the linked Xcita detector in v0.8.0
+
+The reference HP2 K20 HQ produces the same disturbance in both channels. The shared Xcita detector sums the channels, so the disturbance affects its gain even when the signal of interest is mostly in the stereo difference. Tests of a slower detector across all filters reduced agreement on other programs. The correction therefore applies only to the measured HP2 K20 HQ path, independently of preset identity.
+
+[hp2ExciterTarget in Engine.cpp](../src/Engine.cpp) integrates the usual detector update over a uniform bipolar disturbance. The target is the absolute sum of the two boosted high-pass outputs divided by 0.006. At full wet the normalized half-width is 0.1, giving an RMS of about 0.058, consistent with the measured 48 kHz response at 41% Resonance. The half-width scales linearly with filter Mix. A dry or disabled filter uses the original update.
+
+For a target m, half-width w and envelope limits L and H, the new value is the average of clamp(abs(m + u), L, H) for u between −w and w. The helper adds the two ramp areas and the saturated portions above L. This is a deterministic approximation of one update. It does not reconstruct the original noise sequence, consume random draws or inject audio. [testHp2ExciterDetector](../tests/EngineTest.cpp) checks digital silence and stereo difference peaks with 200 and 300 Hz triangles at 48 kHz.
+
+The original DLL was rendered 76 times across 17 configurations. Each configuration includes a filter-only pass and three or four Xcita passes. Each score compares a 49,152-frame APflex render against the mean of the corresponding Xcita waveforms. The five 48 kHz HP2 settings informed tuning. The nine additional settings use different waveforms, cutoff and resonance values, including 50% filter Mix.
+
+| Measurement | Settings | v0.7.9 | v0.8.0 |
+|---|---:|---:|---:|
+| HP2 at 48 kHz | 5 | 91.90% | 98.20% |
+| HP2 at 32, 44.1 and 96 kHz | 9 | 94.13% | 97.59% |
+
+All 14 HP2 scores increased. The three control scores with no filter, LP2 K20 HQ and BP2 K20 HQ were unchanged. The separate full bank uses single reference renders, so the two sets of percentages are not directly comparable.
+
+Across the 542-program bank at 97 and 120 BPM the mean score rose from 99.4389% to 99.4435%. Stutterer was the only program with HP2 K20 HQ feeding Xcita. At 120 BPM it improved from 84.28% to 89.25%. Against the mean waveform of 12 reference renders at that tempo it rose from 87.25% to 95.55%. The latter comparison informed tuning. Every one of those 12 individual scores increased. At 97 BPM the changes across repeated renders were below 0.001 percentage points in either direction.

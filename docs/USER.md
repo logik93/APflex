@@ -445,3 +445,9 @@ Load HollowHills, set your project to 120 BPM and play a short rhythmic phrase. 
 ## Random modulation in v0.7.9
 
 Random Square and Random Triangle retain their existing timing and sequence for a given seed. The new Windows compatibility test runs outside the plug-in. No noise generator has been added to the K20 filters.
+
+## HP2 K20 HQ and Xcita in v0.8.0
+
+Try Stutterer at 120 BPM with a quiet, bright sound. Compare the attack of the repeated notes with Xcita at zero and at the saved value. The change follows the filter Mix control. At zero filter Mix the detector behaves as it did in v0.7.9.
+
+The reference filter produces a low noise floor even on silent input. APflex accounts for its effect on Xcita without adding noise to the audio. Existing projects pick up the change automatically. Check the level of quiet attacks if you use this pair of effects.

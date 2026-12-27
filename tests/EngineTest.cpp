@@ -2361,6 +2361,45 @@ void testEnhancer()
             "Partial Xcita retains input headroom through its dry contribution");
 }
 
+void testHp2ExciterDetector()
+{
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 28.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - .765f);
+    settings.values[resonance] = 41.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[colorOn] = 1.f;
+    settings.values[excite] = 100.f;
+    settings.values[saturation] = 0.f;
+    Engine engine;
+    engine.prepare(48000.0);
+    engine.beginBlock(settings, {});
+    for (int i = 0; i < 512; ++i)
+    {
+        float left = 0.f, right = 0.f;
+        engine.process(left, right);
+        require(left == 0.f && right == 0.f, "HP2 detector leaves digital silence intact");
+    }
+
+    // Subtract channels to cancel shared noise in four reference renders.
+    // Sample one frame after opposite triangle corners every 480 frames.
+    const auto triangle = [](int frame, int period)
+    {
+        return 1.f - 4.f * std::abs(static_cast<float>(frame % period) / period - .5f);
+    };
+    for (int n = 0; n < 4096; ++n)
+    {
+        float left = .016f * triangle(n, 240);
+        float right = .01056f * triangle(n, 160);
+        engine.process(left, right);
+        if (n >= 720 && n % 480 == 241)
+            require(std::abs((left - right) - .000790f) < .00004f,
+                    "HP2 K20 into Xcita preserves quiet stereo transients");
+    }
+}
+
 void testFilterBeforeEnhancer()
 {
     Engine combined, filterOnly, enhancerOnly;
@@ -2730,6 +2769,7 @@ int main()
     testXpHighPassAtMaximumCutoff();
     testXpBandPassHeadroom();
     testEnhancer();
+    testHp2ExciterDetector();
     testFilterBeforeEnhancer();
     testMasterInitialGain();
     testModesAndBypass();

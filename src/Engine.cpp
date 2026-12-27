@@ -27,6 +27,27 @@ bool isLadderMode(int type)
         || type == 23 || type == 24 || type == 31 || type == 32;
 }
 
+// Average the detector's slew-limited target over a uniform bipolar
+// disturbance. Only the envelope sees the HP2 K20 noise floor.
+float hp2ExciterTarget(float magnitude, float low, float high, float width)
+{
+    if (magnitude >= high + width)
+        return high;
+
+    // Integrate the ramp from low to high on both sides of zero.
+    // The part above the ramp contributes its full height.
+    const auto height = high - low;
+    const auto area = [=](float centre)
+    {
+        const auto start = centre - low - width;
+        const auto end = centre - low + width;
+        const auto a = std::clamp(start, 0.f, height);
+        const auto b = std::clamp(end, 0.f, height);
+        return .5f * (b - a) * (a + b) + std::max(0.f, end - height) * height;
+    };
+    return std::clamp(low + (area(magnitude) + area(-magnitude)) / (2.f * width), low, high);
+}
+
 float compressFatFilter(float sample, float damping)
 {
     constexpr float knee = .7f;
@@ -1674,8 +1695,12 @@ void Engine::process(float& left, float& right)
         };
         // A shared detector follows its target without overshooting on either slope.
         const auto envelopeTarget = std::abs(band[0] + band[1]) / .006f;
-        exciterEnvelope = std::clamp(envelopeTarget, exciterEnvelope - exciterRelease,
-                                     exciterEnvelope + exciterAttack);
+        const auto low = std::max(0.f, exciterEnvelope - exciterRelease);
+        const auto high = exciterEnvelope + exciterAttack;
+        // At full wet, a uniform half-width of 0.1 gives a detector RMS of 0.058.
+        const auto width = type == 28 && settings[filterOn] ? .001f * settings[filterMix] : 0.f;
+        exciterEnvelope = width > 1.e-5f ? hp2ExciterTarget(envelopeTarget, low, high, width)
+                                         : std::clamp(envelopeTarget, low, high);
         const auto wetGain = std::min(1.f, exciterEnvelope);
         float* channels[] {&left, &right};
         for (int c = 0; c < 2; ++c)

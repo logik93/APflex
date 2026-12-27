@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.0
+
+- Improve quiet stereo transients when HP2 K20 HQ feeds Xcita. The detector accounts for the reference noise floor without generating audio noise.
+- Test silence and stereo triangle peaks through the combined effects. Existing presets and automation retain their parameter values.
+
 ## v0.7.9
 
 - Isolate the per-instance Windows-compatible random draw and check 16,384 values against the Windows CRT in MSVC builds.
