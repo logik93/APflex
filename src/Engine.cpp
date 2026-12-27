@@ -391,13 +391,15 @@ double Engine::Ladder::processResonantXp(float input, double pole, double resona
     // At higher cutoff, measured sweeps lose less energy at the input
     // and slow down more within the four integrators.
     const auto upper = std::clamp((pole - .11) / .065, 0.0, 1.0);
-    // At low cutoff and below full feedback, the measured decay depends
-    // more on the local integrator levels than on saturation at the input.
+    // At low cutoff the measured loss shifts from input saturation to the
+    // individual integrators. This is strongest near full feedback for BP4
+    // and below full feedback for LP4.
     const auto feedbackRise = std::clamp((resonance - .955) / .045, 0.0, 1.0);
-    const auto low = lowCutoff * (1.0 - feedbackRise * feedbackRise);
+    const auto low = bandPass ? std::clamp((.07 - pole) / .04, 0.0, 1.0) * feedbackRise
+                              : lowCutoff * (1.0 - feedbackRise * feedbackRise);
     const auto inputRelief = bandPass ? 0.0 : std::clamp((.03 - pole) / .015, 0.0, 1.0)
         * std::clamp((1.0 - resonance) / .045, 0.0, 1.0);
-    const auto inputDrive = (1.0 - low) * (.906 - .55 * (upper + inputRelief)) + low * .08;
+    const auto inputDrive = (1.0 - low) * (.906 - .55 * (upper + inputRelief)) + low * (bandPass ? .05 : .08);
     const auto stageLoss = 1.0 + .40 * upper;
     const auto advanceXp = [&]()
     {
@@ -412,8 +414,9 @@ double Engine::Ladder::processResonantXp(float input, double pole, double resona
             // Positive quadratic loss slows each integrator under drive.
             const auto difference = source - 1.56 * signal;
             const auto lossAtFullFeedback = 1.58 * difference * difference + 3.0 * signal * signal;
-            const auto local = source - .75 * signal;
-            const auto lossAtLowCutoff = 2.25 * local * local + 1.1 * signal * signal;
+            const auto local = source - (bandPass ? .83 : .75) * signal;
+            const auto lossAtLowCutoff = bandPass ? 2.7 * local * local + .5 * signal * signal
+                                                  : 2.25 * local * local + 1.1 * signal * signal;
             const auto damping = (1.0 - low) * lossAtFullFeedback + low * lossAtLowCutoff;
             states[i] += 2.0 * (signal - states[i]) / std::sqrt(1.0 + stageLoss * damping);
             taps[i] = signal;

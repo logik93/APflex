@@ -451,3 +451,9 @@ Random Square and Random Triangle retain their existing timing and sequence for 
 Try Stutterer at 120 BPM with a quiet, bright sound. Compare the attack of the repeated notes with Xcita at zero and at the saved value. The change follows the filter Mix control. At zero filter Mix the detector behaves as it did in v0.7.9.
 
 The reference filter produces a low noise floor even on silent input. APflex accounts for its effect on Xcita without adding noise to the audio. Existing projects pick up the change automatically. Check the level of quiet attacks if you use this pair of effects.
+
+## BP4 XP HQ in v0.8.1
+
+Load Glassworks and play a sustained, harmonically rich note at a moderate level. Listen to the ringing as the filter sweeps down. Switch off Stereo Delay and Reverb to hear the filter on its own. Random Square can give you a different sequence each time you open the plug-in.
+
+The change applies to any BP4 XP HQ patch above 95.5% Resonance. It is strongest at full Resonance and low Cutoff. For a repeatable comparison, switch off Filter Mod, set Cutoff to 610 Hz and play a quiet 200 Hz triangle. Start with the monitor level down because the filter can produce large peaks. Existing projects need no conversion.

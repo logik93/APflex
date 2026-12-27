@@ -1103,3 +1103,26 @@ The original DLL was rendered 76 times across 17 configurations. Each configurat
 All 14 HP2 scores increased. The three control scores with no filter, LP2 K20 HQ and BP2 K20 HQ were unchanged. The separate full bank uses single reference renders, so the two sets of percentages are not directly comparable.
 
 Across the 542-program bank at 97 and 120 BPM the mean score rose from 99.4389% to 99.4435%. Stutterer was the only program with HP2 K20 HQ feeding Xcita. At 120 BPM it improved from 84.28% to 89.25%. Against the mean waveform of 12 reference renders at that tempo it rose from 87.25% to 95.55%. The latter comparison informed tuning. Every one of those 12 individual scores increased. At 97 BPM the changes across repeated renders were below 0.001 percentage points in either direction.
+
+## BP4 XP HQ damping in v0.8.1
+
+The BP4 XP HQ response to a quiet impulse already tracked the reference more closely than its response to a sustained triangle. Changing the pole frequency alone did little for Glassworks. The new [processResonantXp](../src/Engine.cpp) keeps the pole, feedback coefficient and output tap intact. At low cutoff and high resonance it reduces input saturation and shifts the nonlinear loss into the four integrators.
+
+For pole coefficient `g` and normalized resonance `r`, the BP4 blend is `clamp((0.07 − g) / 0.04) × clamp((r − 0.955) / 0.045)`, with both factors limited to [0, 1]. At full blend the input drive is 0.05 and the loss per stage is `2.7 × (source − 0.83 × signal)² + 0.5 × signal²`. Both substeps use positive damping. The existing input peak and headroom controls still fade the resonant path under strong drive. LP4 retains its own response. The algorithm never reads the preset name.
+
+[The triangle regression](../tests/EngineTest.cpp) measures 20 samples of a 200 Hz triangle at 48 kHz with 610 Hz Cutoff and full BP4 Resonance. After two impulses the relative RMS error fell from 19.20% to 0.73%. The test allows 2%. The companion LP4 test still runs at 95.5% Resonance.
+
+| Reference comparison | Windows or renders | v0.8.0 | v0.8.1 |
+|---|---:|---:|---:|
+| BP4 calibration at 48 kHz, 80–7350 Hz | 180 | 83.14% | 84.89% |
+| Additional BP4 inputs at 48 kHz, 110–1800 Hz | 360 | 89.98% | 91.97% |
+| Wider high-resonance test across sample rates | 960 | 59.73% | 59.91% |
+| Glassworks with fixed Cutoff, Delay and Reverb off | 8 | 93.97% | 96.54% |
+| Glassworks with modulation, Delay and Reverb off | 8 | 83.42% | 94.47% |
+| Glassworks with all saved settings | 8 | 88.20% | 91.01% |
+
+The first two sets use quiet and loud impulses, triangle, uniform noise, a sine sweep and square. The second set changes frequencies and levels and uses a different noise sequence. Some windows lost accuracy. The largest drops were 3.24 percentage points for square at 80 Hz Cutoff and 2.51 points for noise at 1800 Hz Cutoff. Both used full Resonance. The wider test remains sensitive to phase and ringing.
+
+For each Glassworks configuration we recorded four new DLL runs per tempo. Each APflex version used the same creation-time seed as the corresponding DLL render. Seeds differ between configurations. The complete preset improved in all eight runs, with scores ranging from 73.76% to 96.14%. These results show the remaining dependence on the random modulation sequence.
+
+The separate 542-program comparison uses stored DLL references at 48 kHz and matched seeds for random LFOs. Each render contributes 4096 stereo samples taken every 32 frames. The score is `100 × max(0, 1 − RMS(error) / RMS(reference))`. The two Glassworks bank renders informed tuning. Their scores rose from 88.26% to 92.96% at 97 BPM and from 93.12% to 95.30% at 120 BPM. The other 541 program scores were unchanged. The mean across both tempos rose from 99.4435% to 99.4498%. This measures waveform agreement for these inputs and seeds only.

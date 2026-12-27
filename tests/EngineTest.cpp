@@ -1741,22 +1741,15 @@ void testXpResonantDecay()
     }
 }
 
-void testXpLowTriangle()
+double xpTriangleError(float mode, float feedback, const std::array<float, 20>& reference)
 {
-    // 48 kHz reference capture, 200 Hz triangle after two separated impulses.
-    constexpr std::array<float, 20> reference {
-        .1885831f, -.0797906f, .3266849f, .2889218f, .0928424f, .2459775f,
-        -.3024033f, -.4138747f, -.2279878f, -.3639782f, .2281242f, .4409202f,
-        .2798238f, .4507970f, -.1214977f, -.4080386f, -.2866350f, -.5258161f,
-        -.0136518f, .3295368f
-    };
     auto settings = initPreset();
     settings.values[bypass] = 0.f;
     settings.values[filterOn] = 1.f;
-    settings.values[filterType] = 19.f;
+    settings.values[filterType] = mode;
     settings.values[filterMix] = 100.f;
     settings.values[cutoff] = 610.f;
-    settings.values[resonance] = 95.5f;
+    settings.values[resonance] = feedback;
     Engine engine;
     engine.prepare(48000.0);
     engine.beginBlock(settings, {});
@@ -1780,7 +1773,26 @@ void testXpLowTriangle()
             energy += target * target;
         }
     }
-    require(std::sqrt(error / energy) < .035, "LP4 XP retains the driven low-cutoff triangle response");
+    return std::sqrt(error / energy);
+}
+
+void testXpLowTriangle()
+{
+    // 48 kHz reference capture, 200 Hz triangle after two separated impulses.
+    constexpr std::array<float, 20> lowPass {
+        .1885831f, -.0797906f, .3266849f, .2889218f, .0928424f, .2459775f,
+        -.3024033f, -.4138747f, -.2279878f, -.3639782f, .2281242f, .4409202f,
+        .2798238f, .4507970f, -.1214977f, -.4080386f, -.2866350f, -.5258161f,
+        -.0136518f, .3295368f
+    };
+    constexpr std::array<float, 20> bandPass {
+        -.2003812f, -.3043021f, -.7834770f, -1.1346781f, -1.0804031f, -.5213016f,
+        .7799464f, 1.7584094f, 1.7610570f, .7239532f, -1.1616068f, -2.1706526f,
+        -1.7466464f, -.2973509f, 1.4808116f, 2.1467595f, 1.5570331f, .3240571f,
+        -1.1670346f, -1.8900240f
+    };
+    require(xpTriangleError(19.f, 95.5f, lowPass) < .035, "LP4 XP retains the driven low-cutoff triangle response");
+    require(xpTriangleError(25.f, 100.f, bandPass) < .02, "BP4 XP retains the full-resonance triangle response");
 }
 
 void testXpLowSweep()

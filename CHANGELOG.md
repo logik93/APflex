@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.1
+
+- Refine BP4 XP HQ damping at low cutoff above 95.5% Resonance. The correction follows the filter settings in any project, including Glassworks.
+- Check the driven band-pass response against a measured 200 Hz triangle and retain the existing LP4 XP HQ test. Parameter IDs, preset data and automation are unchanged.
+
 ## v0.8.0
 
 - Improve quiet stereo transients when HP2 K20 HQ feeds Xcita. The detector accounts for the reference noise floor without generating audio noise.
