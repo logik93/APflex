@@ -1192,3 +1192,32 @@ The same 542 programs, 48 kHz reference renders, inputs and matched random seeds
 | Rich Ensemble | 98.91% | 99.95% |
 
 All three programs improved at both tempos. The remaining 1078 scores were unchanged. In total, 470 of 542 programs averaged at least 99%. The largest remaining differences were Bad Sci-Fi (91.37%), Q-tronic (92.20%) and PilotFilter (92.43%). These results describe the tested signals and settings. They do not establish equivalence for all input levels, automation or sample rates.
+
+## Free Auto Pan rate in v0.8.4
+
+Disabling Auto Pan in Pychodel brought the v0.8.3 score above 99.95% at both tempos. To isolate the oscillator, compare the dry render with Gate and Auto Pan alone. For each channel, mix 33% of the dry signal with 67% of the stereo average. Divide the processed channels by those respective mixtures to estimate the gains. The ratio `(rightGain − leftGain) / (rightGain + leftGain)` cancels the shared gate level. Exclude samples where either mixture is below 0.0005 in magnitude or either output is below 0.0001. Fit a sine, cosine and constant offset at each frequency between 0.54 and 0.56 Hz in 0.00001 Hz steps.
+
+The FXP dial value 0.0667 maps to 0.5336 on the host's 0–25 Hz range. Rounding to 0.53 before the [free LFO conversion](../src/Engine.cpp) changes the oscillator rate from `0.02 + 0.9975 × 0.5336 = 0.552266 Hz` to 0.548675 Hz. [Pan Rate now uses the same precision handling as Filter Mod Rate and Flange Rate](../src/Processor.cpp). It accepts values between the advertised 0.01 Hz steps. Existing projects keep their stored rates. Host automation that supplies intermediate values now retains that precision. Sync still follows the beat divisions.
+
+[The CLAP regression](../tests/FormatTest.cpp) sends the normalized value `0.5336 / 25` and reads the parameter back with a tolerance of 0.000001. The test failed on v0.8.3.
+
+| Input | Reference fit | v0.8.3 fit | v0.8.4 fit | Full Pychodel v0.8.3 | Full Pychodel v0.8.4 |
+|---|---:|---:|---:|---:|---:|
+| 97 BPM, 2466 usable stereo samples | 0.55227 Hz | 0.54866 Hz | 0.55225 Hz | 98.79% | 99.91% |
+| 120 BPM, 1940 usable stereo samples | 0.55227 Hz | 0.54867 Hz | 0.55227 Hz | 99.28% | 99.95% |
+
+These are estimates from short stereo recordings. The remaining fit residual and waveform differences rule out a claim of sample identity. With Auto Pan disabled, the scores stayed at 99.96% and 99.97% respectively.
+
+### Bank results
+
+The [same bank test](#preset-bank-comparison) gave **99.4747%** over 1084 comparisons, up from 99.4671%. The median of the two-tempo preset means was 99.9003%. Of 542 presets, 471 averaged at least 99%. The random LFO subset with matched seeds rose from 99.2894% to 99.2968%.
+
+| Preset | v0.8.3 mean | v0.8.4 mean |
+|---|---:|---:|
+| Laserbrain | 98.9060% | 99.8951% |
+| Pychodel | 99.0340% | 99.9334% |
+| Extremecomb | 99.2929% | 99.9604% |
+| Tundramop | 99.2773% | 99.8988% |
+| Squarerings | 99.4445% | 99.9031% |
+
+Across single-tempo scores, 21 improved and one declined by more than 0.01 percentage points. Space Drift fell from 98.4400% to 98.3399% at 120 BPM and rose from 99.2024% to 99.3255% at 97 BPM. Its two-tempo mean rose by 0.0115 points. Eleven preset means improved by more than 0.01 points. The largest decrease in any preset mean was less than 0.000004 points.

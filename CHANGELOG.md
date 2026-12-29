@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.4
+
+- Keep the full Free Auto Pan rate from imported programs and host automation. Rounding to hundredths of a hertz could gradually shift stereo movement in presets such as Pychodel and Laserbrain.
+- Add a CLAP test for Pan Rate values between the advertised steps. The parameter ID, range and tempo divisions are unchanged.
+
 ## v0.8.3
 
 - Preserve the original Free Stereo Delay dial positions on FXP and FXB import. Converting a dial to milliseconds and back through the host could move an echo by one sample.

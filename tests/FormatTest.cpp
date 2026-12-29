@@ -255,7 +255,7 @@ void clapTest(const char* path, bool gui, int hold)
         return static_cast<int64_t>(size);
     };
     require(state->save(plugin, &stream) && !bytes.empty(), "CLAP project state save");
-    clap_param_info_t bypassInfo {}, flangeDelayInfo {}, flangeRateInfo {}, stepInfo {}, leftTiming {}, rightTiming {};
+    clap_param_info_t bypassInfo {}, flangeDelayInfo {}, flangeRateInfo {}, panRateInfo {}, stepInfo {}, leftTiming {}, rightTiming {};
     for (uint32_t i = 0; i < params->count(plugin); ++i)
     {
         clap_param_info_t candidate {};
@@ -267,6 +267,8 @@ void clapTest(const char* path, bool gui, int hold)
             flangeDelayInfo = candidate;
         if (std::strcmp(candidate.name, "Flange Rate") == 0)
             flangeRateInfo = candidate;
+        if (std::strcmp(candidate.name, "Pan Rate") == 0)
+            panRateInfo = candidate;
         if (std::strcmp(candidate.name, "Step 1") == 0)
             stepInfo = candidate;
         if (std::strcmp(candidate.name, "Delay Timing") == 0)
@@ -326,6 +328,17 @@ void clapTest(const char* path, bool gui, int hold)
     require(params->get_value(plugin, flangeRateInfo.id, &value)
             && std::abs(value - flangeRate.value) < .000001,
             "CLAP Flange Rate preserves sub-grid automation values");
+
+    // A Free Auto Pan dial of 0.0667 maps to 0.5336 on the host's 0–25 Hz range.
+    auto panRate = bypass;
+    panRate.param_id = panRateInfo.id;
+    panRate.value = 8.0 * .0667 / 25.0;
+    events.ctx = &panRate;
+    require(panRateInfo.name[0], "CLAP host sees Pan Rate");
+    params->flush(plugin, &events, &outputEvents);
+    require(params->get_value(plugin, panRateInfo.id, &value)
+            && std::abs(value - panRate.value) < .000001,
+            "Free Auto Pan keeps the exact rate between hundredths of a hertz");
 
     require(std::strcmp(stepInfo.name, "Step 1") == 0, "CLAP host sees the sequencer step");
     auto step = bypass;

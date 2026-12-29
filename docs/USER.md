@@ -469,3 +469,7 @@ The adjustment starts above 80% Resonance and reaches full strength from 92% at 
 If you use an imported sound such as Pychodel, open the original FXP again and save a new APflex preset. For a bank, back up any edited slots before importing the FXB again. This lets APflex read the exact L Rate and R Rate dial positions. Older projects continue to play with the millisecond values they already contain.
 
 A delay can land one sample early or late even when the displayed milliseconds look identical. In Free mode each repeat feeds that difference back into the next one. Try a short, bright sound and listen to the repeats with Reverb off. Editing one Rate takes control of that channel alone. Sync mode continues to use the beat divisions. Saving a project, preset or user slot preserves the extra precision for channels still at their imported values.
+
+## Free Auto Pan rate in v0.8.4
+
+If the stereo movement gradually drifts away from the original, reimport the source FXP or FXB and save a new preset. Back up edited bank slots first. Free Auto Pan now keeps the fine rate stored in the original file, even when the display rounds it. Existing projects keep their saved rates. Rate automation can now use values between hundredths of a hertz. With Sync on, the selected beat division still sets the speed.
