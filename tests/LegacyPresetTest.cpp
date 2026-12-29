@@ -99,6 +99,17 @@ int main()
     require(s[length] == 4 && s[lengthFeel] == 1 && s[delayLeftDivision] == 4
             && s[delayRightDivision] == 4 && s[delayFeel] == 1 && s[delayRightFeel] == 2,
             "Preserve triplet lengths and independent echo timing");
+    require(s.importedDelays[0].position == .525f && s.importedDelays[0].matches(s[delayLeft])
+            && s.importedDelays[1].position == .55f && s.importedDelays[1].matches(s[delayRight]),
+            "Keep both source dials alongside the host delay values even when Sync is enabled");
+    const auto echoFrame = [](double rate, float position)
+    {
+        return static_cast<int>(rate / reference::freeDelayHz(position));
+    };
+    require(echoFrame(48000, 0.f) == 287999 && echoFrame(48000, .5f) == 29999
+            && echoFrame(48000, .52375f) == 24015 && echoFrame(48000, 1.f) == 2000
+            && echoFrame(32000, .37f) == 35679 && echoFrame(96000, .895f) == 8795,
+            "The original free delay rate rounds on both sides of whole-sample boundaries");
     require(s[filterModOn] == 0 && s[modSource] == 1, "Preserve the source while legacy filter modulation is disabled");
     require(s.patterns[0].levels[0] == .25f && s.patterns[0].ties[0]
             && s.patterns[0].routes[filter] && s.patterns[3].routes[pan], "Restore levels, ties and routes");

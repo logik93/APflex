@@ -158,6 +158,8 @@ Settings convert(const Values& v)
     p[delaySync] = v[32] >= .5f;
     p[delayLeft] = reference::freeDelay(v[30]);
     p[delayRight] = reference::freeDelay(v[31]);
+    result.importedDelays[0] = {unit(v[30]), p[delayLeft]};
+    result.importedDelays[1] = {unit(v[31]), p[delayRight]};
     setClock(result, delayLeftDivision, delayFeel, v[30], 7, 7);
     setClock(result, delayRightDivision, delayRightFeel, v[31], 7, 7);
     p[delayCutoff] = frequency(v[33]);

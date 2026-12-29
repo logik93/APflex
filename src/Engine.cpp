@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "Engine.h"
 #include "LegacyRandom.h"
+#include "ReferenceControls.h"
 
 #include <algorithm>
 #include <cmath>
@@ -976,13 +977,22 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     for (int ch = 0; ch < 2; ++ch)
     {
         const auto feel = ch == 0 || rightFeel == 0 ? leftFeel : rightFeel - 1;
-        const auto seconds = settings[delaySync]
-            ? noteBeats(static_cast<int>(settings[ch == 0 ? delayLeftDivision : delayRightDivision]),
-                        feel) * 60.0 / bpm
-            : settings[ch == 0 ? delayLeft : delayRight] * .001;
-        auto samples = seconds * rate;
-        if (settings[delaySync] && feel == 2)
-            samples = std::nextafter(samples, 0.0);
+        double samples;
+        if (settings[delaySync])
+        {
+            const auto division = static_cast<int>(settings[ch == 0 ? delayLeftDivision : delayRightDivision]);
+            samples = noteBeats(division, feel) * 60.0 / bpm * rate;
+            if (feel == 2)
+                samples = std::nextafter(samples, 0.0);
+        }
+        else
+        {
+            // Use the original dial only while this channel retains its imported value.
+            const auto timeMs = settings[ch == 0 ? delayLeft : delayRight];
+            const auto& imported = settings.importedDelays[ch];
+            samples = imported.matches(timeMs) ? rate / reference::freeDelayHz(imported.position)
+                                               : timeMs * .001 * rate;
+        }
         delay[ch].setLength(static_cast<std::size_t>(samples));
     }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.3
+
+- Preserve the original Free Stereo Delay dial positions on FXP and FXB import. Converting a dial to milliseconds and back through the host could move an echo by one sample.
+- Recall the extra precision independently for each channel in APflex presets, user slots and projects. Existing projects keep their saved times. Sync timing and host parameter IDs are unchanged.
+
 ## v0.8.2
 
 - Refine LP2 K20 HQ damping, frequency and headroom for strong signals at low Cutoff above 80% Resonance. Quiet signals retain the previous response.

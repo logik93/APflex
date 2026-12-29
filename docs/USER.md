@@ -463,3 +463,9 @@ The change applies to any BP4 XP HQ patch above 95.5% Resonance. It is strongest
 Try Bad Sci-Fi with a sustained saw wave. Turn down your monitors, then switch off Flanger, Stereo Delay and Reverb. Listen to the ringing as you raise the input level. The change is most audible at high Resonance when the filter sweeps through a strong harmonic. Compare at the same input level, since the filter now responds differently to louder signals.
 
 The adjustment starts above 80% Resonance and reaches full strength from 92% at low Cutoff. The reference effect also produces a small DC offset that Flanger can amplify. APflex leaves that offset out. If you compare recordings, check the DC level separately before judging the sound.
+
+## Free Stereo Delay timing in v0.8.3
+
+If you use an imported sound such as Pychodel, open the original FXP again and save a new APflex preset. For a bank, back up any edited slots before importing the FXB again. This lets APflex read the exact L Rate and R Rate dial positions. Older projects continue to play with the millisecond values they already contain.
+
+A delay can land one sample early or late even when the displayed milliseconds look identical. In Free mode each repeat feeds that difference back into the next one. Try a short, bright sound and listen to the repeats with Reverb off. Editing one Rate takes control of that channel alone. Sync mode continues to use the beat divisions. Saving a project, preset or user slot preserves the extra precision for channels still at their imported values.

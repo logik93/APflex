@@ -105,10 +105,19 @@ struct Pattern
     bool velocity = true;
 };
 
+struct ImportedDelay
+{
+    float position = -1.f;
+    float milliseconds = 0.f;
+
+    bool matches(float value) const { return position >= 0.f && milliseconds == value; }
+};
+
 struct Settings
 {
     std::array<float, paramCount> values {};
     std::array<Pattern, patternCount> patterns {};
+    std::array<ImportedDelay, 2> importedDelays {};
     float operator[](Param param) const { return values[param]; }
 };
 

@@ -1157,3 +1157,38 @@ In the stored bank references, the squared mean error accounts for about 98% of 
 A separate, louder Bad Sci-Fi input at 97 BPM activates the new damping. Across all 131072 stereo frames the score improved from 92.50% to 94.95%. The largest absolute sample fell from 0.398 to 0.367, compared with 0.368 in the reference.
 
 Repeating all 542 programs at 97 and 120 BPM with the existing input signals and matched random seeds gave the same 1084 individual scores as v0.8.1. The bank mean remains 99.4498%.
+
+## Imported free delay timing in v0.8.3
+
+The first echo of Pychodel exposed a one-sample timing error. The FXP stores a normalized dial position. Converting that position to a millisecond parameter, passing it through the host's logarithmic range and truncating to samples can move the tap in either direction. A fixed one-sample correction would move some correctly timed repeats.
+
+[The importer](../src/LegacyPreset.cpp) retains both dials. [The processor](../src/Processor.cpp) stores each position and the corresponding host value together in a lock-free atomic pair. On recall, it checks that each optional `legacyDelayLeftDial` or `legacyDelayRightDial` property is in range and produces the saved host value. A different value from the knob or automation uses the regular millisecond path on that channel. Saving at the edited value omits that dial. States without these properties keep the earlier timing. The state schema, parameter IDs and Sync divisions are unchanged.
+
+[The measured rate model](../src/ReferenceControls.h) rounds the reversed dial travel to single precision, interpolates the period between adjacent endpoints and rounds the period and its reciprocal separately. [The delay](../src/Engine.cpp) truncates the sample rate divided by that frequency. For example, at 48 kHz, positions 0.370 and 0.619 give 53519 and 17998 samples. The previous calculation gave 53520 and 17997. [Import tests](../tests/LegacyPresetTest.cpp) check the boundaries, and [the impulse test](../tests/EngineTest.cpp) checks both taps before and after independent edits.
+
+### Reference measurements
+
+For each stereo case, send a half-scale impulse to both channels at frame 1024 with Free Stereo Delay enabled, Feedback at zero and other effects off. Measure the first later frame above 0.00001 in absolute amplitude relative to the impulse. APflex imported each test program, saved its state, cleared it and restored it before rendering in blocks of 256 frames. The baseline uses the v0.8.2 engine with the same host parameters.
+
+| First echo at exactly the DLL frame | Cases | v0.8.2 | v0.8.3 |
+|---|---:|---:|---:|
+| 24 bank positions at 32, 44.1, 48 and 96 kHz | 96 | 87 | 96 |
+| Additional sample boundaries at 48 kHz | 168 | 101 | 168 |
+| New combinations at 32, 44.1, 48, 88.2 and 96 kHz | 151 | 100 | 151 |
+| **Distinct position and sample rate pairs** | **415** | **288** | **415** |
+
+The separate validation run also included 11 repeats, excluded from the table. All 11 matched in v0.8.3. This test checks the first echo's arrival only.
+
+A second comparison used 24 variations of Pychodel at each tempo. With the full chain, the score rose from 88.59% to 98.79% at 97 BPM and from 94.99% to 99.28% at 120 BPM. With Delay off, it stayed at 98.73% and 99.28% respectively. Disabling Auto Pan alone raised the v0.8.3 scores to 99.96% and 99.97%. This points to Auto Pan as a useful next test for this preset.
+
+### Preset bank comparison
+
+The same 542 programs, 48 kHz reference renders, inputs and matched random seeds at 97 and 120 BPM gave a mean of **99.4671%**, up from 99.4498%. Each render scores `100 × max(0, 1 − RMS(error) / RMS(reference))`. The table averages the two tempos per program.
+
+| Program | v0.8.2 | v0.8.3 |
+|---|---:|---:|
+| Pychodel | 91.79% | 99.03% |
+| Solidudal | 98.83% | 99.92% |
+| Rich Ensemble | 98.91% | 99.95% |
+
+All three programs improved at both tempos. The remaining 1078 scores were unchanged. In total, 470 of 542 programs averaged at least 99%. The largest remaining differences were Bad Sci-Fi (91.37%), Q-tronic (92.20%) and PilotFilter (92.43%). These results describe the tested signals and settings. They do not establish equivalence for all input levels, automation or sample rates.

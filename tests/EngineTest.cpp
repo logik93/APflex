@@ -480,16 +480,13 @@ void testEchoAndReset()
     e.beginBlock(s, {});
     require(processConstant(e, 10000, 0.f) == 0.f, "Reset invalidates stored echoes");
 
-    s.values[delaySync] = 1;
-    s.values[delayLeftDivision] = s.values[delayRightDivision] = 3;
-    s.values[delayFeel] = 1;
     const auto firstEcho = [&](float rightTiming)
     {
         s.values[delayRightFeel] = rightTiming;
         e.reset();
         e.beginBlock(s, {120, 4, 0, true, true});
         std::array<int, 2> first {-1, -1};
-        for (int n = 0; n < 20000; ++n)
+        for (int n = 0; n < 54000 && (first[0] < 0 || first[1] < 0); ++n)
         {
             float l = n == 0 ? 1.f : 0.f, r = l;
             e.process(l, r);
@@ -498,6 +495,21 @@ void testEchoAndReset()
         }
         return first;
     };
+    // FXP dial values can round to the next sample in the host's millisecond
+    // parameter. The original tap should survive that round trip on each side.
+    s.values[delayLeft] = 1115.000244140625f;
+    s.values[delayRight] = 374.95831298828125f;
+    s.importedDelays[0] = {.37f, s[delayLeft]};
+    s.importedDelays[1] = {.619f, s[delayRight]};
+    require(firstEcho(0) == std::array<int, 2>{53519, 17998}, "Both imported free delays retain their sample positions");
+    s.values[delayRight] = 100.f;
+    require(firstEcho(0) == std::array<int, 2>{53519, 4800}, "Editing the right time keeps the left dial precise");
+    s.values[delayLeft] = 1115.f;
+    require(firstEcho(0) == std::array<int, 2>{53520, 4800}, "An edited time uses the host value");
+
+    s.values[delaySync] = 1;
+    s.values[delayLeftDivision] = s.values[delayRightDivision] = 3;
+    s.values[delayFeel] = 1;
     require(firstEcho(0) == std::array<int, 2>{8000, 8000}, "Legacy Follow Left timing applies to both channels");
     require(firstEcho(3) == std::array<int, 2>{8000, 17999}, "Left triplet and right dotted echo run independently");
 }

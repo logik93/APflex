@@ -2,6 +2,7 @@
 #include "Processor.h"
 #include "Editor.h"
 #include "LegacyPreset.h"
+#include "ReferenceControls.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +14,8 @@ namespace
 const juce::Identifier stateID("APflexState");
 const juce::Identifier stateVersion("schema");
 constexpr int schemaVersion = 1;
+constexpr std::array<const char*, 2> delayDialIDs {"legacyDelayLeftDial", "legacyDelayRightDial"};
+constexpr std::array<Param, 2> delayTimes {delayLeft, delayRight};
 constexpr auto maxFileBytes = 4 * 1024 * 1024;
 constexpr std::array<const char*, destinationCount> routeIDs {"gate", "pan", "filter"};
 constexpr std::array<const char*, destinationCount> routeNames {"Gate", "Pan", "Filter"};
@@ -67,6 +70,8 @@ juce::ValueTree importedState(const legacy::Program& program, int slot)
     tree.setProperty(stateVersion, schemaVersion, nullptr);
     tree.setProperty("slot", slot, nullptr);
     tree.setProperty("name", program.name, nullptr);
+    for (std::size_t i = 0; i < delayTimes.size(); ++i)
+        tree.setProperty(delayDialIDs[i], program.settings.importedDelays[i].position, nullptr);
     for (int i = 0; i < 2; ++i)
         tree.setProperty(axisID(i), static_cast<int>(program.axes[i]), nullptr);
     const auto add = [&tree](const juce::String& id, float value)
@@ -249,6 +254,8 @@ Processor::Processor(std::uint32_t randomSeed)
         controls.velocity.bind(state, patternID(p, "velocity"));
     }
 
+    for (auto& dial : importedDelays)
+        dial.store(ImportedDelay {});
     for (auto& mapping : midiMap)
         mapping.store(-1);
     axes[0].store(cutoff);
@@ -425,6 +432,8 @@ void Processor::writePattern(int p, const Pattern& pattern)
 Settings Processor::readSettings() const
 {
     Settings settings;
+    for (std::size_t i = 0; i < delayTimes.size(); ++i)
+        settings.importedDelays[i] = importedDelays[i].load(std::memory_order_relaxed);
     for (std::size_t i = 0; i < paramCount; ++i)
         settings.values[i] = parameters[i].read();
     for (int p = 0; p < patternCount; ++p)
@@ -441,6 +450,8 @@ juce::String Processor::parameterText(Param p) const
 
 void Processor::applySettings(const Settings& settings)
 {
+    for (std::size_t i = 0; i < delayTimes.size(); ++i)
+        importedDelays[i].store(settings.importedDelays[i], std::memory_order_relaxed);
     for (std::size_t i = 0; i < paramCount; ++i)
         parameters[i].write(settings.values[i]);
     for (int p = 0; p < patternCount; ++p)
@@ -604,6 +615,12 @@ void Processor::setCircularKnobs(bool enabled)
 juce::ValueTree Processor::snapshot()
 {
     auto tree = state.copyState();
+    for (std::size_t i = 0; i < delayTimes.size(); ++i)
+    {
+        const auto dial = importedDelays[i].load();
+        if (dial.matches(get(delayTimes[i])))
+            tree.setProperty(delayDialIDs[i], dial.position, nullptr);
+    }
     tree.setProperty(stateVersion, schemaVersion, nullptr);
     tree.setProperty("slot", currentSlot(), nullptr);
     {
@@ -647,6 +664,20 @@ bool Processor::restore(const juce::ValueTree& tree)
         child.setProperty("value", value, nullptr);
     }
     state.replaceState(replacement);
+    // Older projects have only the millisecond parameters. Keep those intact.
+    for (std::size_t i = 0; i < delayTimes.size(); ++i)
+    {
+        ImportedDelay dial;
+        const auto position = static_cast<float>(tree.getProperty(delayDialIDs[i], -1.f));
+        if (position >= 0.f && position <= 1.f)
+        {
+            const auto& control = parameter(delayTimes[i]);
+            const auto expected = control.convertFrom0to1(control.convertTo0to1(reference::freeDelay(position)));
+            if (get(delayTimes[i]) == expected)
+                dial = {position, expected};
+        }
+        importedDelays[i].store(dial);
+    }
     for (int i = 0; i < 2; ++i)
         axes[i].store(boundedInt(tree.getProperty(axisID(i), static_cast<int>(i == 0 ? cutoff : masterMix)), 0, paramCount - 1));
     for (std::size_t i = 0; i < midiMap.size(); ++i)

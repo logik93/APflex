@@ -27,6 +27,22 @@ inline float freeDelay(float position)
     return static_cast<float>(freeDelayAt(position));
 }
 
+// The measured free-running echo uses a rate in Hz. Rounding the reversed
+// dial, the interpolated period and the reciprocal separately determines
+// which side of a whole-sample boundary the first echo falls on.
+inline float freeDelayHz(float position)
+{
+    const auto travel = static_cast<float>(21.0 * (1.0 - std::clamp(position, 0.f, 1.f)));
+    const auto index = std::min(19, static_cast<int>(travel));
+    const auto fraction = std::min(1.0, static_cast<double>(travel) - index);
+    constexpr std::array<float, 4> seconds {1.f / 24.f, 1.f / 16.f, 3.f / 32.f, 1.f / 12.f};
+    const auto segment = index % 3;
+    const double start = seconds[segment];
+    const double end = seconds[segment + 1];
+    const auto period = std::ldexp(static_cast<float>(start + fraction * (end - start)), index / 3);
+    return 1.f / period;
+}
+
 inline float fromPosition(Param id, float position)
 {
     const auto p = std::clamp(position, 0.f, 1.f);
