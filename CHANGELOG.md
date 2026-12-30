@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.5
+
+- Refine LP2, BP2 and HP2 SVF HQ saturation in both integrators and the resonance feedback path. The three filters now track strong signals and high Cutoff settings more closely.
+- Advance Cutoff and damping between the two SVF substeps to keep fast sweeps in time with the reference. Correct the frequency dependence of damping. Add a driven gain and phase regression at 48 and 96 kHz.
+- Existing projects using these filters pick up the revised sound automatically. Parameter ranges, automation IDs and preset formats are unchanged.
+
 ## v0.8.4
 
 - Keep the full Free Auto Pan rate from imported programs and host automation. Rounding to hundredths of a hertz could gradually shift stereo movement in presets such as Pychodel and Laserbrain.

@@ -1529,8 +1529,12 @@ void testSvfCutoffRamp()
     settings.values[resonance] = 100.f;
 
     // First samples of independent BP2 SVF HQ impulse responses during a Cutoff edit.
-    constexpr std::array<int, 5> frames {521, 525, 530, 537, 550};
-    constexpr std::array<float, 5> reference {.01753717f, .01837187f, .01943935f, .02083631f, .02364904f};
+    // Even offsets use the channel difference to reject the shared idle signal.
+    constexpr std::array<int, 10> frames {520, 522, 524, 526, 528, 521, 525, 530, 537, 550};
+    constexpr std::array<float, 10> reference {
+        .01731353f, .01773036f, .01814719f, .01856401f, .01898127f,
+        .01753717f, .01837187f, .01943935f, .02083631f, .02364904f
+    };
     constexpr float amplitude = .08f;
     for (std::size_t test = 0; test < frames.size(); ++test)
     {
@@ -1542,7 +1546,8 @@ void testSvfCutoffRamp()
         engine.beginBlock(settings, {});
         processConstant(engine, frames[test] - 512, 0.f);
         const auto output = processConstant(engine, 1, amplitude);
-        require(std::abs(output / amplitude - reference[test]) < .00045f,
+        const auto tolerance = test < 5 ? .000005f : .00045f;
+        require(std::abs(output / amplitude - reference[test]) < tolerance,
                 "SVF HQ coefficients follow the reference between Cutoff control updates");
     }
 }
@@ -1608,6 +1613,54 @@ void testSvfHqResonantWaveforms()
                     "The high-resonance SVF waveform matches the 48 kHz reference");
         require(std::abs(squarePeak - referenceSquarePeaks[c]) < .45f,
                 "The SVF square-wave peaks retain measured wet headroom");
+    }
+}
+
+void testSvfDrivenIntegrators()
+{
+    // Opposite-polarity sines isolate the filter from the reference's shared idle signal.
+    // The same samples run at 48 and 96 kHz (1100 and 2200 Hz respectively).
+    constexpr std::array<int, 3> modes {15, 21, 27};
+    constexpr std::array<double, 2> rates {48000.0, 96000.0};
+    constexpr std::array<std::array<float, 8>, 6> reference {{
+        {1.93451887f, -1.77856731f, 1.55074847f, -1.26177984f, 0.92283657f, -0.54559743f, 0.14265714f, 0.27184150f},
+        {0.44676861f, -0.79501164f, 1.10483462f, -1.37238222f, 1.59343147f, -1.76183599f, 1.86857492f, -1.90171993f},
+        {-1.62572283f, 1.44757855f, -1.25413865f, 1.04709971f, -0.81993303f, 0.56109858f, -0.25716655f, -0.10194619f},
+        {-0.13966685f, 0.18209588f, -0.21543181f, 0.23847956f, -0.25223759f, 0.25498220f, -0.24579088f, 0.22625641f},
+        {0.39798386f, -0.33820193f, 0.26496352f, -0.17898910f, 0.08509434f, 0.01127480f, -0.10726884f, 0.19909120f},
+        {0.47095366f, -0.61183721f, 0.72401264f, -0.80280045f, 0.84684104f, -0.85350466f, 0.82235458f, -0.75644884f}
+    }};
+    Engine engine;
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.43f);
+    settings.values[resonance] = 98.f;
+    for (std::size_t r = 0; r < rates.size(); ++r)
+    {
+        engine.prepare(rates[r]);
+        for (std::size_t m = 0; m < modes.size(); ++m)
+        {
+            engine.reset();
+            settings.values[filterType] = static_cast<float>(modes[m]);
+            engine.beginBlock(settings, {});
+            const auto& expected = reference[r * modes.size() + m];
+            double error = 0., energy = 0.;
+            for (int n = 0; n < 2624; ++n)
+            {
+                float left = static_cast<float>(.6 * std::sin(6.283185307179586 * 1100.0 * n / 48000.0));
+                float right = -left;
+                engine.process(left, right);
+                if (n < 2112 || n % 64 != 0)
+                    continue;
+                const auto target = expected[static_cast<std::size_t>((n - 2112) / 64)];
+                const auto delta = .5 * (left - right) - target;
+                error += delta * delta;
+                energy += target * target;
+            }
+            require(std::sqrt(error / energy) < .001, "SVF HQ retains driven gain and phase at both sample rates");
+        }
     }
 }
 
@@ -2816,6 +2869,7 @@ int main()
     testMgBandPassResonantWaveforms();
     testSvfCutoffRamp();
     testSvfHqResonantWaveforms();
+    testSvfDrivenIntegrators();
     testSvfMaximumResonanceDecay();
     testFourthOrderLadderOnset();
     testXpDrivenResonance();

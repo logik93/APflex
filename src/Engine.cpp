@@ -305,21 +305,29 @@ float Engine::Filter::process(float input, float g, float k, int type)
     }
 }
 
-float Engine::Filter::processSvfHq(float input, float g, float damping, int type)
+float Engine::Filter::processSvfHq(float input, int type, float fraction,
+                                   const HqCoefficients& start, const HqCoefficients& target)
 {
-    const auto resonance = 1.f - .5f * damping;
-    const auto drive = .1245f * resonance * resonance * resonance;
+    // The three taps share the same soft saturation in the integrators
+    // and resonance path. At +/-8 the slope reaches zero and the output is +/-4.
+    const auto saturate = [](float value)
+    {
+        const auto x = std::clamp(value, -8.f, 8.f);
+        return x - x * x * x * (1.f - std::abs(x) / 16.f) / 64.f;
+    };
     constexpr float stateLimit = 3.f;
     float sum = 0.f;
     // Both substeps see the same input. Averaging the taps preserves their onset timing.
     for (int step = 0; step < 2; ++step)
     {
-        const auto bandEnergy = s1 * s1;
-        s2 += g * s1 / (1.f + .03145f * bandEnergy);
-        // Damping acts on the stored band state and feeds both the high tap and its integrator.
-        const auto driveTerm = drive * s1 * bandEnergy / (1.f + .1019f * bandEnergy);
-        const auto high = input - s2 - damping * s1 - driveTerm;
-        s1 = std::clamp(s1 + g * high, -stateLimit, stateLimit);
+        // The second substep advances the coefficient ramp by half a host frame.
+        const auto position = fraction + static_cast<float>(step) * (.5f / shortFilterControlFrames);
+        const auto g = interpolate(start.pole, target.pole, position);
+        const auto damping = interpolate(start.damping, target.damping, position);
+        s2 += g * saturate(s1);
+        const auto feedback = saturate((2.f - damping) * s1);
+        const auto high = input - s2 - 2.f * s1 + feedback;
+        s1 = std::clamp(s1 + g * saturate(high), -stateLimit, stateLimit);
         s2 = std::clamp(s2, -stateLimit, stateLimit);
         sum += type == 15 ? s2 : type == 21 ? s1 : high;
     }
@@ -1249,12 +1257,14 @@ void Engine::updateControl()
     const auto resonanceAmount = settings[resonance] * .01f;
     if (isSvfHq(type))
     {
-        const auto stepAngle = tau * .5 * .7854 * modulated / rate;
-        // The reference still loses energy at maximum Resonance.
-        const auto loss = std::max(.0002f, 2.f * (1.f - resonanceAmount));
-        const auto pole = static_cast<float>(2.0 * std::sin(.5 * stepAngle)
-            - stepAngle * stepAngle * loss / 6.0);
-        retargetHqFilter({pole, loss, 0.f});
+        // A small loss remains at full resonance. The same cutoff correction
+        // reduces both the pole and the damping of the two-substep filter.
+        const auto anglePerStep = tau * .5 * (tau / 8.0) * modulated / rate;
+        const auto basePole = 2.0 * std::sin(.5 * anglePerStep);
+        const auto loss = 2.0 * (1.0 - .9999 * resonanceAmount);
+        const auto correction = loss * basePole * basePole / 6.0;
+        retargetHqFilter({static_cast<float>(basePole - correction),
+                          static_cast<float>(loss - correction), 0.f});
         return;
     }
     if (isK20Hq(type))
@@ -1357,10 +1367,10 @@ float Engine::processFilter(float input, int channel, int type)
     {
         const auto frames = svf ? shortFilterControlFrames : filterControlFrames;
         const auto fraction = 1.f - static_cast<float>(controlCountdown + 1) / static_cast<float>(frames);
+        if (svf)
+            return first.processSvfHq(input, type, fraction, hqStart, hqTarget);
         const auto pole = interpolate(hqStart.pole, hqTarget.pole, fraction);
         const auto damping = interpolate(hqStart.damping, hqTarget.damping, fraction);
-        if (svf)
-            return first.processSvfHq(input, pole, damping, type);
         if (type != 22)
         {
             const auto limit = type == 16 ? 1.f : 1.f + std::clamp((80.f - settings[resonance]) / 20.f, 0.f, 1.f);

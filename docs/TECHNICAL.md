@@ -1221,3 +1221,70 @@ The [same bank test](#preset-bank-comparison) gave **99.4747%** over 1084 compar
 | Squarerings | 99.4445% | 99.9031% |
 
 Across single-tempo scores, 21 improved and one declined by more than 0.01 percentage points. Space Drift fell from 98.4400% to 98.3399% at 120 BPM and rose from 99.2024% to 99.3255% at 97 BPM. Its two-tempo mean rose by 0.0115 points. Eleven preset means improved by more than 0.01 points. The largest decrease in any preset mean was less than 0.000004 points.
+
+## SVF HQ saturation and damping in v0.8.5
+
+The three SVF HQ filters share one state-variable core. A comparison of the low, band and high outputs with opposite-polarity inputs showed that both integrators respond nonlinearly to strong signals. In v0.8.4 the low integrator slowed down at high levels, while the band integrator always received the full high-pass signal. This affected both phase and gain around resonance.
+
+### Signal model
+
+[The SVF HQ kernel](../src/Engine.cpp) uses an odd curve `S(x) = u − u³ × (1 − |u| / 16) / 64`, where `u` is the input limited to ±8. It has unity slope at zero and a horizontal tangent at ±8, where the output reaches ±4. Each host frame runs two substeps. With band state B, low state L, input X, pole g and damping k, each substep evaluates the following equations in order.
+
+```text
+L = L + g × S(B)
+H = X − L − 2 × B + S((2 − k) × B)
+B = B + g × S(H)
+```
+
+The existing ±3 state limits apply after each substep. Each output averages its two tap values. The shared feedback curve approaches linear damping at low level. This is a model inferred from input and output measurements on the reference VST2.
+
+For cutoff f, sample rate Fs and normalized resonance R, the control update uses `p = 2 sin(π² f / (8 Fs))`, `d = 2 (1 − 0.9999 R)` and `c = d p² / 6`. The two targets are `g = p − c` and `k = d − c`. Both retain the eight-frame interpolation. The existing parameter IDs, modulation controls and state format are unchanged.
+
+### Isolated measurements
+
+A fresh capture used 10 Cutoff and Resonance pairs in each of LP2, BP2 and HP2 SVF HQ at 48 and 96 kHz. A continuous 32768-frame sequence contained eight 4096-frame windows, each with a 3072-frame active interval and 512 silent frames on either side. The stimuli were an impulse, sine, square, saw, rising sine sweep, noise, a stronger sine and quieter noise. Both rates used the same input samples, so frequencies double at 96 kHz. The comparison scores both channels over every window, including silence, with `100 × max(0, 1 − RMS(error) / RMS(reference))`. The 48 and 96 kHz measurements informed the model and are calibration results.
+
+| Comparison | Windows | v0.8.4 | v0.8.5 |
+|---|---:|---:|---:|
+| LP2 SVF HQ | 160 | 97.27% | 99.80% |
+| BP2 SVF HQ | 160 | 97.41% | 99.88% |
+| HP2 SVF HQ | 160 | 97.62% | 99.82% |
+| All three modes | 480 | 97.43% | 99.83% |
+| Earlier 48 kHz sine and square level test | 144 | 97.14% | 98.92% |
+
+At a 0.001 percentage point threshold, 473 of 480 windows improved and three declined. All three declines occurred on the first sine at 96 kHz with the Cutoff dial at 0.993 and full Resonance. The largest loss was 0.063 points or less. In the earlier level test, 132 windows improved and six declined, with a maximum loss of 0.122 points. The weakest signals remain sensitive to the reference's idle output.
+
+[The driven regression](../tests/EngineTest.cpp) checks half the channel difference for the strong sine at 98% Resonance and a Cutoff dial of 0.57. This rejects the reference's shared idle signal. It compares eight points per tap and rate after 2112 frames with a relative RMS tolerance of 0.001. A separate stability check ran 1890 combinations of filter, rate, Cutoff, Resonance and input peak with square and saw bursts followed by silence. All samples were finite and the largest magnitude was 4.
+
+### Timing of modulated SVF coefficients
+
+A separate test revealed a timing error that is invisible at a fixed Cutoff. The earlier engine used the same coefficient pair for both substeps. A BP2 impulse at frame 520, just after a Cutoff change at frame 512, produced a normalized first sample of 0.01731353 in the DLL. Keeping the same coefficients for both substeps gave about 0.017279. [The ramp regression](../tests/EngineTest.cpp) now checks this onset and four subsequent positions within the transition.
+
+The ramp still runs for eight host frames. For frame j within the ramp, the two substeps use fractions `j / 8` and `(j + 0.5) / 8`. Both substeps see the same input. This changes neither latency nor the K20 coefficient clock.
+
+The following comparison uses 131072 stereo frames of noise, tone and square bursts at 48 kHz, with the original gate, pan and modulation controls. Effects after the filter are disabled. The middle column isolates the saturation and damping changes, before advancing the second substep.
+
+| Filter and controls | v0.8.4 | Revised core only | v0.8.5 |
+|---|---:|---:|---:|
+| LP2, Q-tronic at 97 BPM | 94.93% | 95.74% | 99.95% |
+| BP2, Q-tronic at 97 BPM | 94.72% | 95.53% | 99.95% |
+| HP2, Q-tronic at 97 BPM | 94.80% | 95.63% | 99.93% |
+| LP2, RiderFilter at 120 BPM | 96.95% | 97.93% | 99.80% |
+| BP2, RiderFilter at 120 BPM | 96.77% | 97.81% | 99.79% |
+| HP2, RiderFilter at 120 BPM | 96.79% | 97.82% | 99.72% |
+
+A fresh DLL capture tested 16 variations of Q-tronic at each tempo. The full chain improved from 90.47% to 99.64% at 97 BPM and from 93.89% to 99.21% at 120 BPM. With filter modulation off, v0.8.5 scored 99.74% and 99.90%. With the filter bypassed, both versions scored 99.95% at both tempos. Fresh captures can differ slightly from the stored bank references.
+
+### Bank comparison
+
+Using the same 542 programs and reference signals at 48 kHz, with matched random seeds at 97 and 120 BPM, the mean waveform score rose from **99.4747% to 99.5042%**. The median preset score was 99.9024%. The number of programs averaging at least 99% rose from 471 to 476.
+
+| Preset | v0.8.4 mean | v0.8.5 mean |
+|---|---:|---:|
+| Q-tronic | 92.20% | 99.43% |
+| Odd Organism | 94.08% | 99.04% |
+| Dubbbious | 98.24% | 99.59% |
+| RiderFilter | 98.54% | 99.81% |
+| SirenCall | 98.91% | 99.42% |
+
+All 16 affected program means improved. The remaining 526 means were unchanged. Of 1084 individual comparisons, 30 improved and two declined by less than 0.001 percentage points each (WireDelay at 97 BPM and Spacemen at 120 BPM). These scores measure the tested signals and settings only.

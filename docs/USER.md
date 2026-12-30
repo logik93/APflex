@@ -473,3 +473,9 @@ A delay can land one sample early or late even when the displayed milliseconds l
 ## Free Auto Pan rate in v0.8.4
 
 If the stereo movement gradually drifts away from the original, reimport the source FXP or FXB and save a new preset. Back up edited bank slots first. Free Auto Pan now keeps the fine rate stored in the original file, even when the display rounds it. Existing projects keep their saved rates. Rate automation can now use values between hundredths of a hertz. With Sync on, the selected beat division still sets the speed.
+
+## SVF HQ filters in v0.8.5
+
+LP2, BP2 and HP2 SVF HQ now respond more like the reference when the signal is strong or Resonance is high. Fast Cutoff sweeps also track the modulation more accurately. This change applies to every preset and project using those modes. You can reopen a project without importing the bank again.
+
+To hear the difference, start with a quiet saw or square wave, turn on the Multimode Filter and choose BP2 SVF HQ. Set Mix to 100%, then raise Resonance gradually while sweeping Cutoff. Listen for changes in the loudness and pitch of the resonant peak. Try LP2 and HP2 with the same settings. Lower the input or monitor level before trying maximum Resonance. If a finished mix relies on the earlier response, keep a bounce from the previous version for comparison.

@@ -56,6 +56,11 @@ private:
         std::size_t head = 0, written = 0, length = 1;
     };
 
+    struct HqCoefficients
+    {
+        float pole = 0.f, damping = 0.f, bandGain = 0.f;
+    };
+
     struct Filter
     {
         struct Outputs { float low, band; };
@@ -63,7 +68,8 @@ private:
         float s1 = 0, s2 = 0, inputPeak = 0;
         float process(float input, float coefficient, float damping, int type);
         float processK20LowOrHighPass(float input, float pole, float feedback, float limit, float release, bool lowPass);
-        float processSvfHq(float input, float coefficient, float damping, int type);
+        float processSvfHq(float input, int type, float fraction,
+                           const HqCoefficients& start, const HqCoefficients& target);
     };
 
     struct Biquad
@@ -133,11 +139,6 @@ private:
         int count = 0;
         int triggered = -1;
         double origin = 0.0;
-    };
-
-    struct HqCoefficients
-    {
-        float pole = 0.f, damping = 0.f, bandGain = 0.f;
     };
 
     struct RandomLfo
