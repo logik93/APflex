@@ -479,3 +479,9 @@ If the stereo movement gradually drifts away from the original, reimport the sou
 LP2, BP2 and HP2 SVF HQ now respond more like the reference when the signal is strong or Resonance is high. Fast Cutoff sweeps also track the modulation more accurately. This change applies to every preset and project using those modes. You can reopen a project without importing the bank again.
 
 To hear the difference, start with a quiet saw or square wave, turn on the Multimode Filter and choose BP2 SVF HQ. Set Mix to 100%, then raise Resonance gradually while sweeping Cutoff. Listen for changes in the loudness and pitch of the resonant peak. Try LP2 and HP2 with the same settings. Lower the input or monitor level before trying maximum Resonance. If a finished mix relies on the earlier response, keep a bounce from the previous version for comparison.
+
+## BP4 MG HQ in v0.8.6
+
+BP4 MG HQ passes a little more signal at low Cutoff settings and less at high settings. Resonant notes also ring differently as input level changes. Existing projects use the new response automatically. You can keep your current presets and automation.
+
+Try PilotFilter with a sustained bass note. Lower the monitor level first, then compare the movement of the resonant peak with Filter Mod on and off. To hear the filter alone, bypass Delay and Reverb. If a mix depends on the earlier sound, keep a bounce from v0.8.5 for comparison.

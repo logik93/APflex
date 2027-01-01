@@ -1288,3 +1288,44 @@ Using the same 542 programs and reference signals at 48 kHz, with matched random
 | SirenCall | 98.91% | 99.42% |
 
 All 16 affected program means improved. The remaining 526 means were unchanged. Of 1084 individual comparisons, 30 improved and two declined by less than 0.001 percentage points each (WireDelay at 97 BPM and Spacemen at 120 BPM). These scores measure the tested signals and settings only.
+
+## BP4 MG HQ in v0.8.6
+
+### Gain, frequency and decay
+
+On a quiet impulse, the BP4 tap multiplier fitted at 48 kHz and 98.7% Resonance falls from about 2.98 at Cutoff position 0.07 to 2.34 at 0.98. The fixed multiplier of 2.75 underestimated low-cutoff energy and overestimated the upper response. This is especially audible when the filter travels through both regions.
+
+[The BP4 MG model](../src/Engine.cpp) uses the existing twice-per-frame ladder. With the tangent coefficient p, the tap gain is now `3 − 3.26p + 1.54p²`. A separate fit adjusts the step and feedback for the ringing frequency and decay. The correction uses g = min(p, 0.32) so the polynomial stays bounded at high Cutoff. The integrator increment at each stage is divided by `sqrt(1 + A × input² + B × output²)`. A decreases and B increases with g. This retains the low-level response while slowing the stages under drive. Both coefficients remain non-negative. The two substeps, 16-frame coefficient clock and ±4 wet ceiling are unchanged. No preset names or bank IDs enter the model.
+
+### Calibration against the 32-bit VST2
+
+Each render uses a fresh instance with all other effects disabled, full Filter Mix and Master Mix, and the Master Vol dial at 0.5. At 44.1, 48 and 96 kHz, combine Cutoff positions 0.025, 0.12, 0.43, 0.73, 0.83, 0.94 and 0.995 with 61%, 98.7% and 100% Resonance. Send a 0.25 impulse to both channels at frame 256. At frame 8192 start a 4096-frame sine sweep with peaks of 0.055 and 0.5. Its phase at sweep frame j is `2π × 45 × 4096 / (6 × sampleRate) × expm1(6j / 4096)`. Score the impulse from frame 256 through 8191 and the sweep separately over all stereo samples. The [regression test](../tests/EngineTest.cpp) checks low-cutoff decay and selected samples of the louder sweep after removing the master gain.
+
+| Window | Count | v0.8.5 | v0.8.6 | Improved |
+|---|---:|---:|---:|---:|
+| Impulse and decay | 63 | 85.79% | 99.22% | 62 |
+| Sine sweep | 63 | 81.18% | 98.71% | 63 |
+| Upper-limit impulse | 27 | 40.84% | 83.14% | 25 |
+
+The 48 kHz impulse at position 0.73 and 61% Resonance fell from 98.894% to 98.848%. The upper-limit grid used 32, 48 and 96 kHz, positions 0.997, 0.999 and 0.9999, 15%, 97% and 100% Resonance, and impulses of 0.2 and 1.0. At 32 kHz and position 0.9999, both versions scored zero at 97% and 100% Resonance. The discrepancy near Nyquist remains unresolved.
+
+### Independent modulation check
+
+After fixing the model, 24 additional tests combined four Cutoff positions (0.09, 0.26, 0.54 and 0.79), three Resonance settings (68%, 96% and 99.5%) and two free LFO shapes (Sine and Ramp Up). Depth was 48% and the rate dial was 0.17. Each stereo render ran for 32768 frames at 48 kHz, with 512 silent frames at the start and 4096 at the end. The left input combined a 137 Hz sine and an 811 Hz square, and the right input combined a 521 Hz sine and uniform noise. Every case improved. The mean score over all samples rose from **88.18% to 98.63%**.
+
+### Rebuilt bank comparison
+
+The earlier bank recordings and exact signal generators were unavailable. This comparison therefore uses a fresh 32-bit VST2 render under Wine and QEMU for each distinct program and tempo. Both APflex versions use that same capture, the same input and the seed logged in whole seconds at instance creation. A clock tick during creation can still affect random modulation. This series has a separate baseline from the historical 99.5042% result.
+
+At 48 kHz, send 131072 stereo frames in blocks of 256 from beat zero. With t in seconds, the 97 BPM input is a sine at 193 Hz on the left and 283 Hz on the right (peak 0.15), plus a sine at 6.37 times that frequency (peak 0.07) and uniform noise from −0.08 to +0.08 (NumPy default_rng, seed 42, left channel first). At 120 BPM use triangles at 113 and 217 Hz, starting at +0.21, with a +0.35 transient every 4001 frames starting at frame zero. Silence the last 16384 frames of each input. Score both channels at offsets 3, 35, …, 227 of each block, including startup and release. Use the same relative RMS formula as before with no DC removal and average the two scores per program before computing the median.
+
+| Rebuilt test | v0.8.5 | v0.8.6 |
+|---|---:|---:|
+| 97 BPM mean | 95.20132% | 95.23990% |
+| 120 BPM mean | 93.37178% | 93.38975% |
+| Mean across 1084 comparisons | 94.28655% | 94.31483% |
+| Median of 542 program means | 95.59547% | 95.62090% |
+
+All seven program means using BP4 MG HQ increased. The other 535 were unchanged. PilotFilter rose from 92.69188% to 98.75503%, followed by AComplex (+2.62345 points) and Wobble (+2.36159). Of 14 affected tempo scores, 13 improved. Ambient BP at 120 BPM fell from 80.41432% to 80.29548%. See the [per-program scores and seeds](../measurements/v0.8.6/bank.csv).
+
+The rebuilt inputs start immediately. Across the 1084 baseline comparisons the median share of squared error in the first 1024 frames was 87.48%. Startup differences warrant further investigation. All scores above include those frames. The difference between the historical and rebuilt baselines cannot be attributed to the filter change.

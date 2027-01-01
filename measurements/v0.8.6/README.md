@@ -1,0 +1,9 @@
+# APflex v0.8.6 measurements
+
+Compare the same input and 32-bit CamelSpace VST2 capture against v0.8.5 (5c144eb) and v0.8.6. Higher scores indicate a smaller waveform residual. Changes are in percentage points. All tables include regressions. Use the [technical notes](https://github.com/logik93/APflex/blob/v0.8.6/docs/TECHNICAL.md#bp4-mg-hq-in-v086) for the stimuli, signal levels, windows and limitations.
+
+- **bank.csv** contains the 542 distinct program chunks from the 12 supplied FXB banks plus 1234.fxp, after deduplication. Run IDs are local to this series. Traverse bank paths in case-sensitive sorted order, preserve slot order, and keep the first occurrence of each identical chunk. Program names alone need not be unique. At 48 kHz, render both tempos independently from beat zero. Each row includes the two logged initialization seeds and both versions’ scores. Average the two unrounded tempo scores per program, then compute the mean and median over programs. The original v0.8.5 stimuli and recordings were unavailable, so use only the paired baseline in this file for comparisons.
+- **BP4-MG.csv** contains 63 impulse windows, 63 sweep windows and 27 additional upper-limit impulse windows. The stimulus and sample rate distinguish these calibration cases. Impulses labelled 0.997 and above use the upper-limit protocol.
+- **modulation.csv** contains 24 separate validation cases at 48 kHz. Shape dial 0 is Sine and 0.02 is Ramp Up. The noise generator is NumPy default_rng with seed 1286.
+
+For each window use both channels, with no DC subtraction, gain matching or time shift. Compute 100 × max(0, 1 − RMS(error) / RMS(reference)). Verify these files with `sha256sum --check SHA256SUMS.txt` from this folder. The archive contains numeric results only, without private recordings or plug-ins.

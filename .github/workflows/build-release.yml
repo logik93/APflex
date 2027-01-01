@@ -125,5 +125,10 @@ jobs:
           test "$(find . -maxdepth 1 -name 'APflex-*.zip' | wc -l)" -eq 3
           manual="APflex-${APFLEX_TAG}-Manual.pdf"
           cp ../docs/APflex-Manual.pdf "$manual"
+          results="../measurements/$APFLEX_TAG"
+          if [ -d "$results" ]; then
+            (cd "$results" && sha256sum --check SHA256SUMS.txt)
+            (cd ../measurements && zip -q "../release/APflex-${APFLEX_TAG}-Measurements.zip" "$APFLEX_TAG"/*.csv "$APFLEX_TAG"/README.md "$APFLEX_TAG"/SHA256SUMS.txt)
+          fi
           sha256sum APflex-*.zip "$manual" > SHA256SUMS.txt
           gh release create "$APFLEX_TAG" APflex-*.zip "$manual" SHA256SUMS.txt --verify-tag --title "APflex $APFLEX_TAG" --generate-notes

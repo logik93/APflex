@@ -87,7 +87,8 @@ private:
     struct Ladder
     {
         double processFourthOrder(float input, double coefficient, double feedback, bool bandPass,
-                                  double drive, double stageDamping);
+                                  double drive, double stageDamping, double outputDamping = 0.0);
+        double processBandPass4Mg(float input, double pole, float resonancePercent);
         double processResonantXp(float input, double pole, double resonance, bool bandPass, double lowCutoff);
         double processLowPass4Xp(float input, double pole, float resonancePercent);
         double processHighPass2Xp(float input, double pole, float resonancePercent);
@@ -96,7 +97,7 @@ private:
         double processTwoPole(float input, double coefficient, double feedback, double drive, bool highPass);
         float processBandPass2(float input, double coefficient, double feedback, double drive, bool xp);
         std::array<double, 4> advance(double input, double coefficient, double feedback,
-                                      double drive = 0.0, double stageDamping = 0.0);
+                                      double drive = 0.0, double stageDamping = 0.0, double outputDamping = 0.0);
         std::array<double, 4> states {};
         float previousInput = 0.f;
         float inputPeak = 0.f;

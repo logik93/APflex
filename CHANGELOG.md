@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.6
+
+- Match BP4 MG HQ gain and ringing more closely across the Cutoff range. Each ladder stage now responds to both input and output level under drive.
+- Add low-cutoff impulse and full-resonance sweep tests, including 48 and 96 kHz playback.
+- Existing sessions using BP4 MG HQ pick up the revised sound. Parameter IDs, ranges, automation and preset formats are unchanged.
+
 ## v0.8.5
 
 - Refine LP2, BP2 and HP2 SVF HQ saturation in both integrators and the resonance feedback path. The three filters now track strong signals and high Cutoff settings more closely.

@@ -2148,6 +2148,60 @@ void testXpBandPass4DrivenReadout()
     require(std::sqrt(error / energy) < .24, "BP4 XP HQ matches the driven high-Cutoff readout");
 }
 
+void testMgBandPass4Response()
+{
+    // Reference VST2 captures with the master gain factored out. Both channels
+    // receive a 0.25 impulse, then the right channel gets a 0.5 peak sweep.
+    constexpr std::array<std::array<float, 8>, 2> reference {{
+        {-.0954201f, .2176109f, -.4034276f, .4990812f, .6216913f, -.5319099f, .4357286f, -.1985904f},
+        {.0220317f, .2354620f, -.3263107f, -1.3911078f, -.8875599f, .1924154f, .6104038f, .3836861f}
+    }};
+    Engine engine;
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 26.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[resonance] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - .995f);
+    for (std::size_t i = 0; i < reference.size(); ++i)
+    {
+        const auto sampleRate = i == 0 ? 48000.0 : 96000.0;
+        engine.prepare(sampleRate);
+        engine.beginBlock(settings, {});
+        const auto scale = 6.283185307179586 * 45.0 * 4096 / (6.0 * sampleRate);
+        double error = 0.0, energy = 0.0;
+        for (int n = 0; n < 12288; ++n)
+        {
+            float left = n == 256 ? .25f : 0.f;
+            const auto phase = scale * std::expm1(6.0 * (n - 8192) / 4096);
+            float right = n < 8192 ? left : static_cast<float>(.5 * std::sin(phase));
+            engine.process(left, right);
+            if (n >= 11520 && (n - 11520) % 96 == 0)
+            {
+                const auto target = reference[i][static_cast<std::size_t>((n - 11520) / 96)];
+                const auto delta = right - target;
+                error += delta * delta;
+                energy += target * target;
+            }
+        }
+        require(std::sqrt(error / energy) < .10, "BP4 MG HQ tracks the driven upper sweep at full resonance");
+    }
+
+    engine.prepare(rate);
+    settings.values[resonance] = 98.7f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(1.f - .025f);
+    engine.beginBlock(settings, {});
+    for (int n = 0; n <= 1000; ++n)
+    {
+        float left = n == 256 ? .25f : 0.f, right = 0.f;
+        engine.process(left, right);
+        if (n == 280 || n == 1000)
+            require(std::abs(left - (n == 280 ? .00202350f : .00196525f)) < .000025f,
+                    "BP4 MG HQ preserves low-cutoff impulse gain and decay");
+    }
+}
+
 void testMgBandPass4Headroom()
 {
     Engine engine;
@@ -2881,6 +2935,7 @@ int main()
     testXpBandPass4DrivenLevel();
     testXpBandPass4AtMaximumCutoff();
     testXpBandPass4DrivenReadout();
+    testMgBandPass4Response();
     testMgBandPass4Headroom();
     testFilterCutoffRetarget();
     testFourthOrderHighPass();

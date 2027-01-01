@@ -365,7 +365,7 @@ double Engine::Biquad::processUnitLowPass(double input, const Coefficients& c)
 }
 
 std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, double feedback,
-                                             double drive, double stageDamping)
+                                             double drive, double stageDamping, double outputDamping)
 {
     const auto loss = 1.0 - coefficient;
     const auto last = loss * (states[3] + coefficient * (states[2] + coefficient
@@ -384,8 +384,9 @@ std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, 
         signal = coefficient * signal + loss * states[i];
         if (stageDamping > 0.0)
         {
-            // BP2 MG slows each stage's state update as the local input rises.
-            const auto response = std::sqrt(1.0 + stageDamping * stageInput * stageInput);
+            // The MG band-pass stages slow down with local signal level.
+            const auto response = std::sqrt(1.0 + stageDamping * stageInput * stageInput
+                                            + outputDamping * signal * signal);
             states[i] += 2.0 * (signal - states[i]) / response;
         }
         else
@@ -396,12 +397,30 @@ std::array<double, 4> Engine::Ladder::advance(double input, double coefficient, 
 }
 
 double Engine::Ladder::processFourthOrder(float input, double coefficient, double feedback, bool bandPass,
-                                         double drive, double stageDamping)
+                                         double drive, double stageDamping, double outputDamping)
 {
     // Both substeps see the same input. Read the taps after the second step.
-    advance(input, coefficient, feedback, drive, stageDamping);
-    const auto taps = advance(input, coefficient, feedback, drive, stageDamping);
+    advance(input, coefficient, feedback, drive, stageDamping, outputDamping);
+    const auto taps = advance(input, coefficient, feedback, drive, stageDamping, outputDamping);
     return bandPass ? taps[1] - 2.0 * taps[2] + taps[3] : taps[3];
+}
+
+double Engine::Ladder::processBandPass4Mg(float input, double pole, float resonancePercent)
+{
+    // Fit the ringing frequency and decay separately from the band-pass gain.
+    // Bound the pole correction above the measured low-cutoff region.
+    const auto g = std::min(pole, .32);
+    const auto q = resonancePercent * .01;
+    const auto correction = .99831 + g * (.028 - .05 * (1.0 - q) + g * (.213 * g - .141));
+    const auto step = pole * correction;
+    const auto feedback = q * (3.96155 + g * (.056 * g - .0255));
+
+    // At higher cutoff, more of the measured loss follows the stage output.
+    // Both terms stay non-negative over the bounded coefficient range.
+    const auto inputLoss = .011 - g * (.013 + .04 * g);
+    const auto outputLoss = g * (.098 + .26 * g);
+    const auto gain = 3.0 - pole * (3.26 - 1.54 * pole);
+    return gain * processFourthOrder(input, step / (1.0 + step), feedback, true, 0.0, inputLoss, outputLoss);
 }
 
 double Engine::Ladder::processResonantXp(float input, double pole, double resonance, bool bandPass, double lowCutoff)
@@ -1454,15 +1473,11 @@ float Engine::processFilter(float input, int channel, int type)
             ladder.states[i] += weight * (updated[i] - ladder.states[i]);
         return static_cast<float>(normal + weight * (driven - normal));
     }
-    if (isFourthOrderLadder(type))
-    {
-        const bool mgBandPass = type == 26;
-        const auto feedback = (mgBandPass ? .0396375 : .03958) * settings[resonance];
-        const auto step = mgBandPass ? .99865 * g : g;
-        const auto output = ladders[channel].processFourthOrder(input, step / (1.0 + step),
-            feedback, mgBandPass, 0.0, mgBandPass ? .008 : 0.0);
-        return static_cast<float>(output * (mgBandPass ? 2.75 : .98));
-    }
+    if (type == 26)
+        return static_cast<float>(ladders[channel].processBandPass4Mg(input, g, settings[resonance]));
+    if (type == 20)
+        return static_cast<float>(.98 * ladders[channel].processFourthOrder(
+            input, g / (1.0 + g), .03958 * settings[resonance], false, 0.0, 0.0));
     if (type == 31 || type == 32)
     {
         const auto amount = settings[resonance] * .01;
