@@ -78,6 +78,7 @@ int main()
     require(preset.has_value(), "Import an FXP with an omitted payload length");
     require(preset->axes[0] == cutoff && preset->axes[1] == filterMix, "Restore the cutoff and filter mix XY assignments");
     const auto& s = preset->settings;
+    require(s.legacyStartup, "New FXP imports retain the reference startup");
     require(preset->name == "Triplet" && s[filterType] == 8 && std::abs(s[output] + 10.06f) < .02f,
             "Convert the legacy filter, preset name and gain");
     require(std::abs(s[cutoff] - 623.9751f) < .001f, "Import the unrounded physical cutoff");
@@ -120,7 +121,9 @@ int main()
 
     const juce::TemporaryFile fxb(".fxb");
     writeFile(fxb.getFile(), true);
-    require(legacy::readBank(fxb.getFile()).size() == 64, "Import all 64 bank slots");
+    const auto programs = legacy::readBank(fxb.getFile());
+    require(programs.size() == 64 && programs.back().settings.legacyStartup,
+            "Import all 64 bank slots with the reference startup");
     require(!legacy::readPreset(fxb.getFile()).has_value(), "Reject the wrong container type");
 
     const juce::TemporaryFile csp(".csp");

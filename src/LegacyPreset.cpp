@@ -113,6 +113,7 @@ float frequency(float value)
 Settings convert(const Values& v)
 {
     auto result = defaults();
+    result.legacyStartup = true;
     auto& p = result.values;
     p[bypass] = v[37] < .5f;
     p[masterMix] = unit(v[38]) * 100.f;

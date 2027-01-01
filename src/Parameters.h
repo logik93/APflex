@@ -118,6 +118,7 @@ struct Settings
     std::array<float, paramCount> values {};
     std::array<Pattern, patternCount> patterns {};
     std::array<ImportedDelay, 2> importedDelays {};
+    bool legacyStartup = false;
     float operator[](Param param) const { return values[param]; }
 };
 

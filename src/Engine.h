@@ -197,6 +197,7 @@ private:
     float gateMix = 0, panPosition = 0, panBlend = 0, modValue = 0, active = 1;
     float mix = 1, gain = 1, targetGain = 1;
     bool initialiseMaster = true;
+    int startupFrame = stepControlFrames;
     float bitRedSteps = 1.f, driveGain = 1.f, driveKnee = 1.f, mechSlope = 1.f;
     float filterCoefficient = 0, damping = 1, bandDamping = 1;
     float cutoffControlDistance = 1;

@@ -485,3 +485,9 @@ To hear the difference, start with a quiet saw or square wave, turn on the Multi
 BP4 MG HQ passes a little more signal at low Cutoff settings and less at high settings. Resonant notes also ring differently as input level changes. Existing projects use the new response automatically. You can keep your current presets and automation.
 
 Try PilotFilter with a sustained bass note. Lower the monitor level first, then compare the movement of the resonant peak with Filter Mod on and off. To hear the filter alone, bypass Delay and Reverb. If a mix depends on the earlier sound, keep a bounce from v0.8.5 for comparison.
+
+## Starting an imported program in v0.8.7
+
+A fresh FXP or FXB import now starts like the reference when the host prepares or resets the audio engine. Master Vol and Mix rise over 64 samples (about 1.33 ms at 48 kHz). The filter starts moving toward its saved settings during this interval. Listen to the first attack and its echoes, particularly when the input starts immediately. A silent lead-in can make this change hard to hear.
+
+The ramp runs once at startup. Changing notes, moving the playhead or switching a program during playback does not restart it by itself. Bypass stays dry. Native presets and sessions saved before v0.8.7 keep their previous startup. To use the new response in an older project, back up your edits, import the original FXP or FXB again, save the project and reopen it.

@@ -1329,3 +1329,33 @@ At 48 kHz, send 131072 stereo frames in blocks of 256 from beat zero. With t in 
 All seven program means using BP4 MG HQ increased. The other 535 were unchanged. PilotFilter rose from 92.69188% to 98.75503%, followed by AComplex (+2.62345 points) and Wobble (+2.36159). Of 14 affected tempo scores, 13 improved. Ambient BP at 120 BPM fell from 80.41432% to 80.29548%. See the [per-program scores and seeds](../measurements/v0.8.6/bank.csv).
 
 The rebuilt inputs start immediately. Across the 1084 baseline comparisons the median share of squared error in the first 1024 frames was 87.48%. Startup differences warrant further investigation. All scores above include those frames. The difference between the historical and rebuilt baselines cannot be attributed to the filter change.
+
+## Imported startup in v0.8.7
+
+### Separating master and filter controls
+
+A constant stereo input of 0.25 with unity output and all effects disabled gave 0 at frame zero, 0.125 at frame 32 and 0.25 at frame 64. The frame count stayed fixed at 44.1, 48 and 96 kHz. A separate set of 28 measurements paired seven stages, including single-stage controls. Fading the output of each stage independently failed when a gate fed the enhancer. The reference instead blends dry input with the output of the running chain once, then applies the rising master gain. Auto Pan channel blending and Flanger mix and feedback start at the stored values.
+
+For frame n from 0 to 63 let p = n / 64. Effective master gain and mix are the current linear values multiplied by p. Filter Mix starts at −1 and rises to its saved fraction m as `−1 + p × (1 + m)`. It crosses zero at frame 32 for m = 1. This internal starting value leaves the host parameter range unchanged. The normalized cutoff distance starts at 2 and approaches the first target including modulation. Clamp the distance at 1 for the 80 Hz floor. RingMod keeps its existing startup interpolation. At frame 64 the normal control path takes over.
+
+The [engine](../src/Engine.cpp) arms the ramp on the first block after preparation or reset for active programs marked by the [legacy importer](../src/LegacyPreset.cpp). The optional legacyStartup state property survives a project or bank save. An absent property selects the earlier response. The [engine regression](../tests/EngineTest.cpp) checks LP2 BQ samples across blocks of 1, 17 and 256 frames, master timing at three rates, bypass and native startup.
+
+### Matched comparison
+
+Replay the [v0.8.6 inputs and captures](#rebuilt-bank-comparison) from beat zero with identical 256-frame blocks, program order and seeds. The reference captures and both APflex render sets use the same per-tempo seeds recorded in the previous bank table. All 1084 v0.8.6 scores were checked against that table before averaging. Include startup, silence and tails without any gain matching, DC removal or alignment.
+
+| Window | v0.8.6 | v0.8.7 |
+|---|---:|---:|
+| First 256 frames | 23.52371% | 99.37537% |
+| First 1024 frames | 51.73509% | 99.15468% |
+| First 4096 frames | 73.16325% | 99.33828% |
+| Full render at 97 BPM | 95.23990% | 98.87906% |
+| Full render at 120 BPM | 93.38975% | 98.92932% |
+| Both tempos | 94.31483% | 98.90419% |
+| Median program mean | 95.62090% | 99.96861% |
+
+All 542 program averages and all 1084 individual full-render scores increased. The number of program averages reaching 99% rose from 39 to 451. FX Pluckster and Pluckster gained 30.598 points each. Irishjig (51.47%) and Glassworks (56.91%) still differ substantially. The historical 99.5042% used different signals and cannot be compared directly to this series.
+
+For the 115 programs with random pan or filter LFOs enabled, the matched mean rose from 93.05630% to 98.80389%. As a sensitivity check, keep the same reference audio and shift only the APflex seed by one second. The means drop to 47.68568% for −1 and 47.67471% for +1. Of 230 comparisons, the logged seed beats both alternatives in 204, ties the better alternative in 22 and trails it by less than 0.0001 percentage points in four. Keep the logged seed in every case. The [seed table](../measurements/v0.8.7/seeds.csv) records all three results. This check does not change how host instances initialize their random stream.
+
+A separate 30-case validation used six processing chains at five sample rates. Scoring every stereo frame of each 4096-frame render gave a mean of 86.87% before and 99.66% after. All 30 cases improved. See the [archived input definitions and scores](../measurements/v0.8.7/README.md).

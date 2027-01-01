@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.7
+
+- Restore the first 64 frames of newly imported FXP and FXB programs. Master gain and mix rise together while Filter Mix and Cutoff approach their initial targets.
+- Start Auto Pan and Flanger at the imported settings so downstream effects receive the intended opening signal.
+- Preserve the previous startup for native presets, bypass and older sessions. No parameter IDs or ranges changed.
+- Archive the matched-seed comparison, onset windows and random LFO checks with the release.
+
 ## v0.8.6
 
 - Match BP4 MG HQ gain and ringing more closely across the Cutoff range. Each ladder stage now responds to both input and output level under drive.

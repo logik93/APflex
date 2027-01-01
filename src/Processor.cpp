@@ -14,6 +14,7 @@ namespace
 const juce::Identifier stateID("APflexState");
 const juce::Identifier stateVersion("schema");
 constexpr int schemaVersion = 1;
+const juce::Identifier legacyStartupID("legacyStartup");
 constexpr std::array<const char*, 2> delayDialIDs {"legacyDelayLeftDial", "legacyDelayRightDial"};
 constexpr std::array<Param, 2> delayTimes {delayLeft, delayRight};
 constexpr auto maxFileBytes = 4 * 1024 * 1024;
@@ -70,6 +71,7 @@ juce::ValueTree importedState(const legacy::Program& program, int slot)
     tree.setProperty(stateVersion, schemaVersion, nullptr);
     tree.setProperty("slot", slot, nullptr);
     tree.setProperty("name", program.name, nullptr);
+    tree.setProperty(legacyStartupID, program.settings.legacyStartup, nullptr);
     for (std::size_t i = 0; i < delayTimes.size(); ++i)
         tree.setProperty(delayDialIDs[i], program.settings.importedDelays[i].position, nullptr);
     for (int i = 0; i < 2; ++i)
@@ -432,6 +434,7 @@ void Processor::writePattern(int p, const Pattern& pattern)
 Settings Processor::readSettings() const
 {
     Settings settings;
+    settings.legacyStartup = legacyStartup.load(std::memory_order_relaxed);
     for (std::size_t i = 0; i < delayTimes.size(); ++i)
         settings.importedDelays[i] = importedDelays[i].load(std::memory_order_relaxed);
     for (std::size_t i = 0; i < paramCount; ++i)
@@ -450,6 +453,7 @@ juce::String Processor::parameterText(Param p) const
 
 void Processor::applySettings(const Settings& settings)
 {
+    legacyStartup.store(settings.legacyStartup, std::memory_order_relaxed);
     for (std::size_t i = 0; i < delayTimes.size(); ++i)
         importedDelays[i].store(settings.importedDelays[i], std::memory_order_relaxed);
     for (std::size_t i = 0; i < paramCount; ++i)
@@ -615,6 +619,7 @@ void Processor::setCircularKnobs(bool enabled)
 juce::ValueTree Processor::snapshot()
 {
     auto tree = state.copyState();
+    tree.setProperty(legacyStartupID, legacyStartup.load(), nullptr);
     for (std::size_t i = 0; i < delayTimes.size(); ++i)
     {
         const auto dial = importedDelays[i].load();
@@ -664,6 +669,7 @@ bool Processor::restore(const juce::ValueTree& tree)
         child.setProperty("value", value, nullptr);
     }
     state.replaceState(replacement);
+    legacyStartup.store(static_cast<bool>(tree.getProperty(legacyStartupID, false)));
     // Older projects have only the millisecond parameters. Keep those intact.
     for (std::size_t i = 0; i < delayTimes.size(); ++i)
     {

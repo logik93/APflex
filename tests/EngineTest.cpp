@@ -214,6 +214,70 @@ void testBandPassCoefficientChanges()
             "BP2 Fat retains the band-pass state across changing cutoff and damping");
 }
 
+void testImportedStartup()
+{
+    Engine engine;
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.legacyStartup = true;
+
+    for (double sampleRate : {44100.0, 48000.0, 96000.0})
+    {
+        engine.prepare(sampleRate);
+        for (int n = 0; n < 128; ++n)
+        {
+            if (n % 13 == 0)
+                engine.beginBlock(settings, {});
+            float left = .25f, right = -.5f;
+            engine.process(left, right);
+            const auto progress = std::min(n, 64) / 64.f;
+            require(left == .25f * progress && right == -.5f * progress,
+                    "Imported master gain reaches unity in 64 frames across short host blocks");
+        }
+    }
+
+    // LP2 BQ, constant 0.25 input, Cutoff dial at 0.5. Remove the master
+    // gain from the measured VST2 samples but retain both startup ramps.
+    engine.prepare(rate);
+    settings.values[filterOn] = 1.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[filterType] = 0.f;
+    settings.values[resonance] = 0.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.5f);
+    constexpr std::array<int, 8> frames {1, 16, 32, 48, 63, 64, 80, 127};
+    constexpr std::array<float, 8> targets {
+        .00396537f, .07020251f, .12499998f, .12482656f, .08252544f, .08401233f, .27462345f, .25079351f
+    };
+    for (int block : {1, 17, 256})
+    {
+        engine.reset();
+        std::size_t next = 0;
+        for (int n = 0; n <= frames.back(); ++n)
+        {
+            if (n % block == 0)
+                engine.beginBlock(settings, {});
+            float left = .25f, right = 0.f;
+            engine.process(left, right);
+            if (n == frames[next])
+            {
+                require(std::abs(left - targets[next]) < .00015f && right == 0.f,
+                        "Imported Cutoff and Filter Mix follow the first control interval");
+                ++next;
+            }
+        }
+    }
+
+    settings.values[bypass] = 1.f;
+    engine.reset();
+    engine.beginBlock(settings, {});
+    require(processConstant(engine, 1, .25f) == .25f, "Imported bypass stays dry at startup");
+    engine.reset();
+    settings = initPreset();
+    settings.values[bypass] = 0.f;
+    engine.beginBlock(settings, {});
+    require(processConstant(engine, 1, .25f) == .25f, "Native programs retain immediate output");
+}
+
 void testRingCarrierStartup()
 {
     auto settings = defaults();
@@ -2893,6 +2957,7 @@ int main()
     testTripletPatternBoundary();
     testFilterLfoControlRamp();
     testBandPassCoefficientChanges();
+    testImportedStartup();
     testRingCarrierStartup();
     testRingCarrierModulation();
     testRingCarrierAtMaximumCutoff();

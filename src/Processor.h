@@ -119,6 +119,7 @@ private:
     // Publish the original dial and its matching host value together.
     static_assert(std::atomic<ImportedDelay>::is_always_lock_free);
     std::array<std::atomic<ImportedDelay>, 2> importedDelays {};
+    std::atomic<bool> legacyStartup {false};
     std::array<PatternControls, patternCount> patternParameters;
     Engine engine;
     std::array<std::atomic<int>, 128> midiMap;

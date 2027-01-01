@@ -884,6 +884,7 @@ void Engine::reset()
     stepControlFrame = 0;
     stepControlDirty = true;
     initialiseMaster = true;
+    startupFrame = stepControlFrames;
     panPosition = panBlend = modValue = 0.f;
     combOffset = previousCombOffset = combTargetPeriod = activeCombPeriod = 0.f;
     combFadeRemaining = 0;
@@ -973,6 +974,15 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
     targetGain = settings[output] <= -220.f ? 0.f : std::pow(10.f, settings[output] / 20.f);
     if (initialiseMaster)
     {
+        // Imported programs start with the modules configured. Only the master
+        // controls and the filter dials ramp over the first control interval.
+        if (settings.legacyStartup && !settings[bypass])
+        {
+            startupFrame = 0;
+            panBlend = settings[panOn] * settings[panDepth] * .01f;
+            flangeWet = settings[flangeOn] * settings[flangeMix] * .01f;
+            flangeLoop = settings[flangeOn] * settings[flangeFeedback] * .01f;
+        }
         gateMix = settings[gateOn];
         gain = targetGain;
         mix = settings[masterMix] * .01f;
@@ -1543,6 +1553,8 @@ void Engine::processReverb(float& left, float& right)
 void Engine::process(float& left, float& right)
 {
     const float dryL = left, dryR = right;
+    const auto starting = startupFrame < stepControlFrames;
+    const auto progress = static_cast<float>(startupFrame) / stepControlFrames;
     cutoffControlDistance = cutoffSlew.advance();
     if (stepControlDirty || stepControlFrame == 0)
         updateStepControl();
@@ -1666,6 +1678,15 @@ void Engine::process(float& left, float& right)
     left = interpolate(left, panCenter, panBlend) * (1.f - panPosition);
     right = interpolate(right, panCenter, panBlend) * (1.f + panPosition);
 
+    // The first normalized Cutoff target includes modulation. The dial
+    // starts at -1 (distance 2), with an 80 Hz floor. RingMod already
+    // performs this ramp on its own eight-frame clock.
+    if (starting && settings[filterOn] && type != 9)
+    {
+        const auto target = cutoffControlDistance - .5f * finalModTarget;
+        cutoffControlDistance = std::min(1.f, interpolate(2.f, target, progress));
+        modValue = 0.f;
+    }
     if (controlCountdown-- <= 0)
     {
         if (settings[filterOn] && type == 8)
@@ -1703,6 +1724,8 @@ void Engine::process(float& left, float& right)
     flangeBase += coefficient * (flangeTargetBase - flangeBase);
     flangeSweep += coefficient * (flangeTargetSweep - flangeSweep);
 
+    const auto filterAmount = settings[filterMix] * .01f;
+    const auto wetFraction = starting ? interpolate(-1.f, filterAmount, progress) : filterAmount;
     float* channels[] {&left, &right};
     for (int c = 0; c < 2; ++c)
     {
@@ -1731,7 +1754,7 @@ void Engine::process(float& left, float& right)
                     : type == 17 || type == 24 || type == 26 || isSvfHq(type) ? 4.f : 2.f;
                 wet = std::clamp(processFilter(x, c, type), -wetLimit, wetLimit);
             }
-            x = interpolate(x, wet, settings[filterMix] * .01f);
+            x = interpolate(x, wet, wetFraction);
         }
     }
     if (combFadeRemaining > 0)
@@ -1805,7 +1828,17 @@ void Engine::process(float& left, float& right)
     mix += coefficient * (settings[masterMix] * .01f - mix);
     gain += coefficient * (targetGain - gain);
     active += coefficient * ((1.f - settings[bypass]) - active);
-    if (mix == 1.f && active == 1.f)
+    if (starting)
+    {
+        // One dry/wet blend for the entire chain preserves the history of
+        // downstream stages. Keep the bypass path independent of the ramp.
+        const auto level = gain * progress;
+        const auto blend = mix * progress;
+        left = interpolate(dryL, level * interpolate(dryL, left, blend), active);
+        right = interpolate(dryR, level * interpolate(dryR, right, blend), active);
+        ++startupFrame;
+    }
+    else if (mix == 1.f && active == 1.f)
     {
         left *= gain;
         right *= gain;
