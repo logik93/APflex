@@ -846,7 +846,11 @@ void Engine::prepare(double sampleRate)
     modCoefficient = smoothCoefficient(.001, rate);
     peakRelease = 1.f - smoothCoefficient(.002, rate);
     bandPassEnvelopeCoefficient = smoothCoefficient(1.0 / (tau * 40.0), rate);
-    combDCCoefficient = smoothCoefficient(1.0 / (tau * 5.44), rate);
+    // Round the 5 Hz pole to single precision before taking its complement.
+    combMinusDC = 1.f - static_cast<float>(1.0 - tau * 5.0 / rate);
+    combAttack = static_cast<float>((340.0 / 3.0) / rate);
+    combRelease = static_cast<float>(20.0 / rate);
+    combRecovery = static_cast<float>(1.0 / (7.5 * rate));
     echoHighPass = static_cast<float>(std::tan(tau * .5 * 300.0 / rate));
     combFadeSamples = std::max(1, static_cast<int>(std::round(.010 * rate)));
     const auto exciterAngle = tau * std::min(7000.0 / rate, .45);
@@ -878,6 +882,9 @@ void Engine::reset()
     hqStart = hqTarget = {};
     ladders = {};
     combDC = {};
+    combEnvelope = 0.f;
+    combGain = 1.f;
+    combGainStep = 0.f;
     exciterEnvelope = 0.f;
     active = mix = gain = 1.f;
     gateMix = 0.f;
@@ -906,6 +913,9 @@ void Engine::beginBlock(const Settings& newSettings, Transport time)
         filterRamp = {};
         controlCountdown = 0;
         combDC = {};
+        combEnvelope = 0.f;
+        combGain = 1.f;
+        combGainStep = 0.f;
         combOffset = 0.f;
         combFadeRemaining = 0;
         for (auto& line : comb) line.clear();
@@ -1727,13 +1737,15 @@ void Engine::process(float& left, float& right)
     const auto filterAmount = settings[filterMix] * .01f;
     const auto wetFraction = starting ? interpolate(-1.f, filterAmount, progress) : filterAmount;
     float* channels[] {&left, &right};
-    for (int c = 0; c < 2; ++c)
+    if (settings[filterOn])
     {
-        auto& x = *channels[c];
-        if (settings[filterOn])
+        std::array<float, 2> wet {};
+        if (type == 8)
         {
-            float wet;
-            if (type == 8)
+            // CombP retains the 44.1 kHz pole even when the host rate changes.
+            constexpr auto combPlusDC = 1.f - static_cast<float>(1.0 - tau * 5.0 / 44100.0);
+            const auto dc = selectedType == 10 ? combMinusDC : combPlusDC;
+            for (int c = 0; c < 2; ++c)
             {
                 auto tap = comb[c].read(combOffset);
                 if (combFadeRemaining > 0)
@@ -1741,21 +1753,35 @@ void Engine::process(float& left, float& right)
                     const auto amount = static_cast<float>(combFadeRemaining) / static_cast<float>(combFadeSamples);
                     tap = interpolate(tap, comb[c].read(previousCombOffset), amount);
                 }
-                comb[c].push(x + tap * (selectedType == 10 ? -1.f : 1.f)
+                comb[c].push(*channels[c] + tap * (selectedType == 10 ? -1.f : 1.f)
                     * (settings[resonance] * combFeedbackPerPercent));
-                wet = tap - combDC[c];
-                combDC[c] += combDCCoefficient * wet;
+                wet[c] = tap - combDC[c];
+                combDC[c] += dc * wet[c];
             }
-            else if (type == 9)
-                wet = x * ring;
-            else
+            // Both taps share a gain after the feedback paths. Follow the
+            // louder channel and recover linearly over 7.5 seconds after each new peak.
+            const auto peak = std::max(std::abs(wet[0]), std::abs(wet[1]));
+            combEnvelope = std::clamp(peak, combEnvelope - combRelease, combEnvelope + combAttack);
+            combGain = std::min(1.f, combGain + combGainStep);
+            if (combEnvelope * combGain > 1.f)
             {
-                const auto wetLimit = type == 31 ? 16.f : type == 23 || type == 25 || type == 29 ? 8.f
-                    : type == 17 || type == 24 || type == 26 || isSvfHq(type) ? 4.f : 2.f;
-                wet = std::clamp(processFilter(x, c, type), -wetLimit, wetLimit);
+                combGain = 1.f / combEnvelope;
+                combGainStep = (1.f - combGain) * combRecovery;
             }
-            x = interpolate(x, wet, wetFraction);
+            for (auto& sample : wet)
+                sample *= combGain;
         }
+        else if (type == 9)
+            wet = {left * ring, right * ring};
+        else
+        {
+            const auto wetLimit = type == 31 ? 16.f : type == 23 || type == 25 || type == 29 ? 8.f
+                : type == 17 || type == 24 || type == 26 || isSvfHq(type) ? 4.f : 2.f;
+            for (int c = 0; c < 2; ++c)
+                wet[c] = std::clamp(processFilter(*channels[c], c, type), -wetLimit, wetLimit);
+        }
+        left = interpolate(left, wet[0], wetFraction);
+        right = interpolate(right, wet[1], wetFraction);
     }
     if (combFadeRemaining > 0)
         --combFadeRemaining;

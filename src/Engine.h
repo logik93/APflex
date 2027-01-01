@@ -203,7 +203,9 @@ private:
     float cutoffControlDistance = 1;
     float exciterCoefficient = 0, exciterDamping = 1, exciterEnvelope = 0;
     float exciterAttack = 0, exciterRelease = 0;
-    float combDCCoefficient = 0, echoLowPass = 0, echoHighPass = 0, echoDamping = 1;
+    float combEnvelope = 0.f, combGain = 1.f, combGainStep = 0.f;
+    float combMinusDC = 0.f, combAttack = 0.f, combRelease = 0.f, combRecovery = 0.f;
+    float echoLowPass = 0, echoHighPass = 0, echoDamping = 1;
     float combOffset = 0.f, previousCombOffset = 0.f;
     float combTargetPeriod = 0.f, activeCombPeriod = 0.f;
     int combFadeSamples = 1, combFadeRemaining = 0;

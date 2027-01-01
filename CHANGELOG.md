@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.8
+
+- Match the level changes of CombP and CombM during sustained resonance. The louder channel controls both wet outputs before Filter Mix.
+- Keep feedback and dry audio independent of the gain adjustment. Use the measured DC removal across sample rates.
+- Add a stereo regression for both polarities and archive the bank scores, initialization seeds and independent comb measurements.
+
 ## v0.8.7
 
 - Restore the first 64 frames of newly imported FXP and FXB programs. Master gain and mix rise together while Filter Mix and Cutoff approach their initial targets.

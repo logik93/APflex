@@ -491,3 +491,9 @@ Try PilotFilter with a sustained bass note. Lower the monitor level first, then 
 A fresh FXP or FXB import now starts like the reference when the host prepares or resets the audio engine. Master Vol and Mix rise over 64 samples (about 1.33 ms at 48 kHz). The filter starts moving toward its saved settings during this interval. Listen to the first attack and its echoes, particularly when the input starts immediately. A silent lead-in can make this change hard to hear.
 
 The ramp runs once at startup. Changing notes, moving the playhead or switching a program during playback does not restart it by itself. Bypass stays dry. Native presets and sessions saved before v0.8.7 keep their previous startup. To use the new response in an older project, back up your edits, import the original FXP or FXB again, save the project and reopen it.
+
+## Comb resonance in v0.8.8
+
+CombP and CombM now turn down the wet signal when a sustained note builds up in the feedback loop. The louder channel controls both sides, so the stereo balance stays intact. The direct signal keeps its level. Short peaks can still pass through. Start with low monitor volume.
+
+Try Irishjig or Timebandit on a sustained sound and listen to the repeats after a loud note. The change applies automatically to existing sessions. If you need the earlier sound for a mix, keep a bounce from v0.8.7.

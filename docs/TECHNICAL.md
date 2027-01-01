@@ -1359,3 +1359,38 @@ All 542 program averages and all 1084 individual full-render scores increased. T
 For the 115 programs with random pan or filter LFOs enabled, the matched mean rose from 93.05630% to 98.80389%. As a sensitivity check, keep the same reference audio and shift only the APflex seed by one second. The means drop to 47.68568% for −1 and 47.67471% for +1. Of 230 comparisons, the logged seed beats both alternatives in 204, ties the better alternative in 22 and trails it by less than 0.0001 percentage points in four. Keep the logged seed in every case. The [seed table](../measurements/v0.8.7/seeds.csv) records all three results. This check does not change how host instances initialize their random stream.
 
 A separate 30-case validation used six processing chains at five sample rates. Scoring every stereo frame of each 4096-frame render gave a mean of 86.87% before and 99.66% after. All 30 cases improved. See the [archived input definitions and scores](../measurements/v0.8.7/README.md).
+
+## Comb level control in v0.8.8
+
+### Locating the difference
+
+At 97 BPM the Irishjig render tracked the reference for more than 12000 frames, then both channels diverged together. Disabling Delay, Reverb and Flanger left the difference in place. With the comb isolated, sustained resonant tones produced nearly the same ratio between reference and APflex on the left and right, even when only one side was loud. Isolated peaks could pass at much higher levels. Measurements at 45% Filter Mix placed the gain on the wet path after feedback and before the dry blend.
+
+### Detector and recovery
+
+The [engine](../src/Engine.cpp) still writes each tap back to its own delay line with signed feedback of 0.99 times normalized Resonance. After DC removal, the larger absolute wet sample drives a shared envelope. At sample rate R, the envelope moves toward that sample by at most 340 / (3R) on the way up or 20 / R on the way down. When the current gain times the envelope exceeds one, the gain falls to the reciprocal of the envelope. Each such event sets a linear step back toward unity over 7.5 seconds. The step stays constant until another peak takes over. Reset, changing modes or re-enabling the filter clears this history. A brief transient can exceed unity.
+
+A separate series of 28 impulses revealed two DC responses. Let p be 1 − 2π × 5 / R rounded to float32. Each channel subtracts its low-pass state from the tap and adds (1 − p) times that difference to the state. CombM uses the host rate for R. CombP uses 44100 at all tested rates. The measured coefficient is the negative ratio of the first residual sample to the first tap.
+
+The [regression tests](../tests/EngineTest.cpp) check both DC coefficients, stereo levels under partial mix, filter changes and the response to three quieter bursts after a strong signal in the opposite channel. The [measurement archive](../measurements/v0.8.8/README.md) defines the stimuli and all scoring windows.
+
+### Results
+
+The [rebuilt bank comparison](#rebuilt-bank-comparison) uses identical inputs, reference captures and logged seeds for both versions. All 1084 baseline scores and seeds match the v0.8.7 table. The other 472 programs outside the comb subset retained identical samples at all scored positions. The historical 99.50416% used different signals and recordings.
+
+| Comparison | v0.8.7 | v0.8.8 |
+|---|---:|---:|
+| Bank at 97 BPM | 98.87906% | 99.17663% |
+| Bank at 120 BPM | 98.92932% | 99.27872% |
+| Bank mean | 98.90419% | 99.22767% |
+| Median program mean | 99.96861% | 99.97335% |
+| Programs averaging at least 99% | 451 | 461 |
+| 115 programs with random LFOs | 98.80389% | 98.80833% |
+| 70 programs with a comb enabled | 97.09985% | 99.60453% |
+| Irishjig | 51.47194% | 98.68693% |
+| Timebandit | 68.79016% | 99.99863% |
+| 1234 | 99.99716% | 99.99953% |
+
+Of the 70 comb programs, 67 improved. Phazite lost 0.000232 percentage points, Slowfaze lost 0.000133 and Hardcomb lost 0.000009. At individual tempos 128 scores rose and 12 fell. The largest single loss was 0.000472 points rounded up. Glassworks uses BP4 XP HQ and remains at 56.91%. Its feedback and random modulation need further study.
+
+The 48 sustained-tone probes at six rates rose from 29.34910% to 99.99472%. Eight recovery tests rose from 4.16345% to 99.99774%. These measurements informed the model. After choosing the recovery slope, eight new four-burst tests with unequal channel levels scored 99.99909% on average. All eight had scored zero with v0.8.7 because the waveform residual exceeded the reference level. These deliberately resonant signals test the gain detector and do not estimate general listening quality.

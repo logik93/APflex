@@ -668,6 +668,11 @@ void testCombResponse()
                 require(l == 0.f, "A fully wet comb has no undelayed output");
             if (n == 77)
                 require(std::abs(l - .5f) < .0001f, "The first comb tap is one cutoff period later at unity gain");
+            if (n == 78)
+            {
+                const auto residual = type == 8 ? -.00035619736f : -.00032725930f;
+                require(std::abs(l - residual) < 1.e-7f, "CombP and CombM retain distinct DC poles at 48 kHz");
+            }
             if (n == 154)
                 require(std::abs(l - (type == 8 ? .37834f : -.37901f)) < .0001f, "CombP and CombM use opposite feedback polarities");
         }
@@ -684,6 +689,78 @@ void testCombResponse()
                         "Both Comb modes reach the measured feedback magnitude of 0.99");
         }
         s.values[resonance] = 76.5f;
+    }
+}
+
+void testCombLevelControl()
+{
+    auto s = defaults();
+    s.values[gateOn] = 0.f;
+    s.values[filterOn] = 1.f;
+    s.values[cutoff] = 1000.f;
+    s.values[resonance] = 94.f;
+    s.values[filterMix] = 45.f;
+    // Left-channel VST2 measurements with the master gain removed.
+    // The right input has 33% of the left amplitude, below the detector
+    // threshold during much of the attack.
+    constexpr std::array<int, 7> frames {2533, 2701, 3281, 5115, 8054, 10601, 12615};
+    constexpr std::array<float, 7> positive {
+        -1.073181f, 1.198550f, .757319f, -.257882f, -.596634f, -.222687f, -.013196f
+    };
+    constexpr std::array<float, 7> negative {
+        -.505488f, -.674967f, -.582942f, -.350202f, .184265f, -.121642f, -.007626f
+    };
+    Engine engine;
+    engine.prepare(rate);
+    for (int type : {8, 10, 8})
+    {
+        s.values[filterType] = static_cast<float>(type);
+        const auto& targets = type == 8 ? positive : negative;
+        const double frequency = type == 8 ? 1000.0 : 500.0;
+        std::size_t next = 0;
+        for (int n = 0; n <= frames.back(); ++n)
+        {
+            if (n % 127 == 0)
+                engine.beginBlock(s, {});
+            float left = n >= 2048 && n < 10240
+                ? static_cast<float>(.28 * std::sin(6.283185307179586 * n * frequency / rate)) : 0.f;
+            float right = .33f * left;
+            engine.process(left, right);
+            if (n == frames[next])
+            {
+                require(std::abs(left - targets[next]) < .003f && std::abs(right - .33f * targets[next]) < .001f,
+                        "Comb gain follows both channels before blending with the dry signal");
+                ++next;
+            }
+        }
+        if (type == 10)
+            engine.reset();
+    }
+
+    // A loud burst in the left channel controls three later, quieter
+    // right-channel bursts. Check the recovery slope over 2.46 seconds.
+    engine.reset();
+    s.values[filterType] = 8.f;
+    s.values[cutoff] = static_cast<float>(rate / 33.0);
+    s.values[resonance] = 98.5f;
+    s.values[filterMix] = 100.f;
+    constexpr std::array<int, 3> probes {26086, 67584, 118074};
+    constexpr std::array<float, 3> expected {-.12528446f, .27979115f, .51770167f};
+    std::size_t next = 0;
+    for (int n = 0; n <= probes.back(); ++n)
+    {
+        if (n % 256 == 0)
+            engine.beginBlock(s, {});
+        const auto wave = std::cos(6.283185307179586 * n / 33.0);
+        float left = n >= 2048 && n < 16384 ? static_cast<float>(.285 * wave) : 0.f;
+        const bool quiet = (n >= 24576 && n < 32768) || (n >= 65536 && n < 73728) || n >= 114688;
+        float right = quiet ? static_cast<float>(.04 * wave) : 0.f;
+        engine.process(left, right);
+        if (n == probes[next])
+        {
+            require(std::abs(right - expected[next]) < .001f, "Comb gain recovers linearly across silent gaps");
+            ++next;
+        }
     }
 }
 
@@ -2966,6 +3043,7 @@ int main()
     testEchoResize();
     testEchoDamping();
     testCombResponse();
+    testCombLevelControl();
     testModulatedCombCrossfade();
     testFlangerContinuity();
     testFlangerSpread();
