@@ -497,3 +497,7 @@ The ramp runs once at startup. Changing notes, moving the playhead or switching 
 CombP and CombM now turn down the wet signal when a sustained note builds up in the feedback loop. The louder channel controls both sides, so the stereo balance stays intact. The direct signal keeps its level. Short peaks can still pass through. Start with low monitor volume.
 
 Try Irishjig or Timebandit on a sustained sound and listen to the repeats after a loud note. The change applies automatically to existing sessions. If you need the earlier sound for a mix, keep a bounce from v0.8.7.
+
+## BP4 XP HQ in v0.8.9
+
+At high Resonance, BP4 XP HQ responds more quickly to quieter notes after a strong attack. Try Glassworks on a repeating phrase with alternating loud and soft notes. The random modulation can change when a project reopens. Existing sessions use the new filter response automatically. Save a bounce first if you need to preserve the previous sound.

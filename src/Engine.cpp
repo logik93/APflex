@@ -1460,9 +1460,14 @@ float Engine::processFilter(float input, int channel, int type)
     {
         auto& ladder = ladders[channel];
         const auto q = settings[resonance];
-        // Retain the strong-drive band-pass response across zero crossings.
-        ladder.inputPeak = std::max(std::abs(input), ladder.inputPeak * .9995f);
-        const auto headroom = type == 25 ? std::clamp((.32f - ladder.inputPeak) / .10f, 0.f, 1.f) : 1.f;
+        // A brief peak should not keep the band-pass ladder in the driven
+        // response through quieter notes. Track rectified level per channel.
+        float headroom = 1.f;
+        if (type == 25)
+        {
+            ladder.inputLevel += .04f * (std::abs(input) - ladder.inputLevel);
+            headroom = std::clamp((.208f - ladder.inputLevel) / .06f, 0.f, 1.f);
+        }
         // LP4 reaches the resonant path earlier at low cutoff. The same
         // taper controls its stage losses so cutoff sweeps stay continuous.
         const auto lowCutoff = type == 19 ? std::clamp((.08 - g) / .04, 0.0, 1.0) : 0.0;

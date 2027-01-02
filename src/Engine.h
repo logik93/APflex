@@ -100,7 +100,7 @@ private:
                                       double drive = 0.0, double stageDamping = 0.0, double outputDamping = 0.0);
         std::array<double, 4> states {};
         float previousInput = 0.f;
-        float inputPeak = 0.f;
+        float inputLevel = 0.f;
         double bandPassLevel = 0.0;
         double bandOutputLevel = 0.0;
         double previousBandOutput = 0.0;

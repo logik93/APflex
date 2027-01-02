@@ -1394,3 +1394,25 @@ The [rebuilt bank comparison](#rebuilt-bank-comparison) uses identical inputs, r
 Of the 70 comb programs, 67 improved. Phazite lost 0.000232 percentage points, Slowfaze lost 0.000133 and Hardcomb lost 0.000009. At individual tempos 128 scores rose and 12 fell. The largest single loss was 0.000472 points rounded up. Glassworks uses BP4 XP HQ and remains at 56.91%. Its feedback and random modulation need further study.
 
 The 48 sustained-tone probes at six rates rose from 29.34910% to 99.99472%. Eight recovery tests rose from 4.16345% to 99.99774%. These measurements informed the model. After choosing the recovery slope, eight new four-burst tests with unequal channel levels scored 99.99909% on average. All eight had scored zero with v0.8.7 because the waveform residual exceeded the reference level. These deliberately resonant signals test the gain detector and do not estimate general listening quality.
+
+## BP4 XP HQ level tracking in v0.8.9
+
+The earlier BP4 XP HQ model held an input peak across many cycles. A short transient could therefore keep the filter on the strong-drive response during a quieter passage. The [engine](../src/Engine.cpp) now tracks rectified amplitude per channel. Each frame moves the level 4% toward the absolute input sample. The resonant response has full level weight up to 0.148 and fades linearly to zero at 0.208. This empirical smoothing is in samples, so its duration varies with sample rate. The cutoff and resonance weights, integrator equations and random generator are unchanged.
+
+The [triangle regression](../tests/EngineTest.cpp) checks 18 samples of a 217 Hz triangle at peak 0.38, full resonance, Cutoff dial 0.79 and 48 kHz. Relative RMS error at these positions fell from 8.65% to 5.42%. The test allows 7%.
+
+The [measurement archive](../measurements/v0.8.9/README.md) includes all results. On 48 isolated sine and triangle calibration cases at three rates, the mean rose from 76.16796% to 84.74570%. Of these, 31 improved, 12 stayed unchanged and five declined, all at peak 0.26. The largest loss was 10.52351 percentage points at 44.1 kHz and dial 0.255. The change improved all 12 additional Glassworks renders at four tempos, from 40.16269% to 56.11968% on average. These separate inputs still show substantial differences from the reference.
+
+### Matched bank
+
+The [rebuilt protocol](#rebuilt-bank-comparison) uses the same reference audio and 1084 initialization seeds as v0.8.8. All baseline scores were verified. Glassworks was used during calibration. Both tempos improved, while the other 541 programs produced identical full renders. The historical 99.50416% used different signals.
+
+| Comparison | v0.8.8 | v0.8.9 |
+|---|---:|---:|
+| Bank mean | 99.22767% | 99.26218% |
+| Bank median | 99.97335% | 99.97335% |
+| 115 random LFO programs | 98.80833% | 98.97098% |
+| Six BP4 XP HQ programs | 87.36534% | 90.48271% |
+| Glassworks at 97 BPM | 34.83017% | 64.14306% |
+| Glassworks at 120 BPM | 78.99689% | 87.09245% |
+| Glassworks mean | 56.91353% | 75.61776% |

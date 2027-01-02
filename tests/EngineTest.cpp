@@ -2121,6 +2121,42 @@ void testXpUpperSweep()
     }
 }
 
+void testXpBandPass4TriangleLevel()
+{
+    auto settings = initPreset();
+    settings.values[bypass] = 0.f;
+    settings.values[filterOn] = 1.f;
+    settings.values[filterType] = 25.f;
+    settings.values[filterMix] = 100.f;
+    settings.values[cutoff] = 80.f - 3980.f * std::log10(.21f);
+    settings.values[resonance] = 100.f;
+    // 217 Hz triangle at dial 0.79, with the VST2 master gain removed.
+    constexpr std::array reference {
+        -.077414f, .024790f, .112844f, .186021f, .211269f, .196675f,
+        -.003151f, -.100452f, -.176276f, -.212981f, -.205642f, -.156039f,
+        .084313f, .166032f, .212388f, .213191f, .171040f, .094610f
+    };
+    Engine engine;
+    engine.prepare(rate);
+    engine.beginBlock(settings, {});
+    double error = 0., energy = 0.;
+    std::size_t next = 0;
+    for (int n = 0; next < reference.size(); ++n)
+    {
+        const auto phase = std::fmod(n * 217.0 / rate, 1.0);
+        float left = 0.f;
+        float right = n < 256 ? 0.f : static_cast<float>(.38 * (std::abs(4.0 * phase - 2.0) - 1.0));
+        engine.process(left, right);
+        if (n >= 4096 && (n - 4096) % 461 == 0)
+        {
+            const auto target = reference[next++];
+            error += (right - target) * (right - target);
+            energy += target * target;
+        }
+    }
+    require(error < .07 * .07 * energy, "BP4 XP follows the driven triangle at full resonance");
+}
+
 void testXpBandPass4DrivenSine()
 {
     auto settings = initPreset();
@@ -3074,6 +3110,7 @@ int main()
     testXpLowTriangle();
     testXpLowSweep();
     testXpUpperSweep();
+    testXpBandPass4TriangleLevel();
     testXpBandPass4DrivenSine();
     testXpBandPass4DrivenLevel();
     testXpBandPass4AtMaximumCutoff();

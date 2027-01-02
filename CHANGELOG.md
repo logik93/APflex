@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.9
+
+- Follow short-term input level in BP4 XP HQ near full resonance. A transient has less influence on subsequent notes.
+- Add a driven triangle regression and archive matched bank scores, isolated filter measurements and additional Glassworks captures.
+
 ## v0.8.8
 
 - Match the level changes of CombP and CombM during sustained resonance. The louder channel controls both wet outputs before Filter Mix.
